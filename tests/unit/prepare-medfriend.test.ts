@@ -87,6 +87,12 @@ describe('reports and presence (plan Task 28)', () => {
     expect(out).not.toContain('preclerkship-report.');
   });
 
+  it('adds the source download to the hub only', () => {
+    const hub = '<html><head></head><body><footer><p>x</p></footer></body></html>';
+    expect(rewriteHtml(hub, 'index.html')).toContain('href="/medfriend/source.zip"');
+    expect(rewriteHtml(hub, 'fom/index.html')).not.toContain('source.zip');
+  });
+
   it('drops the presence counter and nothing else', () => {
     const out = rewriteHtml(page, 'fom/b1.html');
     expect(out).not.toContain('preclerkship-presence');

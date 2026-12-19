@@ -1,0 +1,88 @@
+---
+// The second half of the progress carry-over (plan Task 29). The moved notice on the old
+// MedFriend address sends readers here with a one-hour token. Opening the page changes
+// nothing (Safe Links opens every link); pressing the button claims the token once and
+// merges that progress into the account, never overwriting newer answers.
+export const prerender = false;
+import Base from '../layouts/Base.astro';
+import { createServerClient } from '../lib/supabase';
+import { mergeProgress } from '../lib/progress-merge';
+import { UUID } from '../lib/carry-over';
+
+const token = (Astro.request.method === 'POST' ? String((await Astro.request.formData()).get('t') ?? '') : Astro.url.searchParams.get('t') ?? '').trim();
+if (!Astro.locals.user) {
+  return Astro.redirect(`/login/?next=${encodeURIComponent(`/medfriend-carry-over/?t=${encodeURIComponent(token)}`)}`, 303);
+}
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const supabase = createServerClient(Astro);
+let state: 'ask' | 'done' | 'expired' | 'failed' = UUID.test(token) ? 'ask' : 'expired';
+let carried = 0;
+
+async function save(key: string, incoming: unknown): Promise<boolean> {
+  for (let attempt = 0; attempt < 3 && supabase; attempt++) {
+    const { data: row, error } = await supabase.from('medfriend_progress').select('value, version').eq('key', key).maybeSingle();
+    if (error) return false;
+    const merged = mergeProgress(row ? { [key]: row.value } : {}, { [key]: incoming })[key];
+    if (merged === undefined) return true;
+    const { data: ver, error: putError } = await supabase.rpc('medfriend_progress_put', {
+      entry_key: key,
+      entry_value: merged,
+      expected: row ? row.version : null,
+    });
+    if (putError) return false;
+    if (ver !== null) return true; // otherwise another write got there first: read again
+  }
+  return false;
+}
+
+if (state === 'ask' && Astro.request.method === 'POST') {
+  if (!supabase || !Astro.locals.role) state = 'failed';
+  else {
+    const { data, error } = await supabase.rpc('medfriend_carryover_claim', { entry_token: token });
+    if (error) state = 'failed';
+    else if (!data || typeof data !== 'object') state = 'expired';
+    else {
+      const entries = Object.entries(data as Record<string, unknown>);
+      // Clears first, so a block merged afterwards already knows them.
+      entries.sort(([a], [b]) => Number(!a.startsWith('reset:')) - Number(!b.startsWith('reset:')));
+      state = 'done';
+      for (const [key, value] of entries) {
+        if (await save(key, value)) carried++;
+        else state = 'failed';
+      }
+    }
+  }
+}
+---
+<Base title="Bring your MedFriend progress">
+  {state === 'ask' && (
+    <>
+      <h1>Bring your MedFriend progress</h1>
+      <p class="lead">Your answers, stars and notes from the old MedFriend address are ready to add to your uwomeds.com account. Anything newer in your account stays.</p>
+      <form method="post">
+        <input type="hidden" name="t" value={token} />
+        <button class="button" type="submit">Add my progress</button>
+      </form>
+    </>
+  )}
+  {state === 'done' && (
+    <>
+      <h1>Your progress is now in your account</h1>
+      <p class="lead">It will be there on any device you sign in on.</p>
+      <p><a class="button" href="/medfriend/">Open MedFriend</a></p>
+    </>
+  )}
+  {state === 'expired' && (
+    <>
+      <h1>This link has expired</h1>
+      <p role="alert">This link has expired, go back and try again. Carry-over links work once, for an hour.</p>
+    </>
+  )}
+  {state === 'failed' && (
+    <>
+      <h1>Some progress did not come across</h1>
+      <p role="alert">{carried ? `${carried} entries came across, but not all of them.` : 'Nothing came across.'} Go back to the old address and use <strong>Download all my progress</strong>, then <strong>Restore from a file</strong> in MedFriend.</p>
+    </>
+  )}
+</Base>

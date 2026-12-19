@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MedFriend has moved</title>
+<style>
+  :root { --purple: #582c83; }
+  body { font: 1.05rem/1.55 system-ui, sans-serif; color: #1d1d1f; max-width: 36rem; margin: 4rem auto; padding: 0 1.25rem; }
+  h1 { color: var(--purple); font-size: 1.8rem; line-height: 1.2; }
+  a { color: var(--purple); }
+  button { font: inherit; padding: .6rem 1.1rem; border-radius: .4rem; border: 2px solid var(--purple); cursor: pointer; margin: 0 .5rem .6rem 0; }
+  #bring { background: var(--purple); color: #fff; }
+  #save { background: #fff; color: var(--purple); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .small { font-size: .9rem; color: #555; }
+</style>
+</head>
+<body>
+<h1>MedFriend has moved to uwomeds.com/medfriend</h1>
+<p>MedFriend is now part of the Hippocratic Council site. Sign in with your Western email at <a href="https://uwomeds.com/medfriend/">uwomeds.com/medfriend</a>.</p>
+<div id="forward" hidden>
+  <p>Taking you there now…</p>
+</div>
+<div id="carry" hidden>
+  <p>This browser still has your MedFriend answers, stars and notes. Bring them with you before you go:</p>
+  <p>
+    <button id="bring" type="button">Bring my progress to my account</button>
+    <button id="save" type="button">Download all my progress</button>
+  </p>
+  <p id="status" role="status"></p>
+  <p class="small">Bringing it over sends your progress to uwomeds.com, where it is kept for one hour until you sign in. The download saves one file per course; open MedFriend and use <strong>Restore from a file</strong> to add it back.</p>
+</div>
+<script type="module" src="/preclerkship/carry-over.js"></script>
+</body>
+</html>

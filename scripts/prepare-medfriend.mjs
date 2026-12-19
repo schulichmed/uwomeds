@@ -16,7 +16,8 @@
  *     Firebase, whose config is removed (plan Task 27);
  *   - the Report button posts to /api/medfriend/report/ (signed in, never names the reader)
  *     instead of MedFriend's public report Worker, and the presence counter, which pinged a
- *     Worker on a personal account, is removed (plan Task 28).
+ *     Worker on a personal account, is removed, and the hub gets a "Download the source" link
+ *     (plan Task 28).
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -42,6 +43,8 @@ const BAR_CSS = '<link rel="stylesheet" href="/medfriend-bar.css">';
 const ACCOUNT_JS = '<script src="/medfriend-account.js"></script>';
 const OLD_REPORT = /"report":\s*"https:\/\/preclerkship-report\.[a-z0-9-]+\.workers\.dev\/?"/g;
 export const REPORT_PATH = '/api/medfriend/report/';
+export const SOURCE_LINK =
+  '<p class="uwomeds-source"><a href="/medfriend/source.zip" download>Download the source</a> (code and content, without the Anki decks).</p>';
 const PRESENCE = /<script>(?:(?!<\/script>)[\s\S])*preclerkship-presence\.[a-z0-9-]+\.workers\.dev(?:(?!<\/script>)[\s\S])*<\/script>\s*/g;
 
 function skip(rel) {
@@ -79,6 +82,8 @@ export function rewriteHtml(html, relPath) {
   // config and load the account storage before sync.js.
   out = out.replace(/(<script>\s*window\.PORTAL_SYNC_CFG\s*=\s*\{)\s*"firebase"\s*:\s*\{[^{}]*\}\s*,?\s*/, '$1');
   out = out.replace(/<script>\s*window\.PORTAL_SYNC_CFG\s*=/, `${ACCOUNT_JS}\n$&`);
+  // The hub offers the source download (plan Task 28), served by the gate to signed-in readers.
+  if (relPath === 'index.html' && out.includes('</footer>')) out = out.replace('</footer>', `${SOURCE_LINK}\n</footer>`);
   out = out.includes('</head>') ? out.replace('</head>', `${BAR_CSS}\n</head>`) : out;
   out = out.replace(/<body([^>]*)>/, `<body$1>\n${SITE_BAR}`);
   return out;

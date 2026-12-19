@@ -12,6 +12,8 @@ interface Env {
   MEDFRIEND_REPO?: string;
   /** Fine-grained token: Issues write on MedFriend's repo only (plan Task 28). */
   MEDFRIEND_ISSUES_TOKEN?: string;
+  /** Extra origin allowed to post a progress carry-over (tests only). */
+  MEDFRIEND_OLD_ORIGIN?: string;
 }
 
 declare namespace App {
