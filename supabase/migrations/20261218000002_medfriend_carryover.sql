@@ -39,7 +39,7 @@ begin
 end
 $$;
 
-revoke execute on function public.medfriend_carryover_put(jsonb), public.medfriend_carryover_claim(uuid) from public;
+revoke execute on function public.medfriend_carryover_put(jsonb), public.medfriend_carryover_claim(uuid) from public, anon, authenticated;
 grant execute on function public.medfriend_carryover_put(jsonb) to anon, authenticated;
 grant execute on function public.medfriend_carryover_claim(uuid) to authenticated;
 
