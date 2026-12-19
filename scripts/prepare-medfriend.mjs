@@ -13,7 +13,10 @@
  *     (plan Task 0B); their paths and SHA-256 are returned for that later sync;
  *   - the Cloudflare Web Analytics beacon is removed (the site has no analytics);
  *   - progress syncs to the uwomeds.com account (public/medfriend-account.js) instead of
- *     Firebase, whose config is removed (plan Task 27).
+ *     Firebase, whose config is removed (plan Task 27);
+ *   - the Report button posts to /api/medfriend/report/ (signed in, never names the reader)
+ *     instead of MedFriend's public report Worker, and the presence counter, which pinged a
+ *     Worker on a personal account, is removed (plan Task 28).
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -37,6 +40,9 @@ export const SITE_BAR = `<nav class="uwomeds-bar" aria-label="uwomeds.com"><a cl
 ).join('')}</ul></nav>`;
 const BAR_CSS = '<link rel="stylesheet" href="/medfriend-bar.css">';
 const ACCOUNT_JS = '<script src="/medfriend-account.js"></script>';
+const OLD_REPORT = /"report":\s*"https:\/\/preclerkship-report\.[a-z0-9-]+\.workers\.dev\/?"/g;
+export const REPORT_PATH = '/api/medfriend/report/';
+const PRESENCE = /<script>(?:(?!<\/script>)[\s\S])*preclerkship-presence\.[a-z0-9-]+\.workers\.dev(?:(?!<\/script>)[\s\S])*<\/script>\s*/g;
 
 function skip(rel) {
   const parts = rel.split('/');
@@ -58,8 +64,11 @@ export function rewriteHtml(html, relPath) {
     // Everything else becomes a site path.
     .split(OLD_ORIGIN)
     .join('/medfriend/')
-    // No analytics.
+    // No analytics, and no presence counter.
     .replace(/<script[^>]*static\.cloudflareinsights\.com[^>]*><\/script>\s*/g, '')
+    .replace(PRESENCE, '')
+    // Reports go through the site, signed in.
+    .replace(OLD_REPORT, `"report": "${REPORT_PATH}"`)
     // Decks stay on GitHub Pages for now.
     .replace(/(href=["'])([^"'#?]+\.apkg)(["'])/g, (_m, a, href, b) => {
       if (/^https?:/.test(href)) return `${a}${href}${b}`;

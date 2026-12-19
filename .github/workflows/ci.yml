@@ -39,6 +39,7 @@ jobs:
           {
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "GITHUB_MODE=mock"
           } > .dev.vars
           test -n "$ANON_KEY"
       - run: pnpm exec playwright install --with-deps chromium

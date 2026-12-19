@@ -70,3 +70,26 @@ describe('prepareMedfriend', () => {
     expect(rewriteHtml('<p>fragment</p>', 'x.html')).toBe('<p>fragment</p>');
   });
 });
+
+describe('reports and presence (plan Task 28)', () => {
+  const page = `<html><head>
+<script>
+(function(){
+  var URL_="https://preclerkship-presence.schulichmed.workers.dev/",MINUTE=60000;
+})();
+</script>
+<script>window.QUIZ_BLOCK = {"slug": "b1", "report": "https://preclerkship-report.schulichmed.workers.dev/", "dir": "fom"};</script>
+</head><body></body></html>`;
+
+  it('points the Report button at the site', () => {
+    const out = rewriteHtml(page, 'fom/b1.html');
+    expect(out).toContain('"report": "/api/medfriend/report/"');
+    expect(out).not.toContain('preclerkship-report.');
+  });
+
+  it('drops the presence counter and nothing else', () => {
+    const out = rewriteHtml(page, 'fom/b1.html');
+    expect(out).not.toContain('preclerkship-presence');
+    expect(out).toContain('window.QUIZ_BLOCK');
+  });
+});

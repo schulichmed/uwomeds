@@ -6,6 +6,12 @@ type Runtime = import('@astrojs/cloudflare').Runtime<Env>;
 interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  /** `mock` opens no GitHub issues (tests). */
+  GITHUB_MODE?: string;
+  /** owner/name of MedFriend's repo; defaults to schulichmed/preclerkship. */
+  MEDFRIEND_REPO?: string;
+  /** Fine-grained token: Issues write on MedFriend's repo only (plan Task 28). */
+  MEDFRIEND_ISSUES_TOKEN?: string;
 }
 
 declare namespace App {
