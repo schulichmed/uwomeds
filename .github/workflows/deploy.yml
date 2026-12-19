@@ -103,12 +103,13 @@ jobs:
           GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          MEDFRIEND_ISSUES_TOKEN: ${{ secrets.MEDFRIEND_ISSUES_TOKEN }}
         # Only secrets that are set are sent, so an unset one never blanks a working value.
         # The JSON is written to the runner's temp dir and removed straight after.
         run: |
           f="$RUNNER_TEMP/pages-secrets.json"
           node -e '
-            const names = ["SUPABASE_URL","SUPABASE_ANON_KEY","GOOGLE_SERVICE_ACCOUNT_JSON","GOOGLE_CALENDAR_ID","TURNSTILE_SECRET_KEY","BREVO_API_KEY"];
+            const names = ["SUPABASE_URL","SUPABASE_ANON_KEY","GOOGLE_SERVICE_ACCOUNT_JSON","GOOGLE_CALENDAR_ID","TURNSTILE_SECRET_KEY","BREVO_API_KEY","MEDFRIEND_ISSUES_TOKEN"];
             const out = Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]));
             require("fs").writeFileSync(process.argv[1], JSON.stringify(out), { mode: 0o600 });
             console.log("Secrets to sync:", Object.keys(out).join(", ") || "none");
