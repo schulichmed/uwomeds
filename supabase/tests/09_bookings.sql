@@ -70,11 +70,11 @@ select results_eq($$with u as (update public.bookings set status = 'confirmed', 
 -- Reschedules and cancellations
 reset role;
 select pg_temp.act_as('pgtap.student1@meds.uwo.ca');
-select throws_ok(format($$select pg_temp.book('{"request_type": "reschedule", "original_booking_id": "%s"}')$$, (select id from ids where name = 's2')),
+select throws_ok(format($$select pg_temp.book('{"request_type": "reschedule", "original_date": "2027-03-14", "original_booking_id": "%s"}')$$, (select id from ids where name = 's2')),
   '42501', null, 'a reschedule of someone else''s booking is refused');
-select lives_ok(format($$select pg_temp.book('{"request_type": "cancellation", "original_booking_id": "%s"}')$$, (select id from ids where name = 's1')),
+select lives_ok(format($$select pg_temp.book('{"request_type": "cancellation", "original_date": "2027-03-14", "original_booking_id": "%s"}')$$, (select id from ids where name = 's1')),
   'a cancellation of my own confirmed booking is accepted');
-select throws_ok($$select pg_temp.book('{"request_type": "reschedule"}')$$, '23514', null, 'a reschedule names the booking it moves');
+select throws_ok($$select pg_temp.book('{"request_type": "reschedule"}')$$, '23514', null, 'a reschedule gives the original booking''s date');
 
 -- Taking a booking off the calendar
 select lives_ok(format($$select public.booking_unlist('%s')$$, (select id from ids where name = 's1')),
