@@ -15,22 +15,28 @@
   #save { background: #fff; color: var(--purple); }
   button:disabled { opacity: .6; cursor: wait; }
   .small { font-size: .9rem; color: #555; }
+  li { margin-bottom: .35rem; }
 </style>
 </head>
 <body>
 <h1>MedFriend has moved to uwomeds.com/medfriend</h1>
-<p>MedFriend is now part of the Hippocratic Council site. Sign in with your Western email at <a href="https://uwomeds.com/medfriend/">uwomeds.com/medfriend</a>.</p>
 <div id="forward" hidden>
+  <p>MedFriend is now part of the Hippocratic Council site. Sign in with your Western email at <a href="https://uwomeds.com/medfriend/">uwomeds.com/medfriend</a>.</p>
   <p>Taking you there now…</p>
 </div>
+<noscript><p>Go to <a href="https://uwomeds.com/medfriend/">uwomeds.com/medfriend</a> and sign in with your Western email.</p></noscript>
 <div id="carry" hidden>
-  <p>This browser still has your MedFriend answers, stars and notes. Bring them with you before you go:</p>
-  <p>
-    <button id="bring" type="button">Bring my progress to my account</button>
-    <button id="save" type="button">Download all my progress</button>
-  </p>
+  <p>Your MedFriend answers, stars and notes are saved in this browser. They won't show up on the new site until you bring them over. It takes a minute:</p>
+  <ol>
+    <li>Press <strong>Bring my progress to my account</strong>.</li>
+    <li>Sign in to uwomeds.com with your Western email.</li>
+    <li>Press <strong>Add my progress</strong>. Do this within an hour of step 1.</li>
+  </ol>
+  <p><button id="bring" type="button">Bring my progress to my account</button></p>
   <p id="status" role="status"></p>
-  <p class="small">Bringing it over sends your progress to uwomeds.com, where it is kept for one hour until you sign in. The download saves one file per course; open MedFriend and use <strong>Restore from a file</strong> to add it back.</p>
+  <p>Studied on more than one device? Open this old link on each one and do the same.</p>
+  <p class="small">Want a copy for yourself? Press <strong>Download all my progress</strong>. It saves one file per course. To load one back in, open that course on uwomeds.com/medfriend, open <strong>Save your progress</strong> at the top of the questions, and press <strong>Restore from a file</strong>.</p>
+  <p><button id="save" type="button">Download all my progress</button></p>
 </div>
 <script type="module" src="/preclerkship/carry-over.js"></script>
 </body>

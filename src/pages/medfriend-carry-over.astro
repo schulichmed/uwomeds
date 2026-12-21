@@ -9,6 +9,8 @@ import { createServerClient } from '../lib/supabase';
 import { mergeProgress } from '../lib/progress-merge';
 import { UUID } from '../lib/carry-over';
 
+const OLD_MEDFRIEND = 'https://schulichmed.github.io/preclerkship/';
+
 const token = (Astro.request.method === 'POST' ? String((await Astro.request.formData()).get('t') ?? '') : Astro.url.searchParams.get('t') ?? '').trim();
 if (!Astro.locals.user) {
   return Astro.redirect(`/login/?next=${encodeURIComponent(`/medfriend-carry-over/?t=${encodeURIComponent(token)}`)}`, 303);
@@ -59,7 +61,7 @@ if (state === 'ask' && Astro.request.method === 'POST') {
   {state === 'ask' && (
     <>
       <h1>Bring your MedFriend progress</h1>
-      <p class="lead">Your answers, stars and notes from the old MedFriend address are ready to add to your uwomeds.com account. Anything newer in your account stays.</p>
+      <p class="lead">Your answers, stars and notes from the old MedFriend address are ready to add to your uwomeds.com account. Anything newer in your account stays. Press <strong>Add my progress</strong> to finish.</p>
       <form method="post">
         <input type="hidden" name="t" value={token} />
         <button class="button" type="submit">Add my progress</button>
@@ -76,13 +78,14 @@ if (state === 'ask' && Astro.request.method === 'POST') {
   {state === 'expired' && (
     <>
       <h1>This link has expired</h1>
-      <p role="alert">This link has expired, go back and try again. Carry-over links work once, for an hour.</p>
+      <p role="alert">This link only works for one hour. Go back to <a href={OLD_MEDFRIEND}>your old MedFriend link</a> and press <strong>Bring my progress to my account</strong> again.</p>
     </>
   )}
   {state === 'failed' && (
     <>
       <h1>Some progress did not come across</h1>
-      <p role="alert">{carried ? `${carried} entries came across, but not all of them.` : 'Nothing came across.'} Go back to the old address and use <strong>Download all my progress</strong>, then <strong>Restore from a file</strong> in MedFriend.</p>
+      <p role="alert">{carried ? 'Some of your progress came across, but not all of it.' : 'Your progress did not come across.'} Go back to <a href={OLD_MEDFRIEND}>your old MedFriend link</a> and press <strong>Bring my progress to my account</strong> again.</p>
+      <p>If it still does not work, press <strong>Download all my progress</strong> there instead. It saves one file per course. To load one in, open that course on <a href="/medfriend/">uwomeds.com/medfriend</a>, open <strong>Save your progress</strong> at the top of the questions, and press <strong>Restore from a file</strong>.</p>
     </>
   )}
 </Base>
