@@ -82,7 +82,8 @@ if (Astro.request.method === 'POST') {
             });
             if (error) {
               console.error('apply_club_sheet', error.code, error.message);
-              problem = "The spreadsheet couldn't be applied, so nothing changed. Please try again.";
+              // Admins only: the database's reason (a rule name, never row data) helps fix it.
+              problem = `The spreadsheet couldn't be applied, so nothing changed. Database said: ${error.message} (${error.code}).`;
             } else {
               return Astro.redirect(`/admin/clubs/?done=applied&n=${editors.length}`, 303);
             }
