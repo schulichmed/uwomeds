@@ -8,6 +8,8 @@ import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const docs = await listCollection(createServerClient(Astro), 'document');
+const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
 const link = (d: { url?: string; file_path?: string }) => {
   const u = d.url ?? mediaUrl(supabaseUrl, d.file_path);
@@ -16,6 +18,7 @@ const link = (d: { url?: string; file_path?: string }) => {
 ---
 <Base title="Documents">
   <PageHead title="Documents" lead="Here you can find important documents regarding the Hippocratic Council." />
+  {canEdit && <p class="page-tools"><a class="button small" href="/edit/document/">Edit this list</a></p>}
   <p class="notice">Looking for room booking? Go to <a href={href('/room-booking/')}>Event &amp; room booking</a>.</p>
   <ul class="doc-list">
     {docs.map((d) => { const u = link(d.data); return u ? <li><a href={u} rel="noopener">{d.data.title}</a></li> : null; })}

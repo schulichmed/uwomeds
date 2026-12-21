@@ -416,6 +416,11 @@ main:has(.page-head) { border-top: 0; }
 .history li { border-bottom: 1px solid var(--n3); padding: 12px 0; max-width: none; }
 .history .version-preview { background: var(--n1); border-radius: 6px; padding: 6px 12px; margin-top: 8px; font-size: 0.92rem; }
 @media (max-width: 760px) { .editor-grid { grid-template-columns: 1fr; } .editor-grid textarea, .preview { min-height: 220px; } }
+/* Page editing (plan Task 16) */
+.md-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.content-list li { margin: 4px 0; }
+input.narrow { max-width: 10rem; }
+.history details { margin-top: 6px; }
 
 .doc-list { list-style: none; padding: 0; }
 .doc-list li { padding: 12px 0; border-bottom: 1px solid var(--n3); max-width: none; }
