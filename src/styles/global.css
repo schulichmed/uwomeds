@@ -468,3 +468,8 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .research-filters .field { margin: 0; }
 .decline-form { margin-top: 10px; }
 @media (max-width: 560px) { .research-facts { grid-template-columns: 1fr; } }
+
+/* Copy button after email links (src/scripts/copy-email.ts) */
+.copy-email { margin-left: 6px; padding: 1px 8px; font: inherit; font-size: 0.8em; line-height: 1.5; color: var(--purple); background: var(--purple-tint); border: 1px solid var(--purple-line); border-radius: 999px; cursor: pointer; vertical-align: baseline; }
+.copy-email:hover { background: var(--purple-line); }
+.copy-email:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }

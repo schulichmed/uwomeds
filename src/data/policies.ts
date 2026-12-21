@@ -20,7 +20,7 @@ The Schulich Hippocratic Council, through its IT Director, at [hippoit@uwo.ca](m
 ## 2. What we collect
 - **Your account:** your email address, your role on the site, and when you sign in.
 - **What you send us:** the details you type into a form (a room booking request, a contact message, a problem report, a club page).
-- **Club pages:** what club execs publish about their club, including an exec's email only if that exec chooses to show it.
+- **Club pages:** what club execs publish about their club, and each exec's name and Western email, which the council lists from its exec sheet. An exec can hide their email on the club's edit page.
 - **MedFriend:** your saved progress, if you are signed in, and any report you send about a question.
 - **Automatically:** only the sign-in session cookie and short-lived server logs. No tracking or advertising cookies.
 

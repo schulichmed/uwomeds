@@ -1,6 +1,7 @@
 /** Runs on every page: demo banner, header sign-in state, menu, flash messages. */
 import { esc } from '../lib/escape';
 import { href } from '../lib/paths';
+import './copy-email';
 import { canEditClub, forgetClubUndo, getClub, getSession, isAnyAdmin, resetDemo, setFlash, signIn, signOut, takeClubUndo, takeFlash, undoClubSave } from '../lib/store';
 
 document.documentElement.classList.add('js');
