@@ -50,6 +50,26 @@ test('applying a spreadsheet replaces who can edit', async ({ page, browser }) =
   await former.close();
 });
 
+test("the council's club sheet lists every exec with their email on the club page", async ({ page }) => {
+  await signIn(page, 'community@meds.uwo.ca');
+  await upload(
+    page,
+    'Club Name,Club Type,Campus,"2026/27 Execs (name, email, campus)",Primary Exec Contact for editing webpage\n' +
+      'Fake Wellness Club,Specialty Interest Group,B,"Sample Sheet One <sheet.one@meds.uwo.ca> (London); Sample Sheet Two <sheet.two@uwo.ca> (Windsor)",Sample Sheet One <sheet.one@meds.uwo.ca>\n',
+  );
+  await expect(page.getByText('1 club, 2 execs listed on club pages')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('status')).toContainText('Roster applied: 1 exec');
+
+  await page.goto('/clubs/fake-wellness-club/');
+  await expect(page.getByRole('heading', { name: 'Executive team' })).toBeVisible();
+  for (const [name, email] of [['Sample Sheet One', 'sheet.one@meds.uwo.ca'], ['Sample Sheet Two', 'sheet.two@uwo.ca']]) {
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: email })).toHaveAttribute('href', `mailto:${email}`);
+    await expect(page.getByRole('button', { name: `Copy ${email}` })).toBeVisible();
+  }
+});
+
 test('a club is added, then archived', async ({ page }) => {
   await signIn(page, 'community@meds.uwo.ca');
   await page.goto('/admin/clubs/');
