@@ -48,16 +48,14 @@ test('no CSP violations', async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => page.waitForTimeout(2_000));
   }
-  // A club page with an Instagram card, with "Show recent Instagram posts" clicked.
+  // A club page showing its recent Instagram posts.
   // Instagram itself is stubbed: the test is about this site's policy, not Instagram's page.
   await page.route('https://www.instagram.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
   await page.goto('/clubs/');
   const clubLinks = await page.locator('.club-card h2 a').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href')));
   for (const href of clubLinks) {
     await page.goto(href ?? '/');
-    const toggle = page.getByRole('button', { name: 'Show recent Instagram posts' });
-    if (await toggle.count()) {
-      await toggle.click();
+    if (await page.locator('#ig-panel iframe').count()) {
       await page.waitForLoadState('networkidle');
       break;
     }

@@ -45,17 +45,16 @@ describe('club page socials', () => {
     execs: [],
   };
 
-  it('shows the Instagram card and, when the embed is on, the button without loading anything', () => {
+  it('shows the Instagram card and, when the embed is on, the recent posts', () => {
     const html = clubPageHtml(club, { isOwnExec: false, instagramEmbed: true });
     expect(html).toContain('@fakeclub');
-    expect(html).toContain('Show recent Instagram posts');
-    expect(html).not.toContain('<iframe');
+    expect(html).toContain('<iframe src="https://www.instagram.com/fakeclub/embed/"');
   });
 
   it('keeps the card but drops the button when the embed is off', () => {
     const html = clubPageHtml(club, { isOwnExec: false, instagramEmbed: false });
     expect(html).toContain('@fakeclub');
-    expect(html).not.toContain('Show recent Instagram posts');
+    expect(html).not.toContain('<iframe');
   });
 
   it('hides an empty socials section from visitors and nudges the club\'s execs', () => {
