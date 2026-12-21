@@ -6,6 +6,12 @@ type Runtime = import('@astrojs/cloudflare').Runtime<Env>;
 interface Env {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
+  /** Brevo API key for site emails (plan Task 8). Without it, site emails are skipped. */
+  BREVO_API_KEY?: string;
+  /** `supabase-only` sends no site emails; `mailpit` sends them to the local Mailpit (tests). */
+  MAIL_MODE?: string;
+  /** Mailpit's address in `mailpit` mode; defaults to the local Supabase stack's. */
+  MAILPIT_URL?: string;
   /** `mock` opens no GitHub issues (tests). */
   GITHUB_MODE?: string;
   /** owner/name of MedFriend's repo; defaults to schulichmed/preclerkship. */

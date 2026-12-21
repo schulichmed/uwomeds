@@ -443,6 +443,8 @@ main:has(.page-head) { border-top: 0; }
 .admin-table form { margin: 0; }
 @media (max-width: 560px) { .admin-table th:nth-child(2), .admin-table td:nth-child(2) { display: none; } }
 .tiles { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.recipient-list { list-style: none; padding: 0; margin: 0 0 12px; max-width: 36rem; }
+.recipient-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .tile { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: #fff; }
 .tile h2 { margin: 0 0 4px; font-size: 1.15rem; }
 .club-logo-preview { border-radius: 12px; object-fit: contain; background: var(--surface); }
