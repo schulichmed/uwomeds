@@ -268,7 +268,7 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
 - Both sets: `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains` or preload while mail subdomains still sit at Bluehost), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`.
 - `SITE_HEADERS` adds `X-Frame-Options: DENY` and this `Content-Security-Policy`:
   `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co; frame-src https://challenges.cloudflare.com https://www.instagram.com https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`
-  (Turnstile for Task 13, Instagram for Task 5, the research Sheet embed for Task 15, logos from Supabase Storage for Task 4.) Fonts are self-hosted, so visitors' addresses don't go to Google *(builder call)*. Inline styles are allowed because Astro inlines small stylesheets; inline **scripts** are not.
+  (Turnstile for Task 13, Instagram for Task 5, the research Sheet embed until Task 31, logos from Supabase Storage for Task 4.) Fonts are self-hosted, so visitors' addresses don't go to Google *(builder call)*. Inline styles are allowed because Astro inlines small stylesheets; inline **scripts** are not.
 - `MEDFRIEND_HEADERS` adds `X-Frame-Options: SAMEORIGIN` and a looser policy, because MedFriend's ~260 hand-built pages use inline scripts, Google Fonts and YouTube embeds:
   `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`
   `connect-src 'self'` also enforces the retirement of Firebase and the old report and presence Workers (Tasks 27–29).
@@ -424,7 +424,7 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
 
 **Interfaces:**
 - Produces:
-  - `notification_recipients(id, list text check in ('booking_london','booking_windsor','club_event','contact'), email citext, unique(list,email))`. RLS: site_admin can write; booking_admin and site_admin can read. The first address on each booking list is also the privacy contact shown on the booking form (Task 23).
+  - `notification_recipients(id, list text check in ('booking_london','booking_windsor','club_event','contact','research'), email citext, unique(list,email))`. RLS: site_admin can write; booking_admin and site_admin can read. The first address on each booking list is also the privacy contact shown on the booking form (Task 23).
   - `resolveRecipients(lists: RecipientRow[], campus: 'london'|'windsor'|'both'): { to: string[]; missing: boolean }`. `both` returns the deduplicated union. An empty result returns `{ to: [], missing: true }`; there is no fallback address.
   - `sendMail(env, msg: { to: string[]; subject: string; text: string; html?: string; replyTo?: string }): Promise<void>` POSTs to `https://api.brevo.com/v3/smtp/email` with header `api-key: env.BREVO_API_KEY` and sender `{ name: 'Hippocratic Council', email: 'noreply@uwomeds.com' }`. A non-2xx response throws. When `env.MAIL_MODE === 'supabase-only'` (the fake-data beta, before Brevo exists), it logs and returns without sending.
 
@@ -635,7 +635,7 @@ Rewritten 2026-10-25 for [Choose the website stack](https://github.com/nsimsam/h
 - The footer has the social links, "Privacy" → `/privacy`, and "Report Issue" → `/report-a-problem` (Task 22).
 - `/council` builds the structure from `council` entries, matching the current org chart: President and Past President, then the VPs (Events, Finance, EDI-D, Academic, Windsor, Internal, External, Communications) with the positions that report to each (e.g. IT Director and Social Media Director under VP Communications), then the other positions. The static 2023/24 Whimsical image isn't migrated as the source of truth.
 - `_redirects`: `/council-2 /documents 301`, `/home / 301`, `/register /login 301`, `/room-booking-copy / 301`. The `/documents` page shows a notice "Looking for room booking? → /room-booking", because the old `/documents` URL was the booking page.
-- The calendar on `/` (next few events) and `/calendar` comes from the `events` table (Task 11), with campus and category filters and a Subscribe box. The research-opportunities sheet on `/academic` is shown as a readable table rendered from the sheet's CSV export at build time, so no column is cut off (council survey, 2026-12); the sheet link stays for editing.
+- The calendar on `/` (next few events) and `/calendar` comes from the `events` table (Task 11), with campus and category filters and a Subscribe box. The research opportunities on `/academic` come from Task 31 (form, VP Academic approval, readable cards); until Task 31 lands, the page keeps the sheet embed.
 - **Migration method:** `scripts/import-pages.ts` fetches each live public page's main content as HTML, converts it to Markdown (`turndown`) once, and writes a JSON file Noor loads with the service-role key; agents hand-check the Markdown on the beta. Council names and photos are public content, but they go only into Supabase, never into git or docs. On the fake-data beta, `seed.sql` uses fake council entries and placeholder page text.
 
 - [ ] **Step 1: Write tests:**
@@ -671,6 +671,32 @@ Rewritten 2026-10-25: replaces the Sveltia/GitHub editor. Page editors (Presiden
 - [ ] **Step 5:** Commit `feat(content): on-site page editing with version history`.
 
 ---
+
+### Task 31: Research opportunities: submission form, VP Academic approval, readable list
+
+*(Added 2026-12-21, Noor's request, an exception to "no new features": replaces the Google Form and the embedded sheet on `/academic`, whose columns get cut off (VP Academic's feedback, council survey Dec 2026). Numbered 31 so earlier references stay stable; build it after Task 16.)*
+
+**Files:**
+- Create: `supabase/migrations/0011_research.sql`, `supabase/tests/11_research.sql`, `src/lib/research.ts`, `src/pages/research/submit.astro`, `src/pages/research/thanks.astro`, `src/pages/api/research.ts`, `src/pages/admin/research.astro`, `src/pages/api/admin/research.ts`, `src/components/ResearchList.astro`, `scripts/import-research.ts`, `tests/unit/research.test.ts`, `tests/e2e/research.spec.ts`
+
+**Interfaces:**
+- Consumes: Task 8 `sendMail` and recipients (adds the list `research`); Task 13 `verifyTurnstile`; Task 15 `/academic` page.
+- Produces:
+  - Role: add `research_editor` to `app_role` (the VP Academic). Approving is allowed for `research_editor`, `page_editor` and `site_admin` (`can_edit_research()`).
+  - `research_opportunities(id uuid, title text, description text, time_commitment text, participation text check in ('in_person','online','both'), campuses campus[], compensated boolean, compensation_details text, link text check (link ~ '^https?://'), contact_name text, contact_email citext, deadline date, additional_info text, status text default 'pending' check in ('pending','approved','declined','withdrawn'), decision_note text, decided_by uuid, decided_at timestamptz, manage_token_hash text, created_at, updated_at)`. Public select only of `approved` rows whose deadline is today or later (or has no deadline); everything else only for `can_edit_research()`. Inserts only through `POST /api/research` (security definer), never directly.
+  - **The form** (`/research/submit`, no sign-in, since researchers are outside Western's student domains): the current Google Form's questions in the same order (study title, description, time commitment, nature of participation, campus if in person, compensation, link, contact name and email, deadline, additional information). Turnstile, a hidden honeypot field, and at most 5 submissions a day per email. The notice says the contact details are shown publicly once approved.
+  - `POST /api/research`: saves the row as `pending`, emails the `research` list a **link-only** notice ("A research opportunity is waiting: https://uwomeds.com/admin/research"), and sends the submitter a short receipt with no content of theirs except the title (so the form can't be used to send spam to others).
+  - **Approval** (`/admin/research`): pending submissions in full; Approve, Edit before approving (fix a typo or a cut-off link), or Decline with a note. Approval emails the submitter with a private link (`manage_token`, stored hashed) to **withdraw** the listing or **ask for a change**; changes go back to `pending` until approved again.
+  - **The list** (`ResearchList.astro`, on `/academic`): one card per study with every field in full and nothing cut off, sorted by deadline (soonest first, no deadline last), filters for campus, in person or online, and paid. Expired studies drop off on their own the day after their deadline. A "Submit a research opportunity" button links to the form.
+  - `scripts/import-research.ts`: Noor runs it once to load the current sheet's rows (CSV export) as `approved`. Contact details go only into Supabase, never into git.
+
+- [ ] **Step 1:** Write `research.test.ts`: the schema refuses a missing title or contact email, a non-http link, and a deadline in the past; in person needs a campus; the filters keep the right cards; an expired study is hidden.
+- [ ] **Step 2:** Write pgTAP `11_research.sql`: anon reads only approved current rows; anon can't read pending rows or contact emails of declined ones; student1 can't approve; research_editor, page_editor and site_admin can; a withdrawn row disappears from the public list.
+- [ ] **Step 3:** Write e2e: a signed-out visitor submits (Turnstile test key); the `research` list gets one link-only email; research.editor approves; the card shows on `/academic` with the full description; the manage link withdraws it; a sixth submission in a day is refused.
+- [ ] **Step 4:** Run. Expected: FAIL.
+- [ ] **Step 5:** Implement. Add `/research/submit` and `/admin/research` to the CSP e2e list.
+- [ ] **Step 6:** Run. Expected: PASS.
+- [ ] **Step 7:** Commit `feat(research): submission form, VP Academic approval and readable list`.
 
 ## Milestone 5 — Automations, privacy and docs
 
