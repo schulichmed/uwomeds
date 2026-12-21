@@ -13,6 +13,7 @@ import { CLUBS } from '../src/data/clubs.ts';
 import { CATEGORIES_BY_SLUG } from '../src/data/club-categories.ts';
 import { COUNCIL } from '../src/data/council.ts';
 import { COUNCIL_PAGES, DOCUMENTS } from '../src/data/pages.ts';
+import { POLICY_PAGES } from '../src/data/policies.ts';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const URL_OK = /^https?:\/\/[^\s]+$/;
@@ -64,3 +65,10 @@ select v.collection, v.slug, v.position, v.data::jsonb, null from (values
 ) as v(collection, slug, position, data)
 where not exists (select 1 from public.content_items);
 commit;`);
+
+// The privacy page and terms (Task 23) arrive after the first content load, so they are added
+// on their own whenever missing. Nobody should delete them, so re-adding is safe.
+console.log(`
+insert into public.content_items (collection, slug, position, data, updated_by) values
+  ${POLICY_PAGES.map((p, i) => `('page', ${q(p.slug)}, ${100 + i}, ${q(JSON.stringify({ title: p.title, body_md: p.body }))}, null)`).join(',\n  ')}
+on conflict (collection, slug) do nothing;`);

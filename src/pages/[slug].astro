@@ -21,6 +21,11 @@ const OLD_ADDRESSES: Record<string, string> = {
 if (Object.hasOwn(OLD_ADDRESSES, slug)) return Astro.redirect(OLD_ADDRESSES[slug], 301);
 const item = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await getItem(createServerClient(Astro), 'page', slug) : null;
 if (!item) Astro.response.status = 404;
+// The privacy page and terms show when they last changed (plan Task 23).
+const POLICY = new Set(['privacy', 'terms']);
+const updated = item?.updatedAt
+  ? new Date(item.updatedAt).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'long' })
+  : null;
 const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
@@ -28,6 +33,7 @@ if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 <Base title={item.data.title}>
   <article id="council-page" data-slug={slug}>
     <PageHead title={item.data.title} id="page-title" />
+    {POLICY.has(slug) && <p class="muted">Last updated: {updated ?? 'draft, not yet reviewed by council'}</p>}
     {canEdit && <p class="page-tools"><a class="button small" href={`/edit/page/${slug}/`}>Edit this page</a></p>}
     <div id="page-body"><Fragment set:html={renderMarkdown(item.data.body_md)} /></div>
   </article>

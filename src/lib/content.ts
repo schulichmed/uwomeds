@@ -4,6 +4,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COUNCIL } from '../data/council';
 import { COUNCIL_PAGES, DOCUMENTS } from '../data/pages';
+import { POLICY_PAGES } from '../data/policies';
 
 export type Collection = 'page' | 'update' | 'document' | 'sponsor' | 'council';
 
@@ -80,7 +81,7 @@ export function builtIn<C extends Collection>(collection: C): Item<C>[] {
   const make = (slug: string, position: number, data: unknown) => ({ id: null, slug, position, data, updatedAt: null }) as Item<C>;
   switch (collection) {
     case 'page':
-      return COUNCIL_PAGES.map((p, i) => make(p.slug, i, { title: p.title, body_md: p.body }));
+      return [...COUNCIL_PAGES, ...POLICY_PAGES].map((p, i) => make(p.slug, i, { title: p.title, body_md: p.body }));
     case 'council':
       return COUNCIL.map((m, i) => make(`member-${i + 1}`, i, { name: m.name, role: m.role }));
     case 'document':
