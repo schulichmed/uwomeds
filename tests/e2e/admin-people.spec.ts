@@ -17,7 +17,7 @@ test('promoting someone gives them that admin area', async ({ page, browser }) =
   await signInAs(page, 'hippoit@uwo.ca');
   await page.goto('/admin/people/');
   const r = row(page, 'booking.admin@meds.uwo.ca');
-  await r.getByLabel('Role for booking.admin@meds.uwo.ca').selectOption('community_admin');
+  await r.getByLabel('Role for booking.admin@meds.uwo.ca', { exact: true }).selectOption('community_admin');
   await r.getByRole('button', { name: 'Save role for booking.admin@meds.uwo.ca' }).click();
   await expect(page.getByRole('status')).toContainText('Role changed');
 
