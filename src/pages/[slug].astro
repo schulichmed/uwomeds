@@ -10,6 +10,15 @@ import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const slug = Astro.params.slug ?? '';
+// Old WordPress addresses people may have saved. Handled here because this route would
+// otherwise catch them as unknown pages.
+const OLD_ADDRESSES: Record<string, string> = {
+  'council-2': '/documents/',
+  home: '/',
+  register: '/login/',
+  'room-booking-copy': '/',
+};
+if (Object.hasOwn(OLD_ADDRESSES, slug)) return Astro.redirect(OLD_ADDRESSES[slug], 301);
 const item = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await getItem(createServerClient(Astro), 'page', slug) : null;
 if (!item) Astro.response.status = 404;
 ---
