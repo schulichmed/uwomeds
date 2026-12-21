@@ -91,7 +91,7 @@ else if (!allowed) Astro.response.status = 403;
 // Rows to show: the saved ones plus one blank link and two blank execs to fill in.
 const linkRows = form ? [...form.links, ...(form.links.length < MAX_LINKS ? [''] : [])] : [];
 const execRows = form
-  ? [...form.execs, ...Array.from({ length: Math.max(0, Math.min(2, MAX_EXECS - form.execs.length)) }, () => ({ name: '', role: '', email: '', showEmail: false }))]
+  ? [...form.execs, ...Array.from({ length: Math.max(0, Math.min(2, MAX_EXECS - form.execs.length)) }, () => ({ name: '', role: '', email: '', showEmail: true }))]
   : [];
 const iconFor = (url: string) => (url && isHttpUrl(url) ? detectNetwork(url) : 'website');
 const categories = form?.categories ?? [];
@@ -186,7 +186,7 @@ const categories = form?.categories ?? [];
 
     <fieldset>
       <legend>Executive team</legend>
-      <span class="hint">Shown on your club page. Emails stay hidden unless that exec ticks "Show my email on the club page". This list doesn't change who can edit the page: that comes from the exec spreadsheet.</span>
+      <span class="hint">Shown on your club page. Each exec's email is shown unless they untick "Show my email on the club page". This list doesn't change who can edit the page: that comes from the exec spreadsheet.</span>
       <div id="execs">
         {execRows.map((e, n) => (
           <div class="exec-row">

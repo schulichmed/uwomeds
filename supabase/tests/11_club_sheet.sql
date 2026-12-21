@@ -2,7 +2,7 @@
 -- every exec is listed, type and campus update. Uses its own "pgtap." users and clubs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 create function pg_temp.mk(e text, r public.app_role) returns void language plpgsql as $$
 begin
@@ -21,7 +21,7 @@ select pg_temp.mk('pgtap.community@meds.uwo.ca', 'community_admin');
 select pg_temp.mk('pgtap.student1@meds.uwo.ca', 'student');
 insert into public.clubs (slug, name, campuses, categories) values ('pgtap-sheet', 'Pgtap Sheet Club', '{london}', '{specialty}');
 insert into public.club_execs (club_id, name, email, show_contact)
-select id, 'Old Exec', 'pgtap.b@uwo.ca', true from public.clubs where slug = 'pgtap-sheet';
+select id, 'Old Exec', 'pgtap.b@uwo.ca', false from public.clubs where slug = 'pgtap-sheet';
 
 create temp table sheet as
 select jsonb_build_array(jsonb_build_object(
@@ -44,7 +44,8 @@ select results_eq($$select email from public.club_roster$$, $$values ('pgtap.b@u
 select results_eq($$select e.name, e.email, e.position from public.club_execs e join public.clubs c on c.id = e.club_id
   where c.slug = 'pgtap-sheet' order by e.position$$,
   $$values ('Sample B'::text, 'pgtap.b@uwo.ca'::text, 1), ('Sample A'::text, 'pgtap.a@uwo.ca'::text, 2)$$, 'every exec is listed, primary contact first');
-select is((select e.show_contact from public.club_execs e where e.email = 'pgtap.b@uwo.ca'), true, 'an exec''s choice to show their email is kept');
+select is((select e.show_contact from public.club_execs e where e.email = 'pgtap.b@uwo.ca'), false, 'an exec who hid their email stays hidden');
+select is((select e.show_contact from public.club_execs e where e.email = 'pgtap.a@uwo.ca'), true, 'a new exec from the sheet is listed with their email');
 select is((select campuses::text from public.clubs where slug = 'pgtap-sheet'), '{london,windsor}', 'the campus is updated');
 select is((select categories::text from public.clubs where slug = 'pgtap-sheet'), '{hobbies}', 'the type is updated');
 select is((select count(*)::int from public.club_execs e join public.clubs c on c.id = e.club_id where c.slug = 'fake-surgery-club'), 2,
