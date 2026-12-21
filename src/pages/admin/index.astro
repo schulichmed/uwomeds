@@ -6,13 +6,14 @@ import AdminNav from '../../components/AdminNav.astro';
 import { requireRole } from '../../lib/auth';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'site_admin');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'site_admin');
 if (denied) return denied;
 const role = Astro.locals.role;
 const clubs = role === 'community_admin' || role === 'site_admin';
 const bookings = role === 'booking_admin' || role === 'site_admin';
 const pages = role === 'page_editor' || role === 'site_admin';
 const recipients = role === 'site_admin';
+const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -47,6 +48,12 @@ const recipients = role === 'site_admin';
       <li class="tile">
         <h2><a href="/edit/">Edit the site</a></h2>
         <p>Council pages, council members and documents. Every save keeps the earlier version.</p>
+      </li>
+    )}
+    {research && (
+      <li class="tile">
+        <h2><a href="/admin/research/">Research opportunities</a></h2>
+        <p>Approve research studies submitted for Schulich students before they show on Academic Resources.</p>
       </li>
     )}
   </ul>

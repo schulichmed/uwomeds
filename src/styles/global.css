@@ -455,3 +455,16 @@ input.narrow { max-width: 10rem; }
 .club-logo-preview { border-radius: 12px; object-fit: contain; background: var(--surface); }
 
 iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var(--border); border-radius: 12px; }
+
+/* Research opportunities (plan Task 31) */
+.research-cards { list-style: none; padding: 0; display: grid; gap: 16px; }
+.research-card { border: 1.5px solid var(--n3); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 16px; }
+.research-card h3 { margin: 0 0 4px; }
+.research-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+.research-facts dt { font-weight: 650; }
+.research-facts dd { margin: 0; }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.research-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin: 12px 0 16px; }
+.research-filters .field { margin: 0; }
+.decline-form { margin-top: 10px; }
+@media (max-width: 560px) { .research-facts { grid-template-columns: 1fr; } }
