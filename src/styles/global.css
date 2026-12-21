@@ -429,3 +429,20 @@ main:has(.page-head) { border-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Admin pages (plan Task 7): a quiet nav, panels and a plain table. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.admin-nav { margin: 8px 0 4px; font-size: 0.95rem; }
+.admin-nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0; margin: 0; }
+.admin-nav a[aria-current="page"] { font-weight: 700; text-decoration: none; color: var(--heading); }
+.panel { border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; background: #fff; margin: 16px 0; }
+.panel h3 { margin-top: 0; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.96rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.admin-table th { font-weight: 650; color: var(--muted); border-bottom-color: var(--border); }
+.admin-table form { margin: 0; }
+@media (max-width: 560px) { .admin-table th:nth-child(2), .admin-table td:nth-child(2) { display: none; } }
+.tiles { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.tile { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.tile h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.club-logo-preview { border-radius: 12px; object-fit: contain; background: var(--surface); }

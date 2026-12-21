@@ -4,6 +4,8 @@ export const prerender = false;
 import Base from '../../../layouts/Base.astro';
 import { normaliseEmail } from '../../../lib/email-domain';
 import { createServerClient, safeNext, setWhoCookie } from '../../../lib/supabase';
+import { refreshNav } from '../../../lib/nav';
+import type { AppRole } from '../../../lib/auth';
 
 let email = normaliseEmail(Astro.url.searchParams.get('email') ?? '');
 let next = safeNext(Astro.url.searchParams.get('next'));
@@ -18,6 +20,8 @@ if (Astro.request.method === 'POST' && supabase) {
   const { data, error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
   if (!verifyError && data.user?.email) {
     setWhoCookie(Astro, data.user.email);
+    const { data: role } = await supabase.rpc('current_app_role');
+    await refreshNav(Astro, supabase, (role as AppRole | null) ?? null);
     Astro.cookies.delete('uwomeds_next', { path: '/' });
     return Astro.redirect(next, 303);
   }

@@ -1,0 +1,16 @@
+---
+// The admin pages' own menu (plan Task 7). Shows only what the signed-in role can open.
+interface Props { current: 'home' | 'clubs' | 'bookings' }
+const { current } = Astro.props;
+const role = Astro.locals.role;
+const items = [
+  { id: 'home', label: 'Admin home', url: '/admin/', show: true },
+  { id: 'clubs', label: 'Clubs and exec roster', url: '/admin/clubs/', show: role === 'community_admin' || role === 'site_admin' },
+  { id: 'bookings', label: 'Bookings', url: '/admin/bookings/', show: role === 'booking_admin' || role === 'site_admin' },
+].filter((i) => i.show);
+---
+<nav class="admin-nav" aria-label="Admin">
+  <ul>
+    {items.map((i) => <li><a href={i.url} aria-current={i.id === current ? 'page' : undefined}>{i.label}</a></li>)}
+  </ul>
+</nav>

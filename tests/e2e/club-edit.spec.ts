@@ -1,0 +1,70 @@
+/** Execs edit their club (plan Task 6). Runs after the main e2e project (playwright.config),
+ *  because it changes the Fake Surgery Club that clubs.spec.ts reads. Seed: student1 is on
+ *  the Fake Surgery Club roster, student2 on the Fake Peds Club roster. */
+import { expect, test, type Page } from '@playwright/test';
+import { finishSignIn, fresh, mailCount, requestCode } from './helpers';
+
+async function signIn(page: Page, email: string): Promise<void> {
+  const before = await mailCount(email);
+  await requestCode(page, email);
+  await finishSignIn(page, email, before);
+}
+
+test('an exec edits their club and sees it on the public page', async ({ page }) => {
+  await signIn(page, 'student1@meds.uwo.ca');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'My club: Fake Surgery Club' }).click();
+  await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/$/);
+  await page.getByRole('link', { name: 'Edit this club' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Fake Surgery Club' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add a link' }).click();
+  await page.getByLabel('Social link').last().fill('https://www.tiktok.com/@fakesurgeryclub');
+  await page.getByRole('button', { name: 'Add an exec' }).click();
+  await page.getByLabel('Name').last().fill('Sample Newcomer');
+  await page.getByLabel('Role').last().fill('VP Events');
+  await page.getByLabel('Announcements').fill('Suture night on Friday.');
+  await page.getByRole('button', { name: 'Save' }).click();
+
+  await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/\?saved=1$/);
+  await expect(page.getByRole('status')).toHaveText('Saved. Your club page is updated.');
+  await expect(page.getByText('Sample Newcomer')).toBeVisible();
+  await expect(page.getByText('Sample President')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Fake Surgery Club on TikTok' })).toBeVisible();
+  await expect(page.getByText('Suture night on Friday.')).toBeVisible();
+
+  // Signed out, the public page shows the same.
+  await page.context().clearCookies();
+  await page.goto('/clubs/fake-surgery-club/');
+  await expect(page.getByText('Sample Newcomer')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit this club' })).toHaveCount(0);
+});
+
+test('a bad link is explained and nothing is saved', async ({ page }) => {
+  await signIn(page, 'student1@meds.uwo.ca');
+  await page.goto('/clubs/fake-surgery-club/edit/');
+  await page.getByLabel('Social link').first().fill('javascript:alert(1)');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('alert')).toContainText("isn't a web link");
+  await page.goto('/clubs/fake-surgery-club/');
+  await expect(page.getByRole('link', { name: 'Fake Surgery Club on Instagram' })).toBeVisible();
+});
+
+test("an exec can't edit another club", async ({ page }) => {
+  await signIn(page, 'student1@meds.uwo.ca');
+  const res = await page.goto('/clubs/fake-peds-club/edit/');
+  expect(res?.status()).toBe(403);
+  await expect(page.getByRole('heading', { name: "You can't edit this club" })).toBeVisible();
+});
+
+test('a student on no roster sees no edit button or My club link', async ({ page }) => {
+  await signIn(page, fresh());
+  await page.goto('/clubs/fake-surgery-club/');
+  await expect(page.getByRole('link', { name: 'Edit this club' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /^My club/ })).toHaveCount(0);
+});
+
+test('signed out, the edit page asks you to sign in', async ({ page }) => {
+  await page.goto('/clubs/fake-surgery-club/edit/');
+  await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Ffake-surgery-club%2Fedit%2F/);
+});

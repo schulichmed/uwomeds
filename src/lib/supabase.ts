@@ -38,6 +38,22 @@ export function setWhoCookie(ctx: Ctx, email: string): void {
 
 export function clearWhoCookie(ctx: Ctx): void {
   ctx.cookies.delete(WHO_COOKIE, { path: '/' });
+  ctx.cookies.delete(NAV_COOKIE, { path: '/' });
+}
+
+/** A readable cookie with the header's extra links (the user's clubs, and whether to show
+ *  Admin), so static pages can show them. Display only: every page checks access itself.
+ *  It lasts 12 hours, and sign-in refreshes it. */
+export const NAV_COOKIE = 'uwomeds_nav';
+
+export interface NavInfo {
+  clubs: { slug: string; name: string }[];
+  admin: boolean;
+}
+
+export function setNavCookie(ctx: Ctx, nav: NavInfo): void {
+  const secure = new URL(ctx.request.url).protocol === 'https:';
+  ctx.cookies.set(NAV_COOKIE, JSON.stringify(nav), { path: '/', sameSite: 'lax', secure, maxAge: 60 * 60 * 12 });
 }
 
 /** Only same-site paths, so `next` can't send someone to another site. */

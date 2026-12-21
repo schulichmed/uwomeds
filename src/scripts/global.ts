@@ -30,15 +30,34 @@ document.getElementById('reset-demo')?.addEventListener('click', () => {
   window.location.href = href('/');
 });
 
+/** The header links the server chose for a real sign-in (src/lib/nav.ts). */
+function realNav(): { clubs: { slug: string; name: string }[]; admin: boolean } {
+  try {
+    const m = /(?:^|;\s*)uwomeds_nav=([^;]*)/.exec(document.cookie);
+    const nav = m ? JSON.parse(decodeURIComponent(m[1])) : null;
+    const clubs = Array.isArray(nav?.clubs) ? nav.clubs.filter((c: unknown) => typeof (c as { slug?: unknown })?.slug === 'string' && typeof (c as { name?: unknown })?.name === 'string') : [];
+    return { clubs, admin: nav?.admin === true };
+  } catch {
+    return { clubs: [], admin: false };
+  }
+}
+
 // Header: Login / Sign out, My club, Admin
 const auth = document.getElementById('auth-area');
 if (auth && session) {
   const parts: string[] = [`<span class="signed-in-as">Signed in as <strong>${esc(session.name)}</strong></span>`];
-  if (session.clubSlug && canEditClub(session, session.clubSlug)) {
-    const club = getClub(session.clubSlug);
-    parts.push(`<a href="${href(`/clubs/${session.clubSlug}/`)}">My club${club ? `: ${esc(club.name)}` : ''}</a>`);
+  if (session.real) {
+    // A real sign-in: the server put the user's clubs and admin flag in a display cookie.
+    const nav = realNav();
+    nav.clubs.forEach((c) => parts.push(`<a href="${href(`/clubs/${encodeURIComponent(c.slug)}/`)}">My club: ${esc(c.name)}</a>`));
+    if (nav.admin) parts.push(`<a href="${href('/admin/')}">Admin</a>`);
+  } else {
+    if (session.clubSlug && canEditClub(session, session.clubSlug)) {
+      const club = getClub(session.clubSlug);
+      parts.push(`<a href="${href(`/clubs/${session.clubSlug}/`)}">My club${club ? `: ${esc(club.name)}` : ''}</a>`);
+    }
+    if (isAnyAdmin(session)) parts.push(`<a href="${href('/admin/')}">Admin</a>`);
   }
-  if (isAnyAdmin(session)) parts.push(`<a href="${href('/admin/')}">Admin</a>`);
   parts.push(
     session.real
       ? '<form method="post" action="/logout/" class="inline-form"><button type="submit" class="button small">Sign out</button></form>'
