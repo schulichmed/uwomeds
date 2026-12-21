@@ -12,6 +12,7 @@ const role = Astro.locals.role;
 const clubs = role === 'community_admin' || role === 'site_admin';
 const bookings = role === 'booking_admin' || role === 'site_admin';
 const pages = role === 'page_editor' || role === 'site_admin';
+const recipients = role === 'site_admin';
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -28,6 +29,12 @@ const pages = role === 'page_editor' || role === 'site_admin';
       <li class="tile">
         <h2><a href="/admin/bookings/">Bookings</a></h2>
         <p>Room booking requests. Moving to the new site soon.</p>
+      </li>
+    )}
+    {recipients && (
+      <li class="tile">
+        <h2><a href="/admin/recipients/">Email recipients</a></h2>
+        <p>Who the site emails about booking requests, contact messages and research opportunities.</p>
       </li>
     )}
     {pages && (

@@ -45,3 +45,11 @@ insert into public.club_roster (club_id, email, exec_name, role_title)
 select id, 'student1@meds.uwo.ca', 'Sample President', 'President' from public.clubs where slug = 'fake-surgery-club'
 union all
 select id, 'student2@meds.uwo.ca', 'Sample Peds Exec', 'President' from public.clubs where slug = 'fake-peds-club';
+
+-- Fake booking recipients (plan Task 8). The real Facilities Assistance addresses are added on
+-- /admin/recipients at the switch-over, never in seed data.
+insert into public.notification_recipients (list, email) values
+  ('booking_london', 'london.facilities@uwo.ca'),
+  ('booking_london', 'shared.facilities@uwo.ca'),
+  ('booking_windsor', 'windsor.facilities@uwo.ca'),
+  ('booking_windsor', 'shared.facilities@uwo.ca');
