@@ -1,0 +1,19 @@
+# Room booking
+
+Room booking requests go to Western's **Facilities Assistance** for the campus (London, Windsor or both), never to the IT Director.
+
+## How it works
+1. A student fills in the form at `/room-booking/`.
+2. Facilities Assistance for that campus gets an email with only a link to the request. The student gets a copy of their request.
+3. Facilities Assistance books the room in Outlook as before, then confirms or declines on the site, which emails the student.
+4. A confirmed booking the student asked to list goes on the events calendar.
+
+(The form and the confirm step are plan Tasks 10 and 11.)
+
+## Manual
+- **Who gets the emails:** the IT Director sets the addresses on `/admin/recipients/`. If a campus list is empty, requests are saved but nobody is emailed, and admins see a red warning.
+- **A student says they got no email:** check their spam folder, then check the request exists on the admin bookings page.
+- **Records:** bookings are kept permanently as the council's record, and only admins can see them.
+
+## With Claude
+Claude never reads booking data. It can help change the form's wording as a pull request.
