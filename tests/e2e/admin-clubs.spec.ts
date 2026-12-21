@@ -55,7 +55,7 @@ test('a club is added, then archived', async ({ page }) => {
   await page.goto('/admin/clubs/');
   await page.getByLabel('Club name').fill('Fake New Club');
   await page.getByRole('group', { name: 'Campus' }).getByLabel('London').check();
-  await page.getByRole('group', { name: 'Category' }).getByLabel('Interest').check();
+  await page.getByRole('group', { name: 'Category' }).getByLabel('Specialty Interest Group').check();
   await page.getByRole('button', { name: 'Add club' }).click();
   await expect(page.getByRole('status')).toContainText('Club added');
 
