@@ -2,7 +2,7 @@
  *  Facilities Assistance for the campus, never to the IT Director: an empty list means no
  *  email at all (the request is still saved and listed on /admin/bookings). */
 
-export type RecipientList = 'booking_london' | 'booking_windsor' | 'club_event' | 'contact' | 'research';
+export type RecipientList = 'booking_london' | 'booking_windsor' | 'contact' | 'research';
 export type BookingCampus = 'london' | 'windsor' | 'both';
 
 export interface RecipientRow {
@@ -16,7 +16,6 @@ export const RECIPIENT_LISTS: readonly { id: RecipientList; label: string; hint:
   { id: 'booking_windsor', label: 'Room bookings: Windsor', hint: "Windsor Facilities Assistance. Gets a link to each new Windsor booking request, never its details. The first address is also the privacy contact on the booking form." },
   { id: 'contact', label: 'Contact form', hint: 'Messages sent from the Contact page.' },
   { id: 'research', label: 'Research opportunities', hint: 'New research opportunity submissions waiting for approval.' },
-  { id: 'club_event', label: 'Club event reports', hint: 'Not used at the moment.' },
 ];
 
 export const BOOKING_LISTS: readonly RecipientList[] = ['booking_london', 'booking_windsor'];
