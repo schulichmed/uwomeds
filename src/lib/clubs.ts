@@ -55,10 +55,11 @@ function fallback(slug: string): ClubDetail | null {
   return { ...club, categories: club.categories ?? CATEGORIES_BY_SLUG[club.slug] ?? [], id: null, announcements: '', logoUrl: null };
 }
 
-/** Every club a visitor can see (archived ones are hidden by the database), by name. */
+/** Every listed (not archived) club, by name. */
 export async function listClubs(client: SupabaseClient | null, opts: ListOptions = {}): Promise<Club[]> {
   if (!client) return CLUBS.filter((c) => matches(c, opts)).sort(byName);
-  let query = client.from('clubs').select('slug, name, description, campuses, categories, club_links(position, url)');
+  // Admins can read archived clubs too (RLS), but the directory never lists them.
+  let query = client.from('clubs').select('slug, name, description, campuses, categories, club_links(position, url)').eq('archived', false);
   if (opts.campus) query = query.contains('campuses', [opts.campus]);
   const { data, error } = await query;
   if (error) throw new Error(`clubs: ${error.message}`);
