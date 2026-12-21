@@ -62,7 +62,7 @@ test('an approved outside email signs in with its role', async ({ page, browser 
   await page.getByLabel('Email', { exact: true }).fill(outside);
   await page.getByLabel('Role', { exact: true }).selectOption('booking_admin');
   await page.getByLabel('Note').fill('Fake outside contact');
-  await page.getByRole('button', { name: 'Approve' }).click();
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Email saved');
 
   const other = await browser.newPage();
