@@ -51,20 +51,24 @@ select throws_ok($$select pg_temp.book('{"status": "confirmed"}')$$, '42501', nu
 select throws_ok($$select pg_temp.book('{"ends_at": "2027-03-14T14:00:00Z"}')$$, '23514', null, 'the end must be after the start');
 select throws_ok($$select pg_temp.book('{"years_targeted": "{5}"}')$$, '23514', null, 'years are 1 to 4');
 
+reset role;
 select pg_temp.act_as('pgtap.student2@meds.uwo.ca');
 insert into ids values ('s2', pg_temp.book());
 select is((select count(*)::int from public.bookings where user_id = pg_temp.uid('pgtap.student1@meds.uwo.ca')), 0,
   'student2 sees none of student1''s bookings');
 
 -- Decisions
+reset role;
 select pg_temp.act_as('pgtap.student1@meds.uwo.ca');
 select is_empty($$update public.bookings set status = 'confirmed' where id = (select id from ids where name = 's1') returning 1$$,
   'student1 cannot confirm their own booking');
+reset role;
 select pg_temp.act_as('pgtap.booking@uwo.ca');
 select results_eq($$with u as (update public.bookings set status = 'confirmed', decided_by = auth.uid(), decided_at = now()
   where id in (select id from ids where name in ('s1', 's2')) returning 1) select count(*)::int from u$$, $$values (2)$$, 'the booking admin confirms');
 
 -- Reschedules and cancellations
+reset role;
 select pg_temp.act_as('pgtap.student1@meds.uwo.ca');
 select throws_ok(format($$select pg_temp.book('{"request_type": "reschedule", "original_booking_id": "%s"}')$$, (select id from ids where name = 's2')),
   '42501', null, 'a reschedule of someone else''s booking is refused');
