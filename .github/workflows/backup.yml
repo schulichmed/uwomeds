@@ -1,0 +1,77 @@
+# Nightly database backup to Backblaze B2 (plan Task 17). Supabase Free keeps no backups of
+# its own, so this is the only one; it also keeps the project from pausing. Two gzipped files
+# a night (the full dump and a data-only dump) under uwomeds-backups/YYYY/MM/DD/, encrypted at
+# rest by B2 (SSE-B2); the bucket's lifecycle rule deletes them after 30 days.
+# Secrets: the deploy's SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD
+# (same pooler lookup as deploy.yml), plus B2_KEY_ID and B2_APPLICATION_KEY (a key for this
+# bucket only, Read and Write). Until the B2 secrets exist it skips.
+# GitHub runs schedules only from the default branch, so this file must also be on `main`.
+# Nothing from the dump is ever printed to the log.
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      READY: ${{ secrets.B2_KEY_ID != '' && secrets.B2_APPLICATION_KEY != '' && secrets.SUPABASE_ACCESS_TOKEN != '' && secrets.SUPABASE_PROJECT_REF != '' && secrets.SUPABASE_DB_PASSWORD != '' }}
+      BUCKET: uwomeds-backups
+      ENDPOINT: https://s3.ca-east-006.backblazeb2.com
+    steps:
+      - if: env.READY != 'true'
+        run: echo "::notice::Backup skipped. Add B2_KEY_ID and B2_APPLICATION_KEY in Settings > Secrets and variables > Actions (plan Task 0B)."
+      - if: env.READY == 'true'
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: build
+      - if: env.READY == 'true'
+        uses: pnpm/action-setup@v6.1.1
+      - if: env.READY == 'true'
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - if: env.READY == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Dump the database
+        if: env.READY == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          umask 077
+          pooler=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/database/pooler")
+          host=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].db_host // .[0].db_host' <<<"$pooler")
+          user=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].db_user // .[0].db_user' <<<"$pooler")
+          pass=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::$pass"
+          test -n "$host" && test "$host" != null
+          url="postgresql://$user:$pass@$host:5432/postgres"
+          mkdir -p "$RUNNER_TEMP/backup"
+          pnpm exec supabase db dump --db-url "$url" -f "$RUNNER_TEMP/backup/schema-and-roles.sql" >/dev/null
+          pnpm exec supabase db dump --db-url "$url" --data-only -f "$RUNNER_TEMP/backup/data.sql" >/dev/null
+          gzip -9 "$RUNNER_TEMP/backup/"*.sql
+          ls -l "$RUNNER_TEMP/backup" | awk '{print $5, $9}'
+          test -s "$RUNNER_TEMP/backup/data.sql.gz"
+      - name: Upload to B2
+        if: env.READY == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          AWS_DEFAULT_REGION: ca-east-006
+        run: |
+          prefix=$(date -u +%Y/%m/%d)
+          for f in "$RUNNER_TEMP/backup/"*.gz; do
+            aws s3 cp "$f" "s3://$BUCKET/$prefix/$(basename "$f")" --endpoint-url "$ENDPOINT" --sse AES256 --only-show-errors
+          done
+          echo "Uploaded to $BUCKET/$prefix/"
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/backup"
