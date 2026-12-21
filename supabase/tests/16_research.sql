@@ -58,6 +58,8 @@ select pg_temp.act_as('pgtap.admin@uwo.ca');
 select isnt_empty($$update public.research_opportunities set decision_note = 'ok' where title = 'Sample study' returning 1$$, 'the IT Director can edit');
 reset role;
 
+-- Back to signed out: forget the last user's claims too.
+select set_config('request.jwt.claims', '', true);
 set local role anon;
 select results_eq($$select contact_email from public.research_opportunities where title = 'Sample study'$$,
   $$values ('researcher@example.com')$$, 'an approved study is public, with its contact');
