@@ -2,7 +2,7 @@
 
 ## Where things are
 - **Domain registration:** Bluehost, paid to Jul 29 2027. Transfer to Cloudflare Registrar in May to early June 2027 (plan Task 21 step 13).
-- **DNS (nameservers):** moving from Bluehost to Cloudflare in December 2026 (plan Task 24). Bluehost's own zone is left untouched as the fallback until the switch-over has settled.
+- **DNS (nameservers):** Cloudflare (`jake.ns.cloudflare.com`, `simone.ns.cloudflare.com`) since 2026-12-21, zone `uwomeds.com` in the hippoit@uwo.ca account (plan Task 24). DNSSEC was off at Bluehost. Bluehost's own zone is left untouched as the fallback until the switch-over has settled.
 - **Bluehost hosting:** paid to May 20 2029. After the switch-over it is kept only for the `uwomedsc` mailbox.
 
 ## Records at Bluehost before the move (read 2026-12-20)
@@ -18,7 +18,7 @@ Copy all of these into Cloudflare unchanged, every one **DNS only** (grey cloud)
 | TXT | `default._domainkey` | the DKIM key, copied exactly from Bluehost |
 | SRV | `_autodiscover._tcp` | copied exactly from Bluehost |
 
-These were read from public DNS. Bluehost's DNS page is the full list: compare against it before changing nameservers, and add anything missing here.
+Cloudflare's import found 26 records: the above plus `ssh` and `localhost` A records, and SRV and `path=/` TXT records for `_caldav`, `_caldavs`, `_carddav`, `_carddavs` (cPanel calendar and contacts). All were set to DNS only and checked against Bluehost's answers before the switch.
 
 ## Records added after the move
-- **Brevo** (sign-in emails): the records Brevo shows under Senders, Domains. Add them in Cloudflare, DNS only. There must be **one** SPF record: add `include:spf.brevo.com` to the existing one, never a second TXT starting `v=spf1`.
+- **Brevo** (sign-in emails, added 2026-12-21, DNS only): TXT `@` `brevo-code:...`; CNAME `brevo1._domainkey` to `b1.uwomeds-com.dkim.brevo.com`; CNAME `brevo2._domainkey` to `b2.uwomeds-com.dkim.brevo.com`; TXT `_dmarc` `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com`. Brevo asked for no SPF change. If one is ever needed there must be **one** SPF record: extend the existing one, never add a second TXT starting `v=spf1`.
