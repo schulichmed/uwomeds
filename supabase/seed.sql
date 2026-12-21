@@ -56,6 +56,7 @@ insert into public.notification_recipients (list, email) values
 
 -- Fake council content (plan Task 15).
 insert into public.content_items (collection, slug, position, data) values
+  ('page', 'fake-edit-page', 1, '{"title": "Fake Edit Page", "body_md": "Original fake text."}'),
   ('page', 'wellness', 0, '{"title": "Wellness Resource Hub", "body_md": "Fake wellness page for local testing.\n\n## Fake section\nSome text."}'),
   ('council', 'member-1', 0, '{"name": "Sample President", "role": "President"}'),
   ('council', 'member-2', 1, '{"name": "Sample VP Internal", "role": "VP Internal"}'),

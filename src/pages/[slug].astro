@@ -12,11 +12,14 @@ import { createServerClient } from '../lib/supabase';
 const slug = Astro.params.slug ?? '';
 const item = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await getItem(createServerClient(Astro), 'page', slug) : null;
 if (!item) Astro.response.status = 404;
+const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 {item ? (
 <Base title={item.data.title}>
   <article id="council-page" data-slug={slug}>
     <PageHead title={item.data.title} id="page-title" />
+    {canEdit && <p class="page-tools"><a class="button small" href={`/edit/page/${slug}/`}>Edit this page</a></p>}
     <div id="page-body"><Fragment set:html={renderMarkdown(item.data.body_md)} /></div>
   </article>
 </Base>

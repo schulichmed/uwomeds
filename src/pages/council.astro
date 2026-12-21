@@ -7,9 +7,12 @@ import { listCollection } from '../lib/content';
 import { createServerClient } from '../lib/supabase';
 
 const members = await listCollection(createServerClient(Astro), 'council');
+const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <Base title="Council members">
   <PageHead title="Council members" lead="Meet the members of the Hippocratic Council." />
+  {canEdit && <p class="page-tools"><a class="button small" href="/edit/council/">Edit this list</a></p>}
 
   <ul class="org-row">
     {members.map((m) => <li class="person"><span class="role">{m.data.role}</span>{m.data.name}</li>)}

@@ -448,3 +448,9 @@ main:has(.page-head) { border-top: 0; }
 .tile { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: #fff; }
 .tile h2 { margin: 0 0 4px; font-size: 1.15rem; }
 .club-logo-preview { border-radius: 12px; object-fit: contain; background: var(--surface); }
+
+/* Page editing (plan Task 16) */
+.md-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.content-list li { margin: 4px 0; }
+input.narrow { max-width: 10rem; }
+.history details { margin-top: 6px; }
