@@ -59,7 +59,7 @@ select isnt_empty($$update public.research_opportunities set decision_note = 'ok
 reset role;
 
 -- Back to signed out: forget the last user's claims too.
-select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
 select results_eq($$select contact_email from public.research_opportunities where title = 'Sample study'$$,
   $$values ('researcher@example.com')$$, 'an approved study is public, with its contact');
