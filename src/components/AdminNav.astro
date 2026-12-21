@@ -15,6 +15,7 @@ const items = [
   { id: 'bookings', label: 'Bookings', url: '/admin/bookings/', show: role === 'booking_admin' || role === 'site_admin' },
   { id: 'recipients', label: 'Email recipients', url: '/admin/recipients/', show: role === 'site_admin' },
   { id: 'people', label: 'People', url: '/admin/people/', show: role === 'site_admin' },
+  { id: 'research', label: 'Research opportunities', url: '/admin/research/', show: role === 'research_editor' || role === 'page_editor' || role === 'site_admin' },
 ].filter((i) => i.show);
 
 let empty: string[] = [];

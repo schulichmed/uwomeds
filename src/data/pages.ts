@@ -34,10 +34,6 @@ export const COUNCIL_PAGES: CouncilPage[] = [
     title: 'Academic Resources',
     body: `Here you will find several academic resources that may be helpful to you including current research opportunities available with who to contact.
 
-## Current Research Opportunities
-- [Open Spreadsheet in Fullscreen](https://docs.google.com/spreadsheets/d/e/2PACX-1vQCOzcYMyVEhsZ2bNtlQT0zX3MgVCG6ZsiBrwyRTqP1qwQamrOuZVfSV_gEozj9ce7zdhsADM-g0hlh/pubhtml)
-- [Submit Request for Research Participants](https://docs.google.com/forms/d/e/1FAIpQLSdtRgwXrbZDwNK_QPFZOeVrvAlPAYQY4XnXJQJejtH9T3zvGg/viewform)
-
 ## Academic Notes
 - [Pre-Clerkship](https://drive.google.com/drive/folders/1Dn4awPOxOo0gqo8yoCTwYPSEZkyJxXqh?usp=sharing)
 - [Clerkship](https://drive.google.com/drive/folders/1CCdpY_8GZrO0QF6XAr5WA3Adqa4gpTGY?usp=sharing)

@@ -3,7 +3,8 @@
 insert into public.allowed_emails (email, role, note) values
   ('booking.admin@meds.uwo.ca', 'booking_admin', 'fake seed account'),
   ('community@meds.uwo.ca', 'community_admin', 'fake seed account'),
-  ('editor@meds.uwo.ca', 'page_editor', 'fake seed account')
+  ('editor@meds.uwo.ca', 'page_editor', 'fake seed account'),
+  ('research.editor@meds.uwo.ca', 'research_editor', 'fake seed account')
 on conflict (email) do nothing;
 
 insert into auth.users (
@@ -61,3 +62,6 @@ insert into public.content_items (collection, slug, position, data) values
   ('council', 'member-1', 0, '{"name": "Sample President", "role": "President"}'),
   ('council', 'member-2', 1, '{"name": "Sample VP Internal", "role": "VP Internal"}'),
   ('document', 'fake-constitution', 0, '{"title": "Fake Constitution", "url": "/documents/hippocratic-council-constitution.docx"}');
+
+-- Fake research list address (plan Task 31).
+insert into public.notification_recipients (list, email) values ('research', 'research.list@uwo.ca');

@@ -1,0 +1,65 @@
+---
+// Current research opportunities on Academic Resources (plan Task 31): one card per study,
+// every field in full, soonest deadline first. Filters are a plain GET form, so they work
+// without JavaScript. Expired studies drop off on their own (database policy).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  CAMPUS_LABEL, PARTICIPATION_LABEL, RESEARCH_COLUMNS, formatDeadline, readFilters, visibleStudies, type Research,
+} from '../lib/research';
+
+interface Props { client: SupabaseClient | null }
+const { client } = Astro.props;
+const filters = readFilters(Astro.url.searchParams);
+let rows: Research[] = [];
+let failed = !client;
+if (client) {
+  const { data, error } = await client.from('research_opportunities').select(RESEARCH_COLUMNS).eq('status', 'approved');
+  if (error) { console.error('research list', error.code, error.message); failed = true; }
+  rows = (data ?? []) as unknown as Research[];
+}
+const studies = visibleStudies(rows, filters);
+const filtered = !!(filters.campus || filters.mode || filters.paid);
+---
+<section aria-labelledby="research-h" class="research-list">
+  <h2 id="research-h">Current research opportunities</h2>
+  <p><a class="button" href="/research/submit/">Submit a research opportunity</a></p>
+  <form method="get" class="research-filters" aria-label="Filter research opportunities">
+    <div class="field">
+      <label for="f-campus">Campus</label>
+      <select id="f-campus" name="campus">
+        <option value="">Any</option>
+        <option value="london" selected={filters.campus === 'london'}>London</option>
+        <option value="windsor" selected={filters.campus === 'windsor'}>Windsor</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-mode">Participation</label>
+      <select id="f-mode" name="mode">
+        <option value="">Any</option>
+        <option value="in_person" selected={filters.mode === 'in_person'}>In person</option>
+        <option value="online" selected={filters.mode === 'online'}>Online</option>
+      </select>
+    </div>
+    <div class="choices"><label><input type="checkbox" name="paid" value="1" checked={!!filters.paid} /> Paid only</label></div>
+    <button type="submit" class="button secondary small">Filter</button>
+    {filtered && <a href="/academic/#research-h">Clear</a>}
+  </form>
+  {failed && <p class="notice">Research opportunities couldn't load. Please try again in a minute.</p>}
+  {!failed && studies.length === 0 && <p class="muted">{filtered ? 'No studies match these filters.' : 'No research opportunities are listed right now.'}</p>}
+  <ul class="research-cards">
+    {studies.map((r) => (
+      <li class="research-card">
+        <h3>{r.title}</h3>
+        <p class="muted">{formatDeadline(r.deadline)}{r.deadline ? ' (deadline)' : ''} · {PARTICIPATION_LABEL[r.participation]}{r.campuses.length > 0 && `, ${r.campuses.map((c) => CAMPUS_LABEL[c]).join(' and ')}`}{r.compensated && ' · Paid'}</p>
+        <p class="prewrap">{r.description}</p>
+        <dl class="research-facts">
+          {r.time_commitment && <><dt>Time commitment</dt><dd>{r.time_commitment}</dd></>}
+          {r.compensated && r.compensation_details && <><dt>Compensation</dt><dd>{r.compensation_details}</dd></>}
+          <dt>Contact</dt><dd>{r.contact_name}, <a href={`mailto:${r.contact_email}`}>{r.contact_email}</a></dd>
+          {r.additional_info && <><dt>More information</dt><dd class="prewrap">{r.additional_info}</dd></>}
+        </dl>
+        {r.link && <p><a href={r.link} rel="noopener nofollow">Sign up or learn more<span class="visually-hidden"> about {r.title}</span></a></p>}
+      </li>
+    ))}
+  </ul>
+</section>

@@ -1,0 +1,88 @@
+---
+// Submit a research opportunity (plan Task 31). No sign-in: researchers are often outside
+// Western. Turnstile, a hidden honeypot field, and at most 5 submissions a day per email.
+// Saves the study as pending, sends the "research" list a link-only notice and the
+// submitter a receipt holding only the title.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import PrivacyNotice from '../../components/PrivacyNotice.astro';
+import ResearchFields from '../../components/ResearchFields.astro';
+import Base from '../../layouts/Base.astro';
+import { IT_CONTACT } from '../../data/people';
+import { sendMail } from '../../lib/mail';
+import { parseResearch, toPayload, type FieldErrors, type ResearchInput } from '../../lib/research';
+import { createServerClient } from '../../lib/supabase';
+import { turnstileSiteKey, verifyTurnstile } from '../../lib/turnstile';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime?.env;
+const siteKey = turnstileSiteKey(env);
+const supabase = createServerClient(Astro);
+const ready = !!siteKey && !!env?.TURNSTILE_SECRET_KEY && !!supabase;
+
+let values: Partial<ResearchInput> = { compensated: false };
+let errors: FieldErrors = {};
+let problem = '';
+
+if (Astro.request.method === 'POST' && ready) {
+  const form = await Astro.request.formData();
+  const parsed = parseResearch(form);
+  values = parsed.input;
+  errors = parsed.errors;
+  // Bots fill every field; people never see this one.
+  if (String(form.get('website') ?? '')) return Astro.redirect('/research/thanks/', 303);
+  if (!Object.keys(errors).length) {
+    const human = await verifyTurnstile(env, String(form.get('cf-turnstile-response') ?? ''), Astro.request.headers.get('CF-Connecting-IP'));
+    if (!human) problem = "We couldn't confirm you're not a robot. Please try again.";
+    else {
+      const { data, error } = await supabase!.rpc('research_submit', { p: toPayload(parsed.input) });
+      if (error?.hint === 'rate_limit') problem = 'This email has sent 5 submissions today. Please try again tomorrow.';
+      else if (error?.code === '22023') errors.deadline = 'The deadline has already passed.';
+      else if (error) {
+        console.error('research submit', error.code, error.message);
+        problem = `Your submission couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+      } else {
+        const recipients = ((data as { recipients?: string[] } | null)?.recipients ?? []).filter(Boolean);
+        const origin = Astro.url.origin;
+        try {
+          await sendMail(env ?? {}, {
+            to: recipients.length ? recipients : [IT_CONTACT],
+            subject: 'A research opportunity is waiting',
+            text: `A research opportunity is waiting: ${origin}/admin/research/`,
+          });
+          await sendMail(env ?? {}, {
+            to: [parsed.input.contact_email],
+            subject: 'We received your research opportunity',
+            text: `Thanks. We received "${parsed.input.title.replace(/[\r\n]+/g, ' ')}" for the Schulich student research list. The VP Academic will review it, and you'll get an email when it's listed.\n\nHippocratic Council, uwomeds.com`,
+          });
+        } catch (err) {
+          console.error('research mail', err instanceof Error ? err.message : err);
+        }
+        return Astro.redirect('/research/thanks/', 303);
+      }
+    }
+  }
+  Astro.response.status = 400;
+}
+---
+<Base title="Submit a research opportunity">
+  <PageHead title="Submit a research opportunity" lead="Looking for Schulich medical students to take part in a study? Tell us about it." />
+  {!ready ? (
+    <p class="notice">The form isn't switched on yet. Email the council at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+  ) : (
+    <form method="post" class="stack" novalidate>
+      <p class="notice">Once the VP Academic approves it, your study is listed publicly on <a href="/academic/">Academic Resources</a>, <strong>including the contact name and email you give</strong>, until the day after its deadline.</p>
+      {problem && <p class="error-summary" role="alert">{problem}</p>}
+      {Object.keys(errors).length > 0 && !problem && <p class="error-summary" role="alert">Please fix the highlighted questions.</p>}
+      <ResearchFields values={values} errors={errors} />
+      <div class="visually-hidden" aria-hidden="true">
+        <label for="website">Leave this empty</label>
+        <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" />
+      </div>
+      <div class="cf-turnstile" data-sitekey={siteKey}></div>
+      <PrivacyNotice contact={IT_CONTACT} />
+      <button class="button" type="submit">Submit for approval</button>
+    </form>
+  )}
+  {ready && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+</Base>
