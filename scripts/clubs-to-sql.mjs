@@ -4,11 +4,15 @@
  * Usage:   node scripts/clubs-to-sql.mjs > clubs.sql   (Node 22.18+ reads the .ts files)
  * Writes:  clubs (slug, name, description, campuses, categories) and their links. Not the
  *          execs: those in clubs.ts are invented samples, and real execs come from the roster.
+ * Also writes the first load of council content (plan Task 15): pages, council members and
+ *          documents into content_items, only while that table is empty.
  * Safe to run again: it inserts only while the clubs table is empty, so it never overwrites
  * what execs and admins change later. The deploy runs it after the migrations.
  */
 import { CLUBS } from '../src/data/clubs.ts';
 import { CATEGORIES_BY_SLUG } from '../src/data/club-categories.ts';
+import { COUNCIL } from '../src/data/council.ts';
+import { COUNCIL_PAGES, DOCUMENTS } from '../src/data/pages.ts';
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const URL_OK = /^https?:\/\/[^\s]+$/;
@@ -43,4 +47,20 @@ join public.clubs c on c.slug = v.slug
 where (select empty from first_load);
 ` : ''}
 select case when (select empty from first_load) then 'Loaded ${rows.length} clubs.' else 'Clubs already loaded; nothing changed.' end as result;
+commit;`);
+
+// Council content (Task 15): same first-load rule, its own transaction.
+const content = [
+  ...COUNCIL_PAGES.map((p, i) => ['page', p.slug, i, { title: p.title, body_md: p.body }]),
+  ...COUNCIL.map((m, i) => ['council', `member-${i + 1}`, i, { name: m.name, role: m.role }]),
+  ...DOCUMENTS.map((d, i) => ['document', d.slug, i, { title: d.title, url: d.url }]),
+];
+for (const [, slug] of content) if (!SLUG.test(slug)) throw new Error(`bad slug: ${slug}`);
+console.log(`
+begin;
+insert into public.content_items (collection, slug, position, data, updated_by)
+select v.collection, v.slug, v.position, v.data::jsonb, null from (values
+  ${content.map(([c, s, i, d]) => `(${q(c)}, ${q(s)}, ${i}, ${q(JSON.stringify(d))})`).join(',\n  ')}
+) as v(collection, slug, position, data)
+where not exists (select 1 from public.content_items);
 commit;`);
