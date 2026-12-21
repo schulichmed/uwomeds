@@ -6,7 +6,7 @@ const valid: ClubUpdate = {
   announcements: '',
   clubEmail: '',
   campuses: ['london'],
-  categories: ['interest'],
+  categories: ['specialty'],
   links: ['https://www.instagram.com/fakeclub/', ''],
   execs: [
     { name: 'Sample President', role: 'President', email: 'student1@meds.uwo.ca', showEmail: true },
@@ -64,7 +64,7 @@ describe('clubUpdateFromForm', () => {
     const f = new FormData();
     f.append('description', 'Hi');
     f.append('campus', 'windsor');
-    f.append('category', 'advocacy');
+    f.append('category', 'outreach');
     f.append('link', 'https://www.tiktok.com/@fakeclub');
     for (const [k, name, show] of [['0', 'First', true], ['1000', 'Added', false]] as const) {
       f.append('exec_key', k);

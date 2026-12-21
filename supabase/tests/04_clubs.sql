@@ -38,8 +38,8 @@ do $$ begin
 end $$;
 
 insert into public.clubs (slug, name, campuses, categories) values
-  ('pgtap-surgery', 'Pgtap Surgery Club', '{london}', '{interest}'),
-  ('pgtap-peds', 'Pgtap Peds Club', '{windsor}', '{interest}');
+  ('pgtap-surgery', 'Pgtap Surgery Club', '{london}', '{specialty}'),
+  ('pgtap-peds', 'Pgtap Peds Club', '{windsor}', '{specialty}');
 insert into public.club_execs (club_id, name, role_title, email, show_contact) values
   (pg_temp.club('pgtap-surgery'), 'Sample Shown', 'President', 'shown@meds.uwo.ca', true),
   (pg_temp.club('pgtap-surgery'), 'Sample Hidden', 'Treasurer', 'hidden@meds.uwo.ca', false);

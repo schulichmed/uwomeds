@@ -26,8 +26,8 @@ select pg_temp.mk('pgtap.community@meds.uwo.ca');
 update public.profiles set role = 'community_admin' where email = 'pgtap.community@meds.uwo.ca';
 
 insert into public.clubs (slug, name, campuses, categories) values
-  ('pgtap-surgery', 'Pgtap Surgery Club', '{london}', '{interest}'),
-  ('pgtap-peds', 'Pgtap Peds Club', '{windsor}', '{interest}');
+  ('pgtap-surgery', 'Pgtap Surgery Club', '{london}', '{specialty}'),
+  ('pgtap-peds', 'Pgtap Peds Club', '{windsor}', '{specialty}');
 insert into public.club_links (club_id, position, url) values
   (pg_temp.club('pgtap-surgery'), 1, 'https://example.com/old');
 insert into public.club_execs (club_id, name, role_title, email, show_contact) values
@@ -42,7 +42,7 @@ select results_eq($$select slug from public.my_clubs()$$, $$values ('pgtap-surge
 -- save_club: fields, links and execs in one step
 select lives_ok(format($$select public.save_club('%s', '{
   "description": "Saved description", "announcements": "", "club_email": "club@example.com",
-  "campuses": ["london", "windsor"], "categories": ["interest", "advocacy"],
+  "campuses": ["london", "windsor"], "categories": ["specialty", "outreach"],
   "links": ["https://www.tiktok.com/@pgtap", "https://www.instagram.com/pgtap/"],
   "execs": [{"name": "Sample Exec", "role_title": "Co-President", "email": "PgTap.Exec1@meds.uwo.ca", "show_contact": true},
             {"name": "New Exec", "role_title": "VP Events", "email": "", "show_contact": false}]

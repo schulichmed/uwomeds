@@ -28,9 +28,9 @@ from unnest(array[
 -- Fake clubs (plan Tasks 4 and 5). student1 is on the Fake Surgery Club roster, student2 on
 -- the Fake Peds Club roster (a club with no links).
 insert into public.clubs (slug, name, description, campuses, categories) values
-  ('fake-surgery-club', 'Fake Surgery Club', 'A fake club for local testing.', '{london}', '{interest}'),
-  ('fake-peds-club', 'Fake Peds Club', 'A fake club with no links.', '{windsor}', '{interest}'),
-  ('fake-wellness-club', 'Fake Wellness Club', 'A fake club on both campuses.', '{london,windsor}', '{recreational}');
+  ('fake-surgery-club', 'Fake Surgery Club', 'A fake club for local testing.', '{london}', '{specialty}'),
+  ('fake-peds-club', 'Fake Peds Club', 'A fake club with no links.', '{windsor}', '{specialty}'),
+  ('fake-wellness-club', 'Fake Wellness Club', 'A fake club on both campuses.', '{london,windsor}', '{hobbies}');
 insert into public.club_links (club_id, position, url)
 select id, 1, 'https://www.instagram.com/fakesurgeryclub/' from public.clubs where slug = 'fake-surgery-club'
 union all
