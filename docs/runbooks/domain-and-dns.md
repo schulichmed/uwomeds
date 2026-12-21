@@ -21,4 +21,5 @@ Copy all of these into Cloudflare unchanged, every one **DNS only** (grey cloud)
 Cloudflare's import found 26 records: the above plus `ssh` and `localhost` A records, and SRV and `path=/` TXT records for `_caldav`, `_caldavs`, `_carddav`, `_carddavs` (cPanel calendar and contacts). All were set to DNS only and checked against Bluehost's answers before the switch.
 
 ## Records added after the move
+- **beta.uwomeds.com** (2026-12-21): CNAME `beta` to `uwomeds.pages.dev`, created by Cloudflare Pages when the custom domain was added to the `uwomeds` project. Supabase's site URL points here until the switch-over, when it becomes `https://uwomeds.com`.
 - **Brevo** (sign-in emails, added 2026-12-21, DNS only): TXT `@` `brevo-code:...`; CNAME `brevo1._domainkey` to `b1.uwomeds-com.dkim.brevo.com`; CNAME `brevo2._domainkey` to `b2.uwomeds-com.dkim.brevo.com`; TXT `_dmarc` `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com`. Brevo asked for no SPF change. If one is ever needed there must be **one** SPF record: extend the existing one, never add a second TXT starting `v=spf1`.
