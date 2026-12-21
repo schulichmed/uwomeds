@@ -37,13 +37,16 @@ test('no inline script in dist', () => {
 const PAGES = ['/', '/login/', '/clubs/', '/calendar/', '/contact/', '/room-booking/', '/medfriend/'];
 
 test('no CSP violations', async ({ page }) => {
+  // The contact page's map and Turnstile keep talking to Google and Cloudflare, so the
+  // network may never go quiet: wait a bounded time for each page instead.
+  test.setTimeout(120_000);
   const violations: string[] = [];
   page.on('console', (msg) => {
     if (/Content Security Policy|Content-Security-Policy/i.test(msg.text())) violations.push(`${page.url()}: ${msg.text()}`);
   });
   for (const path of PAGES) {
     await page.goto(path);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => page.waitForTimeout(2_000));
   }
   // A club page with an Instagram card, with "Show recent Instagram posts" clicked.
   // Instagram itself is stubbed: the test is about this site's policy, not Instagram's page.
