@@ -27,6 +27,7 @@ select is((select count(*)::int from public.notification_recipients), 0, 'a stud
 select throws_ok($$insert into public.notification_recipients (list, email) values ('contact', 'x@uwo.ca')$$,
   '42501', null, 'a student cannot add a recipient');
 
+reset role;
 select pg_temp.act_as('pgtap.booking@uwo.ca');
 select ok((select count(*) from public.notification_recipients where email = 'pgtap.london@uwo.ca') = 1,
   'a booking admin reads the recipients');
@@ -35,6 +36,7 @@ select throws_ok($$insert into public.notification_recipients (list, email) valu
 select is_empty($$delete from public.notification_recipients where email = 'pgtap.london@uwo.ca' returning 1$$,
   'a booking admin cannot remove a recipient');
 
+reset role;
 select pg_temp.act_as('pgtap.admin@uwo.ca');
 select lives_ok($$insert into public.notification_recipients (list, email) values ('booking_windsor', 'pgtap.windsor@uwindsor.ca')$$,
   'the IT Director adds a recipient, even outside the sign-in domains');
