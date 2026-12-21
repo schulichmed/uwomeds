@@ -41,6 +41,9 @@ jobs:
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "GITHUB_MODE=mock"
             echo "MAIL_MODE=mailpit"
+            # Cloudflare's published always-pass Turnstile test keys.
+            echo "TURNSTILE_SITE_KEY=1x00000000000000000000AA"
+            echo "TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA"
           } > .dev.vars
           test -n "$ANON_KEY"
       - run: pnpm exec playwright install --with-deps chromium

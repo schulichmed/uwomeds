@@ -33,6 +33,12 @@ const recipients = role === 'site_admin';
     )}
     {recipients && (
       <li class="tile">
+        <h2><a href="/admin/people/">People</a></h2>
+        <p>Change roles, block an account, approve outside emails, and remove an account when someone asks.</p>
+      </li>
+    )}
+    {recipients && (
+      <li class="tile">
         <h2><a href="/admin/recipients/">Email recipients</a></h2>
         <p>Who the site emails about booking requests, contact messages and research opportunities.</p>
       </li>

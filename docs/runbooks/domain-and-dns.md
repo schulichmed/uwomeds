@@ -23,3 +23,12 @@ Cloudflare's import found 26 records: the above plus `ssh` and `localhost` A rec
 ## Records added after the move
 - **beta.uwomeds.com** (2026-12-21): CNAME `beta` to `uwomeds.pages.dev`, created by Cloudflare Pages when the custom domain was added to the `uwomeds` project. Supabase's site URL points here until the switch-over, when it becomes `https://uwomeds.com`.
 - **Brevo** (sign-in emails, added 2026-12-21, DNS only): TXT `@` `brevo-code:...`; CNAME `brevo1._domainkey` to `b1.uwomeds-com.dkim.brevo.com`; CNAME `brevo2._domainkey` to `b2.uwomeds-com.dkim.brevo.com`; TXT `_dmarc` `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com`. Brevo asked for no SPF change. If one is ever needed there must be **one** SPF record: extend the existing one, never add a second TXT starting `v=spf1`.
+
+## Manual
+- **Change a DNS record:** Cloudflare, uwomeds.com, DNS, Records. Keep mail records **DNS only** (grey cloud). Never add a second SPF record.
+- **Domain transfer (May to early June 2027):** at Bluehost, unlock the domain and get the transfer code; in Cloudflare, Domain Registration, Transfer Domains, enter the code and pay about $15. Then turn off Bluehost auto-renew and domain privacy.
+- **Bluehost hosting lapse (May 2029):** remove the Bluehost MX, mail and `default._domainkey` records, and drop `a mx include:websitewelcome.com` from SPF.
+
+## With Claude
+Claude can check records against this page with public DNS lookups and draft changes to this runbook. It never signs in to Cloudflare or Bluehost.
+

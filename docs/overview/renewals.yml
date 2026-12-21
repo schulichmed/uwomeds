@@ -1,0 +1,20 @@
+# Dates the site depends on (plan Task 17). renewals.yml (the workflow) opens one GitHub issue
+# per item on the 1st of each month from `remind_on` (default: 30 days before `due_on`) until
+# `due_on`. Keep this file to plain `key: value` lines: scripts/check-renewals.mjs reads it.
+# Add the switch-over items (Task 21) when the switch-over date is known.
+
+- name: Elementor Pro renewal
+  due_on: 2027-03-23
+  remind_on: 2027-02-15
+  cost_cad: 96
+  action: Ask the account owner to turn off auto-renew for Elementor Pro (the new site doesn't use it).
+
+- name: Domain transfer to Cloudflare
+  due_on: 2027-07-29
+  remind_on: 2027-05-01
+  cost_cad: 15
+  action: Transfer uwomeds.com to Cloudflare Registrar by early June (remove the lock, get the code, pay about $15), then turn off Bluehost auto-renew and privacy. Runbook docs/runbooks/domain-and-dns.md.
+
+- name: Bluehost hosting lapse
+  due_on: 2029-05-20
+  action: Remove the Bluehost MX, mail and default._domainkey records and drop "a mx include:websitewelcome.com" from SPF in Cloudflare DNS.

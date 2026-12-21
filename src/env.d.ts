@@ -12,6 +12,9 @@ interface Env {
   MAIL_MODE?: string;
   /** Mailpit's address in `mailpit` mode; defaults to the local Supabase stack's. */
   MAILPIT_URL?: string;
+  /** Cloudflare Turnstile for the contact form (plan Task 13). The site key is public. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   /** `mock` opens no GitHub issues (tests). */
   GITHUB_MODE?: string;
   /** owner/name of MedFriend's repo; defaults to schulichmed/preclerkship. */
