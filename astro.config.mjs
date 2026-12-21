@@ -48,6 +48,13 @@ export default defineConfig({
     routes: { extend: { include: [{ pattern: '/medfriend' }, { pattern: '/medfriend/*' }] } },
   }),
   trailingSlash: 'always',
+  // Old WordPress addresses people may have saved (plan Task 15).
+  redirects: {
+    '/council-2': { status: 301, destination: '/documents/' },
+    '/home': { status: 301, destination: '/' },
+    '/register': { status: 301, destination: '/login/' },
+    '/room-booking-copy': { status: 301, destination: '/' },
+  },
   build: { format: 'directory' },
   integrations: [securityHeaders, routesTidy],
   // Never inline small scripts into the HTML: the CSP allows only scripts from files.

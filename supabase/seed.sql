@@ -53,3 +53,10 @@ insert into public.notification_recipients (list, email) values
   ('booking_london', 'shared.facilities@uwo.ca'),
   ('booking_windsor', 'windsor.facilities@uwo.ca'),
   ('booking_windsor', 'shared.facilities@uwo.ca');
+
+-- Fake council content (plan Task 15).
+insert into public.content_items (collection, slug, position, data) values
+  ('page', 'wellness', 0, '{"title": "Wellness Resource Hub", "body_md": "Fake wellness page for local testing.\n\n## Fake section\nSome text."}'),
+  ('council', 'member-1', 0, '{"name": "Sample President", "role": "President"}'),
+  ('council', 'member-2', 1, '{"name": "Sample VP Internal", "role": "VP Internal"}'),
+  ('document', 'fake-constitution', 0, '{"title": "Fake Constitution", "url": "/documents/hippocratic-council-constitution.docx"}');

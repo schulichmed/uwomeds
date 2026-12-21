@@ -120,14 +120,17 @@ For nearly 35 years, the team at Zavitz Insurance has been providing diverse and
   },
 ];
 
-/** The live Documents page (uwomeds.com/council-2/). */
+/** The live Documents page (uwomeds.com/council-2/). The files are copied into
+ *  public/documents/ so the links keep working after the switch-over. */
 export const DOCUMENTS = [
   {
+    slug: 'hippocratic-council-constitution',
     title: 'Hippocratic Council Constitution',
-    url: 'https://uwomeds.com/wp-content/uploads/2022/08/Hippocratic-Council-Constitution.docx',
+    url: '/documents/hippocratic-council-constitution.docx',
   },
   {
+    slug: 'class-council-terms-of-reference',
     title: 'Class Council - Terms of Reference',
-    url: 'https://uwomeds.com/wp-content/uploads/2022/08/Class-Council-ToR.docx',
+    url: '/documents/class-council-terms-of-reference.docx',
   },
 ];

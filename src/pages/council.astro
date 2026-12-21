@@ -1,12 +1,17 @@
 ---
+// Council members, a plain list in position order (Noor's call), from Supabase content_items.
+export const prerender = false;
 import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
-import { COUNCIL } from '../data/council';
+import { listCollection } from '../lib/content';
+import { createServerClient } from '../lib/supabase';
+
+const members = await listCollection(createServerClient(Astro), 'council');
 ---
 <Base title="Council members">
   <PageHead title="Council members" lead="Meet the members of the Hippocratic Council." />
 
   <ul class="org-row">
-    {COUNCIL.map((m) => <li class="person"><span class="role">{m.role}</span>{m.name}</li>)}
+    {members.map((m) => <li class="person"><span class="role">{m.data.role}</span>{m.data.name}</li>)}
   </ul>
 </Base>
