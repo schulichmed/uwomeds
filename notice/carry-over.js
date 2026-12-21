@@ -99,7 +99,7 @@ function main() {
       window.location.assign(`${site}/medfriend-carry-over/?t=${encodeURIComponent(body.token)}`);
     } catch {
       bring.disabled = false;
-      status.textContent = 'That did not work. Try again, or download your progress below.';
+      status.textContent = 'That did not work. Press Bring my progress to my account to try again. If it still does not work, press Download all my progress below.';
     }
   });
   document.getElementById('save').addEventListener('click', () => backupFiles(progress).forEach(download));

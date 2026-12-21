@@ -37,7 +37,7 @@ test('carried progress lands in the account once, and a used link says so', asyn
 
   await page.goto(`/medfriend-carry-over/?t=${token}`);
   await page.getByRole('button', { name: 'Add my progress' }).click();
-  await expect(page.getByRole('alert')).toContainText('This link has expired, go back and try again');
+  await expect(page.getByRole('alert')).toContainText('This link only works for one hour. Go back to your old MedFriend link');
 });
 
 test.describe('the moved notice', () => {
