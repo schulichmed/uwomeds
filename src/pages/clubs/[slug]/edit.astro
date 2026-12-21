@@ -1,151 +1,248 @@
 ---
+// An exec edits their club (plan Task 6). Only the club's rostered execs and club admins get
+// the form; the database checks again on save (save_club runs as the signed-in user).
+export const prerender = false;
 import Base from '../../../layouts/Base.astro';
 import PrivacyNotice from '../../../components/PrivacyNotice.astro';
-import { CLUBS } from '../../../data/clubs';
-import { IT_CONTACT } from '../../../data/people';
-import { href } from '../../../lib/paths';
-import type { Club } from '../../../lib/types';
-
-export function getStaticPaths() {
-  return CLUBS.map((club) => ({ params: { slug: club.slug }, props: { club } }));
-}
-const { club } = Astro.props as { club: Club };
 import { CLUB_CATEGORIES } from '../../../data/club-categories';
+import { IT_CONTACT } from '../../../data/people';
+import { requireUser } from '../../../lib/auth';
+import {
+  canEditClub,
+  checkClubUpdate,
+  checkLogo,
+  clubUpdateFromForm,
+  getClubForEdit,
+  LOGO_TYPES,
+  MAX_DESCRIPTION,
+  MAX_EXECS,
+  MAX_LINKS,
+  saveClub,
+  type ClubUpdate,
+} from '../../../lib/clubs';
+import { detectNetwork, isHttpUrl, networkIcon, NETWORK_LABEL } from '../../../lib/socials';
+import { createServerClient } from '../../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+
+const supabase = createServerClient(Astro);
+const slug = Astro.params.slug ?? '';
+const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
+let club = null as Awaited<ReturnType<typeof getClubForEdit>>;
+let failed = false;
+try {
+  club = supabase ? await getClubForEdit(supabase, slug, supabaseUrl) : null;
+} catch (err) {
+  console.error(err);
+  failed = true;
+}
+const allowed = !!club && (await canEditClub(supabase, club.id));
+
+let form: ClubUpdate | null = club
+  ? {
+      description: club.description,
+      announcements: club.announcements,
+      clubEmail: club.clubEmail,
+      campuses: club.campuses,
+      categories: club.categories ?? [],
+      links: club.links,
+      execs: club.editExecs,
+    }
+  : null;
+let errors: string[] = [];
+
+if (Astro.request.method === 'POST' && supabase && club && allowed) {
+  const data = await Astro.request.formData();
+  const posted = clubUpdateFromForm(data);
+  form = posted;
+  const checked = checkClubUpdate(posted);
+  const logo = data.get('logo');
+  const logoFile = logo instanceof File && logo.size > 0 ? logo : null;
+  const logoProblem = checkLogo(logoFile);
+  if (!checked.ok) errors = checked.errors;
+  if (logoProblem) errors.push(logoProblem);
+  if (checked.ok && !logoProblem) {
+    let logoPath: string | undefined;
+    if (logoFile) {
+      logoPath = `clubs/${club.id}/logo-${Date.now()}.${LOGO_TYPES[logoFile.type]}`;
+      const { error: uploadError } = await supabase.storage
+        .from('club-media')
+        .upload(logoPath, logoFile, { contentType: logoFile.type, upsert: false });
+      if (uploadError) {
+        console.error('logo upload', uploadError.message);
+        errors.push("The logo couldn't be uploaded. Try a smaller image, or save without it.");
+      }
+    } else if (data.get('remove_logo') === 'on') {
+      logoPath = '';
+    }
+    if (!errors.length) {
+      const saved = await saveClub(supabase, club.id, checked.value, logoPath);
+      if (saved.ok) return Astro.redirect(`/clubs/${encodeURIComponent(club.slug)}/?saved=1`, 303);
+      errors.push(saved.error);
+    }
+  }
+}
+
+if (!club) Astro.response.status = failed ? 503 : 404;
+else if (!allowed) Astro.response.status = 403;
+
+// Rows to show: the saved ones plus one blank link and two blank execs to fill in.
+const linkRows = form ? [...form.links, ...(form.links.length < MAX_LINKS ? [''] : [])] : [];
+const execRows = form
+  ? [...form.execs, ...Array.from({ length: Math.max(0, Math.min(2, MAX_EXECS - form.execs.length)) }, () => ({ name: '', role: '', email: '', showEmail: false }))]
+  : [];
+const iconFor = (url: string) => (url && isHttpUrl(url) ? detectNetwork(url) : 'website');
+const categories = form?.categories ?? [];
 ---
-<Base title={`Edit ${club.name}`}>
-  <div id="edit-root" data-slug={club.slug}>
-    <p class="muted">Checking who you're signed in as...</p>
-  </div>
-
-  <template id="edit-template">
-    <p class="muted"><a href={href(`/clubs/${club.slug}/`)}>{club.name}</a> / Edit</p>
-    <h1>Edit {club.name}</h1>
-    <p class="lead">You're on this club's exec roster, so you can edit this page. Changes show on the public page as soon as you save.</p>
-    <div id="form-errors" class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <form id="club-form" class="stack" novalidate>
-      <div class="field">
-        <label for="description">Description</label>
-        <span class="hint" id="description-hint">What your club does and who it's for. Up to 5000 characters. Leave a blank line between paragraphs.</span>
-        <textarea id="description" maxlength="5000" aria-describedby="description-hint"></textarea>
-      </div>
-
-      <fieldset id="category-fieldset">
-        <legend>Category</legend>
-        <p class="hint">Where students find your club when they filter the directory. Choose one or more.</p>
-        <div class="choices">
-          {CLUB_CATEGORIES.map((c) => <label><input type="checkbox" name="category" value={c.id} /> {c.label}</label>)}
-        </div>
-      </fieldset>
-
-      <fieldset id="campus-fieldset">
-        <legend>Campus</legend>
-        <p id="campus-missing" class="warning-box" hidden>Your club's campus isn't set yet, so students filtering by campus won't find it. Choose London, Windsor or both.</p>
-        <div class="choices">
-          <label><input type="checkbox" name="campus" value="london" /> London</label>
-          <label><input type="checkbox" name="campus" value="windsor" /> Windsor</label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Social links</legend>
-        <span class="hint">Paste up to 6 profile links. We recognise Instagram, Facebook, TikTok, LinkedIn, YouTube and Linktree; anything else shows as a website link.</span>
-        <div id="links"></div>
-        <button type="button" class="button secondary small" id="add-link">Add a link</button>
-      </fieldset>
-
-      <fieldset>
-        <legend>Executive team</legend>
-        <span class="hint">Emails stay hidden unless that exec ticks "Show my email on the club page".</span>
-        <div id="execs"></div>
-        <button type="button" class="button secondary small" id="add-exec">Add an exec</button>
-      </fieldset>
-
-      <PrivacyNotice contact={IT_CONTACT} />
-      <p class="button-row">
-        <button type="submit" class="button">Save</button>
-        <a href={href(`/clubs/${club.slug}/`)}>Cancel</a>
-      </p>
-    </form>
-  </template>
+{failed ? (
+<Base title="Club page unavailable">
+  <h1>This page couldn't load</h1>
+  <p role="alert">Please try again in a minute.</p>
 </Base>
+) : !club ? (
+<Base title="Club not found">
+  <h1>Club not found</h1>
+  <p>There's no club at this address. Try the <a href="/clubs/">club directory</a>.</p>
+</Base>
+) : !allowed || !form ? (
+<Base title="Not your club">
+  <h1>You can't edit this club</h1>
+  <p>You can only edit your own club's page. You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't on {club.name}'s exec roster.</p>
+  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the exec spreadsheet.</p>
+  <p><a href={`/clubs/${club.slug}/`}>Back to {club.name}</a></p>
+</Base>
+) : (
+<Base title={`Edit ${club.name}`}>
+  <p class="muted"><a href={`/clubs/${club.slug}/`}>{club.name}</a> / Edit</p>
+  <h1>Edit {club.name}</h1>
+  <p class="lead">You're on this club's exec roster, so you can edit this page. Changes show on the public page as soon as you save.</p>
+  {errors.length > 0 && (
+    <div id="form-errors" class="error-summary" role="alert" tabindex="-1">
+      <h2>Please fix {errors.length === 1 ? 'this' : 'these'}</h2>
+      <ul>{errors.map((e) => <li>{e}</li>)}</ul>
+    </div>
+  )}
+  <form method="post" enctype="multipart/form-data" class="stack" id="club-form" novalidate data-max-links={MAX_LINKS} data-max-execs={MAX_EXECS}>
+    <div class="field">
+      <label for="description">Description</label>
+      <span class="hint" id="description-hint">What your club does and who it's for. Up to {MAX_DESCRIPTION} characters. Leave a blank line between paragraphs.</span>
+      <textarea id="description" name="description" rows="8" maxlength={MAX_DESCRIPTION} aria-describedby="description-hint">{form.description}</textarea>
+    </div>
+
+    <div class="field">
+      <label for="announcements">Announcements</label>
+      <span class="hint" id="announcements-hint">Optional. Upcoming events or news, shown on your club page.</span>
+      <textarea id="announcements" name="announcements" rows="4" maxlength={MAX_DESCRIPTION} aria-describedby="announcements-hint">{form.announcements}</textarea>
+    </div>
+
+    <div class="field">
+      <label for="club_email">Club email</label>
+      <span class="hint" id="club-email-hint">Optional. A shared club address students can write to.</span>
+      <input type="email" id="club_email" name="club_email" value={form.clubEmail} autocomplete="off" aria-describedby="club-email-hint" />
+    </div>
+
+    <fieldset>
+      <legend>Category</legend>
+      <p class="hint">Where students find your club when they filter the directory. Choose one or more.</p>
+      <div class="choices">
+        {CLUB_CATEGORIES.map((c) => <label><input type="checkbox" name="category" value={c.id} checked={categories.includes(c.id)} /> {c.label}</label>)}
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Campus</legend>
+      {form.campuses.length === 0 && <p class="warning-box">Your club's campus isn't set yet, so students filtering by campus won't find it. Choose London, Windsor or both.</p>}
+      <div class="choices">
+        <label><input type="checkbox" name="campus" value="london" checked={form.campuses.includes('london')} /> London</label>
+        <label><input type="checkbox" name="campus" value="windsor" checked={form.campuses.includes('windsor')} /> Windsor</label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Logo</legend>
+      {club.logoUrl && <p><img src={club.logoUrl} alt={`${club.name} logo`} width="96" height="96" class="club-logo-preview" /></p>}
+      <label for="logo">{club.logoUrl ? 'Replace the logo' : 'Upload a logo'}</label>
+      <span class="hint" id="logo-hint">PNG, JPG or WebP, up to 2 MB. A square image looks best.</span>
+      <input type="file" id="logo" name="logo" accept="image/png,image/jpeg,image/webp" aria-describedby="logo-hint" />
+      {club.logoUrl && <label><input type="checkbox" name="remove_logo" /> Remove the logo</label>}
+    </fieldset>
+
+    <fieldset>
+      <legend>Social links</legend>
+      <span class="hint">Paste up to {MAX_LINKS} profile links. We recognise Instagram, Facebook, TikTok, LinkedIn, YouTube and Linktree; anything else shows as a website link.</span>
+      <div id="links">
+        {linkRows.map((url) => (
+          <div class="link-row">
+            <span class="link-icon" data-icon title={NETWORK_LABEL[iconFor(url)]} set:html={networkIcon(iconFor(url))} />
+            <input type="url" name="link" class="link-input" aria-label="Social link" placeholder="https://www.instagram.com/yourclub/" value={url} />
+            <button type="button" class="button danger small" data-remove-link>Remove</button>
+          </div>
+        ))}
+      </div>
+      <button type="button" class="button secondary small" id="add-link" hidden>Add a link</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Executive team</legend>
+      <span class="hint">Shown on your club page. Emails stay hidden unless that exec ticks "Show my email on the club page". This list doesn't change who can edit the page: that comes from the exec spreadsheet.</span>
+      <div id="execs">
+        {execRows.map((e, n) => (
+          <div class="exec-row">
+            <input type="hidden" name="exec_key" value={String(n)} />
+            <div><label for={`exec-name-${n}`}>Name</label><input type="text" id={`exec-name-${n}`} name={`exec_name_${n}`} class="exec-name" value={e.name} maxlength="200" /></div>
+            <div><label for={`exec-role-${n}`}>Role</label><input type="text" id={`exec-role-${n}`} name={`exec_role_${n}`} value={e.role} maxlength="200" /></div>
+            <div class="full"><label for={`exec-email-${n}`}>Email</label><input type="email" id={`exec-email-${n}`} name={`exec_email_${n}`} value={e.email} /></div>
+            <label class="full"><input type="checkbox" name={`exec_show_${n}`} checked={e.showEmail} /> Show my email on the club page</label>
+            <div class="full"><button type="button" class="button danger small" data-remove-exec>Remove this exec</button></div>
+          </div>
+        ))}
+      </div>
+      <button type="button" class="button secondary small" id="add-exec" hidden>Add an exec</button>
+    </fieldset>
+
+    <PrivacyNotice contact={IT_CONTACT} />
+    <p class="button-row">
+      <button type="submit" class="button">Save</button>
+      <a href={`/clubs/${club.slug}/`}>Cancel</a>
+    </p>
+  </form>
+</Base>
+)}
 
 <script>
-  import { esc } from '../../../lib/escape';
-  import { showForbidden } from '../../../lib/gate';
-  import { href } from '../../../lib/paths';
   import { detectNetwork, isHttpUrl, networkIcon, NETWORK_LABEL } from '../../../lib/socials';
-  import { canEditClub, getClub, getSession, saveClub, setFlash } from '../../../lib/store';
-  import { categoriesOf } from '../../../lib/render-club';
-  import type { ClubCategory } from '../../../data/club-categories';
-  import type { Campus, Club, ClubExec } from '../../../lib/types';
 
-  const MAX_LINKS = 6;
-  const MAX_EXECS = 30;
-  let execCounter = 0;
-  const root = document.getElementById('edit-root') as HTMLElement;
-  const slug = root.dataset.slug ?? '';
-  const session = getSession();
-  const club = getClub(slug);
-
-  if (!club || !canEditClub(session, slug)) {
-    showForbidden(
-      root,
-      "You can only edit your own club's page.",
-      session
-        ? `You're signed in as ${session.email}, who isn't on this club's exec roster.`
-        : "Sign in with the Western email that's on your club's exec roster.",
-    );
-  } else {
-    const tpl = document.getElementById('edit-template') as HTMLTemplateElement;
-    root.replaceChildren(tpl.content.cloneNode(true));
-    setUp(club);
-  }
-
-  function linkRow(url: string): string {
-    const network = url && isHttpUrl(url) ? detectNetwork(url) : 'website';
-    return `<div class="link-row">
-  <span class="link-icon" data-icon title="${NETWORK_LABEL[network]}">${networkIcon(network)}</span>
-  <input type="url" class="link-input" aria-label="Social link" placeholder="https://www.instagram.com/yourclub/" value="${esc(url)}" />
-  <button type="button" class="button danger small" data-remove-link>Remove</button>
-</div>`;
-  }
-
-  function execRow(e: ClubExec): string {
-    const n = ++execCounter;
-    return `<div class="exec-row">
-  <div><label for="exec-name-${n}">Name</label><input type="text" id="exec-name-${n}" class="exec-name" value="${esc(e.name)}" /></div>
-  <div><label for="exec-role-${n}">Role</label><input type="text" id="exec-role-${n}" class="exec-role" value="${esc(e.role)}" /></div>
-  <div class="full"><label for="exec-email-${n}">Email</label><input type="email" id="exec-email-${n}" class="exec-email" value="${esc(e.email)}" /></div>
-  <label class="full"><input type="checkbox" class="exec-show" ${e.showEmail ? 'checked' : ''} /> Show my email on the club page</label>
-  <div class="full"><button type="button" class="button danger small" data-remove-exec>Remove this exec</button></div>
-</div>`;
-  }
-
-  function setUp(c: Club): void {
-    const form = document.getElementById('club-form') as HTMLFormElement;
-    const description = document.getElementById('description') as HTMLTextAreaElement;
+  const form = document.getElementById('club-form') as HTMLFormElement | null;
+  document.getElementById('form-errors')?.focus();
+  if (form) {
+    const maxLinks = Number(form.dataset.maxLinks);
+    const maxExecs = Number(form.dataset.maxExecs);
     const links = document.getElementById('links') as HTMLElement;
     const execs = document.getElementById('execs') as HTMLElement;
     const addLink = document.getElementById('add-link') as HTMLButtonElement;
     const addExec = document.getElementById('add-exec') as HTMLButtonElement;
-    const errors = document.getElementById('form-errors') as HTMLElement;
+    addLink.hidden = false;
+    addExec.hidden = false;
+    let nextKey = 1000;
 
-    description.value = c.description;
-    document.querySelectorAll<HTMLInputElement>('input[name=campus]').forEach((cb) => {
-      cb.checked = c.campuses.includes(cb.value as Campus);
-    });
-    (document.getElementById('campus-missing') as HTMLElement).hidden = c.campuses.length > 0;
-    const current = categoriesOf(c);
-    document.querySelectorAll<HTMLInputElement>('input[name=category]').forEach((cb) => {
-      cb.checked = current.includes(cb.value as ClubCategory);
-    });
-    links.innerHTML = (c.links.length ? c.links : ['']).map(linkRow).join('');
-    execs.innerHTML = c.execs.map(execRow).join('');
-
-    const refreshLinkButton = () => {
-      addLink.disabled = links.querySelectorAll('.link-row').length >= MAX_LINKS;
+    const refresh = () => {
+      addLink.disabled = links.querySelectorAll('.link-row').length >= maxLinks;
+      addExec.disabled = execs.querySelectorAll('.exec-row').length >= maxExecs;
     };
-    refreshLinkButton();
+    refresh();
+
+    const blankLink = () => {
+      const row = document.createElement('div');
+      row.className = 'link-row';
+      row.innerHTML =
+        '<span class="link-icon" data-icon></span><input type="url" name="link" class="link-input" aria-label="Social link" placeholder="https://www.instagram.com/yourclub/" /><button type="button" class="button danger small" data-remove-link>Remove</button>';
+      const icon = row.querySelector('[data-icon]') as HTMLElement;
+      icon.innerHTML = networkIcon('website');
+      icon.title = NETWORK_LABEL.website;
+      return row;
+    };
 
     links.addEventListener('input', (ev) => {
       const input = ev.target as HTMLInputElement;
@@ -161,65 +258,40 @@ import { CLUB_CATEGORIES } from '../../../data/club-categories';
       const btn = (ev.target as HTMLElement).closest('[data-remove-link]');
       if (!btn) return;
       btn.closest('.link-row')?.remove();
-      refreshLinkButton();
+      refresh();
     });
     addLink.addEventListener('click', () => {
-      if (links.querySelectorAll('.link-row').length >= MAX_LINKS) return;
-      links.insertAdjacentHTML('beforeend', linkRow(''));
-      refreshLinkButton();
-      links.querySelector<HTMLInputElement>('.link-row:last-child input')?.focus();
+      if (links.querySelectorAll('.link-row').length >= maxLinks) return;
+      const row = blankLink();
+      links.appendChild(row);
+      refresh();
+      row.querySelector('input')?.focus();
     });
+
     execs.addEventListener('click', (ev) => {
       const btn = (ev.target as HTMLElement).closest('[data-remove-exec]');
-      if (btn) btn.closest('.exec-row')?.remove();
+      if (!btn) return;
+      btn.closest('.exec-row')?.remove();
+      refresh();
     });
     addExec.addEventListener('click', () => {
-      if (execs.querySelectorAll('.exec-row').length >= MAX_EXECS) return;
-      execs.insertAdjacentHTML('beforeend', execRow({ name: '', role: '', email: '', showEmail: false }));
-      execs.querySelector<HTMLInputElement>('.exec-row:last-child .exec-name')?.focus();
-    });
-
-    form.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const problems: string[] = [];
-      const campuses = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=campus]:checked')).map(
-        (cb) => cb.value as Campus,
-      );
-      const categories = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=category]:checked')).map(
-        (cb) => cb.value as ClubCategory,
-      );
-      if (!categories.length) problems.push('Choose at least one category.');
-      if (!campuses.length) problems.push("Choose your club's campus: London, Windsor or both.");
-      const urls = Array.from(links.querySelectorAll<HTMLInputElement>('.link-input'))
-        .map((i) => i.value.trim())
-        .filter(Boolean);
-      urls.forEach((u) => {
-        if (!isHttpUrl(u)) problems.push(`"${u}" isn't a web link. Links must start with https:// or http://.`);
+      const first = execs.querySelector('.exec-row');
+      if (!first || execs.querySelectorAll('.exec-row').length >= maxExecs) return;
+      const key = String(nextKey++);
+      const row = first.cloneNode(true) as HTMLElement;
+      row.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+        if (input.name === 'exec_key') input.value = key;
+        else if (input.type === 'checkbox') input.checked = false;
+        else input.value = '';
+        input.name = input.name.replace(/_\d+$/, `_${key}`);
+        if (input.id) input.id = input.id.replace(/-\d+$/, `-${key}`);
       });
-      if (urls.length > MAX_LINKS) problems.push(`Add at most ${MAX_LINKS} social links.`);
-      if (description.value.length > 5000) problems.push('Keep the description to 5000 characters or fewer.');
-      const execList: ClubExec[] = Array.from(execs.querySelectorAll<HTMLElement>('.exec-row'))
-        .map((row) => ({
-          name: (row.querySelector('.exec-name') as HTMLInputElement).value.trim(),
-          role: (row.querySelector('.exec-role') as HTMLInputElement).value.trim(),
-          email: (row.querySelector('.exec-email') as HTMLInputElement).value.trim().toLowerCase(),
-          showEmail: (row.querySelector('.exec-show') as HTMLInputElement).checked,
-        }))
-        .filter((e) => e.name || e.role || e.email);
-      execList.forEach((e, i) => {
-        if (!e.name) problems.push(`Exec ${i + 1}: add a name.`);
-        if (e.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email)) problems.push(`Exec ${i + 1}: check the email address.`);
+      row.querySelectorAll<HTMLLabelElement>('label[for]').forEach((label) => {
+        label.htmlFor = label.htmlFor.replace(/-\d+$/, `-${key}`);
       });
-
-      if (problems.length) {
-        errors.innerHTML = `<h2>Please fix ${problems.length === 1 ? 'this' : 'these'}</h2><ul>${problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
-        errors.hidden = false;
-        errors.focus();
-        return;
-      }
-      const ok = saveClub({ ...c, description: description.value.trim(), categories, campuses, links: urls, execs: execList });
-      setFlash(ok ? 'Saved. Your club page is updated.' : "Couldn't save: this browser is blocking storage.");
-      window.location.href = href(`/clubs/${c.slug}/`);
+      execs.appendChild(row);
+      refresh();
+      row.querySelector<HTMLInputElement>('.exec-name')?.focus();
     });
   }
 </script>

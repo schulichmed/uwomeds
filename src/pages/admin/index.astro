@@ -1,37 +1,40 @@
 ---
+// Admin home (plan Task 7): one tile per area the signed-in role can open.
+export const prerender = false;
 import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import { requireRole } from '../../lib/auth';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'site_admin');
+if (denied) return denied;
+const role = Astro.locals.role;
+const clubs = role === 'community_admin' || role === 'site_admin';
+const bookings = role === 'booking_admin' || role === 'site_admin';
+const pages = role === 'page_editor' || role === 'site_admin';
 ---
 <Base title="Admin">
-  <div id="admin-root"><p class="muted">Checking who you're signed in as...</p></div>
+  <AdminNav current="home" />
+  <h1>Admin</h1>
+  <p class="muted">Signed in as {Astro.locals.user?.email}.</p>
+  <ul class="tiles">
+    {clubs && (
+      <li class="tile">
+        <h2><a href="/admin/clubs/">Clubs and exec roster</a></h2>
+        <p>Upload this year's exec spreadsheet, which decides who can edit each club's page. Add or archive clubs.</p>
+      </li>
+    )}
+    {bookings && (
+      <li class="tile">
+        <h2><a href="/admin/bookings/">Bookings</a></h2>
+        <p>Room booking requests. Moving to the new site soon.</p>
+      </li>
+    )}
+    {pages && (
+      <li class="tile">
+        <h2>Council pages</h2>
+        <p>Editing council pages on the site is coming soon.</p>
+      </li>
+    )}
+  </ul>
 </Base>
-
-<script>
-  import { requireSignIn, showForbidden } from '../../lib/gate';
-  import { href } from '../../lib/paths';
-  import { canManageRoster, isAnyAdmin, isBookingAdmin, isPageEditor, listBookings } from '../../lib/store';
-
-  const root = document.getElementById('admin-root') as HTMLElement;
-  const session = requireSignIn();
-  if (session && !isAnyAdmin(session)) {
-    showForbidden(root, 'This area is for booking admins, the Community Relations Director and the IT Director.', `You're signed in as ${session.email}.`);
-  } else if (session) {
-    const pending = listBookings().filter((b) => b.status === 'pending').length;
-    const items: string[] = [];
-    if (isBookingAdmin(session)) {
-      items.push(`<li class="tile"><h2><a href="${href('/admin/bookings/')}">Bookings</a></h2><p>${pending} waiting for a decision.</p></li>`);
-    }
-    if (canManageRoster(session)) {
-      items.push(
-        `<li class="tile"><h2><a href="${href('/admin/roster/')}">Clubs and exec roster</a></h2><p>Upload this year's exec roster. It decides who can edit each club's page.</p></li>`);
-    }
-    if (session.role === 'site_admin') {
-      items.push(
-        `<li class="tile"><h2>People and roles</h2><p class="muted">Assign booking admins and page editors, manage approved outside emails. Not in this demo.</p></li>`,
-      );
-    }
-    if (isPageEditor(session)) {
-      items.push(`<li class="tile"><h2><a href="${href('/wellness/')}">Council pages</a></h2><p>Open any council page and choose Edit.</p></li>`);
-    }
-    root.innerHTML = `<h1>Admin</h1><ul class="tiles">${items.join('')}</ul>`;
-  }
-</script>

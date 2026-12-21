@@ -40,6 +40,7 @@ else Astro.response.headers.set('Cache-Control', 'no-store');
 <Base title={club.name}>
   <p class="muted"><a href={href('/clubs/')}>Club directory</a> / {club.name}</p>
   <h1>{club.name}</h1>
+  {isOwnExec && Astro.url.searchParams.get('saved') === '1' && <p class="notice" role="status">Saved. Your club page is updated.</p>}
   <div id="club-body">
     <Fragment set:html={clubPageHtml(club, { isOwnExec, instagramEmbed })} />
   </div>
