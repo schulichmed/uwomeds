@@ -109,3 +109,6 @@ revoke execute on function public.my_clubs(), public.save_club(uuid, jsonb), pub
   public.clear_roster() from public, anon;
 grant execute on function public.my_clubs(), public.save_club(uuid, jsonb), public.apply_roster(jsonb),
   public.clear_roster() to authenticated;
+
+-- Let the Supabase API see the new functions straight away.
+notify pgrst, 'reload schema';
