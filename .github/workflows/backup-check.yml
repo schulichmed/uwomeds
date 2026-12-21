@@ -1,0 +1,47 @@
+# Monthly check that the nightly backups are still arriving (plan Task 17). If the newest
+# object in the B2 bucket is more than 2 days old, it opens the issue "Backups stopped
+# arriving" (once; later months comment on it). Needs B2_KEY_ID and B2_APPLICATION_KEY;
+# until they exist it skips. GitHub runs schedules only from `main`, so this file is also there.
+name: Backup check
+
+on:
+  schedule:
+    - cron: '0 13 2 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      READY: ${{ secrets.B2_KEY_ID != '' && secrets.B2_APPLICATION_KEY != '' }}
+    steps:
+      - if: env.READY != 'true'
+        run: echo "::notice::Backup check skipped. Add B2_KEY_ID and B2_APPLICATION_KEY (plan Task 0B)."
+      - if: env.READY == 'true'
+        id: newest
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          AWS_DEFAULT_REGION: ca-east-006
+        run: |
+          newest=$(aws s3api list-objects-v2 --bucket uwomeds-backups --endpoint-url https://s3.ca-east-006.backblazeb2.com \
+            --query 'max_by(Contents, &LastModified).LastModified' --output text 2>/dev/null || true)
+          echo "Newest backup: ${newest:-none}"
+          if [ -z "$newest" ] || [ "$newest" = None ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          age=$(( ( $(date -u +%s) - $(date -u -d "$newest" +%s) ) / 86400 ))
+          echo "Age in days: $age"
+          if [ "$age" -gt 2 ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; fi
+          echo "newest=$newest" >> "$GITHUB_OUTPUT"
+      - if: steps.newest.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Backups stopped arriving
+          NEWEST: ${{ steps.newest.outputs.newest }}
+        run: |
+          body="The newest backup in B2 is from ${NEWEST:-never}. Check the Backup workflow's recent runs (Actions > Backup) and the B2 key. Runbook: docs/runbooks (backups)."
+          existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
