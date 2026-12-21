@@ -454,3 +454,5 @@ main:has(.page-head) { border-top: 0; }
 .content-list li { margin: 4px 0; }
 input.narrow { max-width: 10rem; }
 .history details { margin-top: 6px; }
+
+iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var(--border); border-radius: 12px; }
