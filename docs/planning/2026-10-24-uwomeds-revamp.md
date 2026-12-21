@@ -6,7 +6,7 @@
 
 **Architecture:** An Astro site on Cloudflare Pages. Council pages, clubs, bookings and forms live in Supabase, and row-level security enforces who can do what. Page editors edit council pages on the site itself, with every save versioned. Server routes (`/api/*`, `/admin/*`, edit pages, the `/medfriend/*` gate) run as Cloudflare Functions. MedFriend's static files are pulled in from its own private repo at deploy; its Anki decks live in Cloudflare R2. GitHub Actions run CI, deploys, nightly backups (to Backblaze B2, Toronto) and renewal reminders.
 
-**Tech Stack:** Astro 5 + `@astrojs/cloudflare`, TypeScript, pnpm, Node 22 · Supabase (Postgres, Auth email OTP, Storage, pg_cron), `@supabase/ssr` · Brevo (email API + SMTP) · Google Calendar API (service account, `jose` for JWT) · Cloudflare Turnstile · Cloudflare R2 (MedFriend decks) · Backblaze B2 (backups) · Vitest, Playwright, pgTAP (`supabase test db`) · GitHub Actions, `wrangler pages deploy`.
+**Tech Stack:** Astro 5 + `@astrojs/cloudflare`, TypeScript, pnpm, Node 22 · Supabase (Postgres, Auth email OTP, Storage, pg_cron), `@supabase/ssr` · Brevo (email API + SMTP) · iCalendar feeds served by the site (no Google API) · Cloudflare Turnstile · Cloudflare R2 (MedFriend decks) · Backblaze B2 (backups) · Vitest, Playwright, pgTAP (`supabase test db`) · GitHub Actions, `wrangler pages deploy`.
 
 **Spec:** `docs/superpowers/specs/2026-10-24-uwomeds-revamp-design.md` · **Decisions:** the wayfinder map, [Map: uwomeds.com rebuild and MedFriend](https://github.com/nsimsam/hippo_website/issues/1).
 
@@ -27,9 +27,9 @@ What each function runs on today, what replaces it, and what it costs (CAD/yr).
 | **Club pages & permissions** | ACF (52 fields) + Custom Post Type UI + PublishPress + Google Sheet, roles assigned by hand | $0 | Supabase tables + row-level security. The exec spreadsheet is uploaded once a year; execs already have access at first sign-in | $0 |
 | **Club socials** | 3 optional link fields (124 of 169 clubs fill none) | $0 | Up to 6 links shown as icons; Instagram's free profile embed behind a button | $0 |
 | **Forms** (contact, room booking, club event report) | WPForms (licence expired, can't edit) + captcha | $0 | Site forms saved to Supabase; Turnstile spam protection; a privacy line on each | $0 |
-| **Room booking workflow** | Form emails inbox; bookings handled manually | $0 | `/room-booking` form → campus-routed, link-only staff emails → Approve/Decline page → Google Calendar event added automatically | $0 |
+| **Room booking workflow** | Form emails inbox; bookings handled manually | $0 | `/room-booking` form → campus-routed, link-only emails to Facilities Assistance → they book the room in Outlook as today, then press Confirm (or Decline) on the site, which emails the student → a confirmed booking the organizer asked to list goes on the events calendar automatically | $0 |
 | **Site emails** (automatic only: sign-in codes, booking notices) | WP Mail SMTP (resets broken) | $0 | Brevo free tier (300/day) sending from `noreply@uwomeds.com`, logs kept 1 month. Class announcements stay on UWO email with BCC, unchanged | $0 |
-| **Events calendar** | Google Calendar owned by `roombooking.schulich@gmail.com` | $0 | Same calendar, now written to automatically | $0 |
+| **Events calendar** | Google Calendar owned by `roombooking.schulich@gmail.com` | $0 | The site's own calendar (`events` table): filled automatically from confirmed bookings, editable by the calendar editor, shown at `/calendar` and served as subscribable `.ics` feeds filtered by campus and club category. No Google account needed *(Noor, 2026-12-20)* | $0 |
 | **Backups** | Bluehost weekly basic backup (no CodeGuard in current billing) | $0 | Nightly database backup by GitHub Actions to **Backblaze B2, Toronto**, kept 30 days | $0 (B2 free 10 GB) |
 | **MedFriend** | Public GitHub Pages on a personal account; progress in the browser, optional Firebase sync | $0 | uwomeds.com/medfriend behind sign-in; decks in Cloudflare R2; progress saved to the student's account; private repo in the Hippo org | $0 (R2 free 10 GB; under 5% of the free request limit) |
 | **Spam / security** | Akismet, Jetpack | $0 | Cloudflare (Turnstile, built-in protection) | $0 |
@@ -50,7 +50,7 @@ From [Choose how the build is carried out](https://github.com/nsimsam/hippo_webs
 
 | When | What | Tasks |
 |---|---|---|
-| Now – **Nov 4** | Demo must-haves built in the Hippo org's `uwomeds` repo on `hippoit@uwo.ca` accounts, fake data, at `uwomeds.pages.dev`: sign-in, a club exec editing only their own club, a booking approved and on the calendar | 0A, 1–3, 30, 4–11 (then 12–18, 22, 23) |
+| Now – **Nov 4** | Demo must-haves built in the Hippo org's `uwomeds` repo on `hippoit@uwo.ca` accounts, fake data, at `uwomeds.pages.dev`: sign-in, a club exec editing only their own club, a booking confirmed and on the calendar | 0A, 1–3, 30, 4–11 (then 12–18, 22, 23) |
 | **Nov 4** | Check: does booking work? If not, present what works plus screenshots, and bring booking back on Dec 9 | 20 step 2 |
 | **Nov 6** | One-page brief to the VP Internal, plus 3–4 slides. Agents draft, Noor edits | 20 step 3 |
 | **Nov 11** | Council meeting: Noor presents the beta site for council's thoughts. No motion | 20 step 4 |
@@ -79,7 +79,8 @@ From [Choose how the build is carried out](https://github.com/nsimsam/hippo_webs
 - Timezone for all dates shown and calendar events: `America/Toronto`.
 - Campuses: `london`, `windsor`. Booking campus choice: `london | windsor | both`.
 - Windsor rooms (fixed list, verbatim): `MEB 1115 (holds 47)`, `MEB 1113 (holds 47)`, `MEB 2102 (Virtual Anatomy) (holds 30)`, `MEB 1109 (holds 10-12, 8-10 comfortably for VC)`, `MEB 2126 (Computer Lab) (holds 24, 20-22 comfortably for VC)`.
-- Google Calendar: `env.GOOGLE_CALENDAR_ID`. Production: `roombooking.schulich@gmail.com`. The beta uses a separate test calendar owned by the Hippo Google account, so fake bookings never reach the public calendar *(builder call)*.
+- **Events calendar is the site's own** *(Noor, 2026-12-20)*: the `events` table, filled from confirmed bookings and edited by the calendar editor, served at `/calendar` and as `.ics` subscription feeds. No Google Calendar API, no service account, no Gmail login. The old Google calendar (`roombooking.schulich@gmail.com`) stays untouched until the switch-over, when its page link points students to the new feeds. Trade-off accepted: subscribed apps refresh on their own schedule (Outlook and Apple within hours, Google up to about a day).
+- London booking requests go to `ssmdroom@uwo.ca`, which Facilities Assistance reads (FA, 2026-12-20). If a confirmed booking needs Zoom with Windsor, the confirmation email copies `schulichmedicine@uwindsor.ca`.
 - Bookings and imported old records are kept permanently for the council's records (admin-only). No automatic deletion and no graduate cleanup job. Contact form submissions are not stored.
 - **Staff notification emails are link-only** ("New booking request: see https://uwomeds.com/admin/bookings"). The student's own confirmation may repeat their details. Contact-form emails keep the message text.
 - Dependencies pinned to exact versions (`save-exact=true` in `.npmrc`); Renovate/Dependabot **off**. Upgrades happen only by deliberate PR.
@@ -93,9 +94,9 @@ From [Choose how the build is carried out](https://github.com/nsimsam/hippo_webs
 
 1. **Outlook Safe Links pre-clicking the sign-in email** — Western mail scanners open links, and that would use up a one-time token. The email's link must open a page that needs a button press (POST) before verifying, and the 6-digit code must still work. Test: Task 3, `email link GET does not consume the code`.
 2. **Look-alike or messy email addresses** — `Jane@MEDS.uwo.ca ` and `x@UWO.CA` should be accepted after normalising. `x@meds.uwo.ca.evil.com`, `x@evilmeds.uwo.ca`, `x@evil-uwo.ca`, `x@uwo.ca.evil.com`, `x@eng.uwo.ca` and `x@gmail.com` (unless allowlisted) must be refused. Test: Task 2 pgTAP `domain_check`.
-3. **Daylight-saving and time-order mistakes in bookings** — times entered as Toronto local time must reach Google Calendar unchanged across DST, and an end before the start must be rejected. Test: Task 10 `bookingSchema` and Task 11 `toCalendarEvent`.
+3. **Daylight-saving and time-order mistakes in bookings** — times entered as Toronto local time must reach the calendar feed unchanged across DST, and an end before the start must be rejected. Test: Task 10 `bookingSchema` and Task 11 `toIcs` (VTIMEZONE America/Toronto).
 4. **Campus "both" or a campus with no recipients set** — "both" emails the combined list once each (no duplicates). Booking requests go to Western's Facilities Assistance for that campus, never to the IT Director (Noor, 2026-11-05). An empty list sends no email: the request is still saved and listed on `/admin/bookings`, and the admin pages show a red warning until an address is added. Test: Task 8 `resolveRecipients`.
-5. **Access removed while someone is signed in** — an exec dropped from the uploaded roster, or a blocked user, must be refused on their next save even with a live session, and approving a booking twice must not create two calendar events. Tests: Task 4 pgTAP `removed_from_roster_cannot_update` and Task 11 `approve is idempotent`.
+5. **Access removed while someone is signed in** — an exec dropped from the uploaded roster, or a blocked user, must be refused on their next save even with a live session, and confirming a booking twice must not create two calendar events. Tests: Task 4 pgTAP `removed_from_roster_cannot_update` and Task 11 `confirm is idempotent`.
 6. **The MedFriend gate failing open** — every file under `/medfriend/*` (JSON and decks included) must be refused to a signed-out visitor, gated responses must never be cached publicly, and the Pages project must be set to fail closed. Tests: Task 26 `gate covers json and decks`, `no public cache`.
 7. **A security header that silently breaks a page, or a page that ships without one** — Cloudflare Pages doesn't apply `_headers` to responses from Functions, so server-rendered pages and the MedFriend gate must set the headers themselves; an Astro script inlined into the HTML is refused by the council policy; MedFriend's inline scripts and YouTube embeds must still work under its own policy. Tests: Task 30 `headers on static and server pages`, `no inline script in dist`, `no CSP violations`; Task 26 `medfriend policy`.
 
@@ -118,7 +119,7 @@ uwomeds/
       mail.ts                   # sendMail via Brevo API
       recipients.ts             # resolveRecipients
       booking.ts                # bookingSchema (zod), WINDSOR_ROOMS
-      calendar.ts               # getGoogleAccessToken, toCalendarEvent, createCalendarEvent
+      calendar.ts               # eventFromBooking, toIcs, feed filters
       clubs.ts                  # club queries + clubUpdateSchema
       socials.ts                # detectNetwork, instagramHandle
       content.ts                # council content queries, saveItem, restoreVersion
@@ -164,8 +165,8 @@ Migration file numbers in the tasks are indicative: tasks aren't built in number
 - [ ] **Step 3:** GitHub: use the existing **`schulichmed`** account (primary email `hippoit@uwo.ca`) instead of a new account or org (Noor, 2026-11-05). The real site lives in the **public** repo `schulichmed/uwomeds`, the same repo as the council demo (Noor, 2026-11-05): `main` keeps serving the demo at `schulichmed.github.io/uwomeds/` until switch-over, and the real site is built on the branch `build`, cut from the demo's `main` so it keeps the matched look and the 134 clubs. `nsimsam` is a collaborator with Write. Noor protects `main` (one human approval; needs admin). Agents work as Noor's account. *(Builder call: `nsimsam/hippo_website` stays private as the planning record. It holds the current-site audit, which describes unpatched weaknesses of the live site, plus the research branches. Task 1 copies in only the spec, the plan and `CONTEXT.md`. Public repos get unlimited free Actions minutes.)*
 - [ ] **Step 4:** Cloudflare: create an account on `hippoit@uwo.ca`. Create the Pages project `uwomeds` as a **direct-upload** project (deploys come from `deploy.yml`) with production branch `build`. The beta site is its free address, **`uwomeds.pages.dev`** *(builder call: no DNS to set up, and nothing on a personal domain)*. Create an API token limited to Account · Cloudflare Pages · Edit and Account · Workers R2 Storage · Edit. R2 itself is switched on later, for MedFriend (Task 0B).
 - [ ] **Step 5:** Supabase: sign up with `hippoit@uwo.ca` (or the new GitHub account) and create the project `uwomeds` in region **Canada (Central)**, Free plan. Until the Brevo records exist (Task 20 step 6), sign-in codes use Supabase's built-in mailer (a few emails an hour; enough for the demo). Generate an access token named `uwomeds-deploy`.
-- [ ] **Step 6 (on hold, Noor 2026-11-05: no access to `roombooking.schulich@gmail.com` yet; the beta uses `CALENDAR_MODE=mock` until then):** Google: in Google Cloud, signed in as `roombooking.schulich@gmail.com` (which owns the real calendar) or, failing that, a Google account created on `hippoit@uwo.ca`, create a project, enable the Calendar API and create a service account with a JSON key. Create a test calendar "Hippo beta (test)" and share it with the service account using **"Make changes to events"**.
-- [ ] **Step 7:** Put the deploy secrets into the `uwomeds` repo's Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID`. Agents push code only; they never hold these.
+- [x] ~~**Step 6**~~ *(dropped 2026-12-20: the site serves its own calendar, so no Google account or service account is needed)*. Was: Google: in Google Cloud, signed in as `roombooking.schulich@gmail.com` (which owns the real calendar) or, failing that, a Google account created on `hippoit@uwo.ca`, create a project, enable the Calendar API and create a service account with a JSON key. Create a test calendar "Hippo beta (test)" and share it with the service account using **"Make changes to events"**.
+- [ ] **Step 7:** Put the deploy secrets into the `uwomeds` repo's Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Agents push code only; they never hold these.
 - [ ] **Step 8:** Clean up the abandoned personal setup: revoke Noor's personal Cloudflare `uwomeds-deploy` token and delete the `CLOUDFLARE_API_TOKEN` secret from `nsimsam/hippo_website`.
 - [ ] **Step 9:** Bluehost (before the build, Noor): delete leftover copies of the old site's database and any unused installs, after confirming nobody uses them.
 - [ ] **Step 10:** Record the account names (no secrets) in `docs/overview/accounts.md` during Task 18.
@@ -266,8 +267,8 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
 - `SITE_HEADERS: Record<string, string>` and `MEDFRIEND_HEADERS: Record<string, string>`, the single source for both places headers are set. **Cloudflare Pages doesn't apply `_headers` to Function responses**, so `write-headers.ts` writes `dist/_headers` (`/*` → `SITE_HEADERS`) for static pages, and middleware sets the same values on server-rendered ones. Task 26 sets `MEDFRIEND_HEADERS` on everything under `/medfriend/*`.
 - Both sets: `Strict-Transport-Security: max-age=31536000` (no `includeSubDomains` or preload while mail subdomains still sit at Bluehost), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`.
 - `SITE_HEADERS` adds `X-Frame-Options: DENY` and this `Content-Security-Policy`:
-  `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co; frame-src https://challenges.cloudflare.com https://www.instagram.com https://calendar.google.com https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`
-  (Turnstile for Task 13, Instagram for Task 5, the Google Calendar and Sheet embeds for Task 15, logos from Supabase Storage for Task 4.) Fonts are self-hosted, so visitors' addresses don't go to Google *(builder call)*. Inline styles are allowed because Astro inlines small stylesheets; inline **scripts** are not.
+  `default-src 'self'; script-src 'self' https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.supabase.co; font-src 'self'; connect-src 'self' https://*.supabase.co; frame-src https://challenges.cloudflare.com https://www.instagram.com https://docs.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`
+  (Turnstile for Task 13, Instagram for Task 5, the research Sheet embed for Task 15, logos from Supabase Storage for Task 4.) Fonts are self-hosted, so visitors' addresses don't go to Google *(builder call)*. Inline styles are allowed because Astro inlines small stylesheets; inline **scripts** are not.
 - `MEDFRIEND_HEADERS` adds `X-Frame-Options: SAMEORIGIN` and a looser policy, because MedFriend's ~260 hand-built pages use inline scripts, Google Fonts and YouTube embeds:
   `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'`
   `connect-src 'self'` also enforces the retirement of Firebase and the old report and presence Workers (Tasks 27–29).
@@ -445,18 +446,21 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
 
 **Interfaces:**
 - Produces:
-  - `bookings(id uuid, user_id uuid null references auth.users on delete set null, requester_name text, requester_email citext, request_type text check in ('new','reschedule','cancellation'), event_title text, promo_description text, public_description text, starts_at timestamptz, ends_at timestamptz check (ends_at > starts_at), years_targeted int[] check (years_targeted <@ '{1,2,3,4}'), event_type text check in ('in_person','zoom_only'), campus text check in ('london','windsor','both'), video_conference boolean, zoom_link text, london_room text, windsor_room text, attendees_london int, attendees_windsor int, private_notes text, status text default 'pending' check in ('pending','approved','declined'), decision_note text, decided_by uuid, decided_at timestamptz, calendar_event_id text, created_at timestamptz default now())`. Name and email are kept on the row so a past booking stays in the record after the requester's account is deleted.
+  - `bookings(id uuid, user_id uuid null references auth.users on delete set null, requester_name text, requester_email citext, request_type text check in ('new','reschedule','cancellation'), original_booking_id uuid null references bookings (required for reschedule and cancellation, and must be the requester's own confirmed booking), club_id uuid null references clubs (null = council or personal), event_title text, promo_description text, public_description text, list_on_calendar boolean default false, starts_at timestamptz, ends_at timestamptz check (ends_at > starts_at), years_targeted int[] check (years_targeted <@ '{1,2,3,4}'), event_type text check in ('in_person','zoom_only'), campus text check in ('london','windsor','both'), link_campuses boolean, online_link boolean, zoom_link text, london_room text, windsor_room text, confirmed_rooms text, attendees_london int, attendees_windsor int, private_notes text, status text default 'pending' check in ('pending','confirmed','declined'), decision_note text, decided_by uuid, decided_at timestamptz, created_at timestamptz default now())`. Name and email are kept on the row so a past booking stays in the record after the requester's account is deleted.
   - RLS: insert when `user_id = auth.uid()` and `status='pending'`. Select: own rows, booking_admin, site_admin. Update: booking_admin or site_admin only.
+  - `booking_unlist(id uuid)` (security definer): the requester takes their own booking off the calendar at once, without waiting for Facilities Assistance (sets `list_on_calendar=false`; Task 11 cancels the event). Releasing the room still needs a cancellation request.
   - **No deletion job**: bookings are kept permanently for the council's records.
 
 - [ ] **Step 1: Write pgTAP tests:**
   - student1 inserts a booking and it succeeds.
-  - Inserting with `status='approved'` throws.
+  - Inserting with `status='confirmed'` throws.
   - student2 sees 0 of student1's bookings.
   - student1 can't update their own booking's status (0 rows).
-  - booking.admin approves and 1 row changes.
+  - booking.admin confirms and 1 row changes.
   - `ends_at <= starts_at` throws.
   - `years_targeted = '{5}'` throws.
+  - A reschedule pointing at student2's booking throws.
+  - student1 can `booking_unlist` their own booking but not student2's.
   - Deleting student1's auth user leaves the booking with `user_id` null and `requester_email` intact.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Write migration `0004`.
@@ -469,17 +473,23 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
 - Create: `src/lib/booking.ts`, `src/pages/room-booking/index.astro`, `src/pages/room-booking/thanks.astro`, `src/pages/api/booking.ts`, `tests/unit/booking.test.ts`, `tests/e2e/booking.spec.ts`
 
 **Interfaces:**
-- Consumes: Task 8 `resolveRecipients`, `sendMail`; Task 9 `bookings`.
+- Consumes: Task 8 `resolveRecipients`, `sendMail`; Task 9 `bookings`; Task 4 `clubs`.
 - Produces:
   - `WINDSOR_ROOMS` (the exact Global Constraints list)
   - `bookingSchema` (zod). It takes form fields with local datetimes (`YYYY-MM-DDTHH:mm`) and returns `starts_at`/`ends_at` as ISO UTC, converted from `America/Toronto`. Rules:
     - `windsor_room` must be in `WINDSOR_ROOMS` when campus is windsor or both
     - `london_room` is required when campus is london or both
-    - `zoom_link` is required when `video_conference` is true
+    - `zoom_link` is required when `online_link` is true
+    - `public_description` is required when `list_on_calendar` is true
+    - `original_booking_id` is required for a reschedule or cancellation (picked from "My bookings", not typed)
     - the attendee count for each chosen campus is ≥ 1
     - the end is after the start
-  - The labels match the current form verbatim (see the spec's Database structure findings).
-  - `POST /api/booking` requires a user, inserts the row, and emails the routed recipients a **link-only** notice (subject `[Room booking] New request (<campus>)`, body "A new booking request is waiting: https://uwomeds.com/admin/bookings", no event details). The student gets a confirmation that repeats their details. Then it redirects to `/room-booking/thanks`.
+  - Labels match the current form verbatim (see the spec's Database structure findings), except three changes *(Noor, 2026-12-20, from Facilities Assistance's feedback; exact wording waits on Noor)*:
+    - "Video conference required" becomes two questions: **"Connect the London and Windsor rooms by video?"** (`link_campuses`) and **"Do people need a Zoom link to join online?"** (`online_link`, then the link).
+    - New tick box **"List this on the student events calendar"** with the public description under it. Left unticked, the room is booked but nothing is advertised.
+    - New optional **"Which club is this for?"**, picked from the club directory (blank = council or other). The calendar's category filter comes from the club.
+  - `POST /api/booking` requires a user, inserts the row, and emails the routed recipients a **link-only** notice (subject `[Room booking] New request (<campus>)`, body "A new booking request is waiting: https://uwomeds.com/admin/bookings/<id>", no event details). The student gets a confirmation that repeats their details. Then it redirects to `/room-booking/thanks`.
+  - The form shows the student's own bookings ("My bookings") with Reschedule, Cancel and "Take off the calendar" (`booking_unlist`).
 
 - [ ] **Step 1: Write `booking.test.ts`:**
   - `2027-03-14T10:00` Toronto (the day DST starts) gives `2027-03-14T14:00:00.000Z`.
@@ -487,45 +497,66 @@ Numbered 30 so earlier references stay stable; built right after Task 3 so every
   - An end before the start fails with "End time must be after start time".
   - A windsor booking with a room not on the list fails.
   - Campus both without a london_room fails.
-  - VC=yes without a zoom link fails.
+  - online_link without a zoom link fails.
+  - list_on_calendar without a public description fails.
   - A valid London booking passes.
 - [ ] **Step 2: Write e2e tests** (Mailpit):
   - Signed out, `/room-booking` redirects to login.
-  - student1 submits a London booking. A London recipient gets one email that contains the admin link and **not** the event title; student1 gets a confirmation that contains it.
+  - student1 submits a London booking. A London recipient gets one email that contains the booking link and **not** the event title; student1 gets a confirmation that contains it.
   - A both-campus booking emails the combined list once each.
 - [ ] **Step 3:** Run. Expected: FAIL.
 - [ ] **Step 4:** Implement.
 - [ ] **Step 5:** Run. Expected: PASS.
 - [ ] **Step 6:** Commit `feat(booking): room booking form with campus routing`.
 
-### Task 11: Approve/decline, with Google Calendar
+### Task 11: Confirm/decline, and the events calendar
+
+*(Rewritten 2026-12-20. Facilities Assistance confirms rooms in Outlook and does not use a Hippo calendar, and Noor wants a calendar students subscribe to that fills itself from confirmed bookings, with a calendar editor who can change anything by hand. Replaces the Google Calendar API design.)*
 
 **Files:**
-- Create: `src/lib/calendar.ts`, `src/pages/admin/bookings.astro`, `src/pages/api/admin/booking-decision.ts`, `tests/unit/calendar.test.ts`, `tests/e2e/admin-bookings.spec.ts`
+- Create: `supabase/migrations/0005_events.sql`, `supabase/tests/05_events.sql`, `src/lib/calendar.ts`, `src/pages/admin/bookings/index.astro`, `src/pages/admin/bookings/[id].astro`, `src/pages/api/admin/booking-decision.ts`, `src/pages/admin/calendar.astro`, `src/pages/api/admin/events.ts`, `src/pages/calendar.astro`, `src/pages/calendar.ics.ts`, `tests/unit/calendar.test.ts`, `tests/e2e/admin-bookings.spec.ts`, `tests/e2e/calendar.spec.ts`
 
 **Interfaces:**
-- Consumes: Task 9 bookings; Task 8 `sendMail`.
+- Consumes: Task 9 bookings; Task 8 `sendMail`; Task 4 `clubs` (categories).
 - Produces:
-  - `getGoogleAccessToken(env): Promise<string>`. It signs an RS256 JWT with `jose` from `env.GOOGLE_SERVICE_ACCOUNT_JSON`, scope `https://www.googleapis.com/auth/calendar.events`, and exchanges it at `https://oauth2.googleapis.com/token`.
-  - `toCalendarEvent(b: Booking): { summary; description; location; start: { dateTime; timeZone: 'America/Toronto' }; end: {...} }`. The summary is the event title, the description is `public_description` plus "Years: …", and the location is the room(s) plus the Zoom link.
-  - `createCalendarEvent(env, event): Promise<string>` POSTs to `https://www.googleapis.com/calendar/v3/calendars/<encodeURIComponent(env.GOOGLE_CALENDAR_ID)>/events` and returns the event id.
-  - `POST /api/admin/booking-decision { bookingId, decision, note? }` requires booking_admin or site_admin. On approval it creates the calendar event **only if `calendar_event_id` is null**, saves the id, sets the status, and emails the student. When the request type is `cancellation` and the original event can be found, it deletes that event instead.
-  - A test seam: when `env.CALENDAR_MODE === 'mock'`, `createCalendarEvent` returns `'mock-<bookingId>'` without making a network call (used in CI and e2e).
+  - Role: add `calendar_editor` to `app_role`. Calendar editing is allowed for `calendar_editor`, `page_editor` and `site_admin` (`can_edit_calendar()`), so whoever keeps the council pages can also keep the calendar. Assigned on `/admin/people` (Task 14).
+  - `events(id uuid, booking_id uuid null unique references bookings on delete set null, title text, description text, starts_at timestamptz, ends_at timestamptz check (ends_at > starts_at), location text, campuses campus[] not null, club_id uuid null references clubs, categories text[] (club categories, or `council`), status text default 'scheduled' check in ('scheduled','cancelled'), sequence int default 0, edited_by_hand boolean default false, updated_at, updated_by)`. Public select of `scheduled` events and of events cancelled in the last 30 days (so subscribed apps remove them); write only through `can_edit_calendar()` or the booking functions below.
+  - `event_history(event_id, changed_at, changed_by, before jsonb)`: every change keeps the earlier version, like page editing.
+  - **Booking to calendar, automatic** (security-definer functions called by the decision endpoint, idempotent through `unique(booking_id)`):
+    - A **new** booking confirmed with `list_on_calendar` creates its event: title, public description, start and end, `confirmed_rooms` as the location, campuses from the booking, categories from its club (`council` when no club).
+    - A **reschedule** confirmed moves the original booking's event (times and rooms) and bumps `sequence`. If the calendar editor changed the title or description by hand, those stay.
+    - A **cancellation** confirmed, or `booking_unlist`, sets the event `cancelled` and bumps `sequence`.
+    - Confirming a booking without `list_on_calendar` creates nothing: a room booking is not an advertised event.
+  - **Calendar editor, by hand** (`/admin/calendar`): add an event with no booking (external or Windsor events), edit any field of any event, cancel or restore one. Each save sets `edited_by_hand`, bumps `sequence` and writes `event_history`.
+  - **Facilities Assistance confirms** (`/admin/bookings/<id>`, booking_admin or site_admin): the request in full, a "Rooms booked" field, and Confirm or Decline (with a note). These are POST buttons, so Safe Links can't press them. Confirm emails the student the details; if `link_campuses` and the booking includes Windsor, the email copies `schulichmedicine@uwindsor.ca`. Facilities Assistance books the room in Outlook as before; the site replaces only their reply email.
+  - **Fallbacks if Facilities Assistance would rather not use the Confirm page** (offer them the choice; the calendar side is the same): (a) they copy a Hippo address on the reply they already send, and the calendar editor lists the event with one click from a "Waiting to list" queue on `/admin/calendar` (the booking becomes confirmed when listed); or (b) the student forwards the confirmation, and the calendar editor confirms and lists it. Both keep the event on the calendar only after a human sees Facilities Assistance's confirmation.
+  - `toIcs(events, { name }): string` writes RFC 5545: `VTIMEZONE` for America/Toronto, local `DTSTART;TZID=America/Toronto`, `UID:<event id>@uwomeds.com`, `SEQUENCE`, `STATUS:CANCELLED` for cancelled events, `X-WR-CALNAME`, `REFRESH-INTERVAL;VALUE=DURATION:PT1H` and `X-PUBLISHED-TTL:PT1H` (hints; each app decides), lines folded at 75 octets.
+  - `GET /calendar.ics?campus=london|windsor&category=<list>`: the feed, filtered (no parameters = everything). Events from 60 days ago onward. `Cache-Control: public, max-age=900`. An event for both campuses shows in both campus feeds.
+  - `/calendar`: list and month views from `events`, the same campus and category filters, and a **Subscribe** box that builds the feed address from the chosen filters, with "Add to Google Calendar", "Add to Outlook" and "Add to Apple Calendar" buttons (`webcal://` link, plus Google's add-by-URL link) and a note that apps refresh on their own schedule. `/` shows the next five events.
 
 - [ ] **Step 1:** Write `calendar.test.ts`:
-  - `toCalendarEvent` keeps local Toronto times (`2027-03-14T10:00:00`) with `timeZone: 'America/Toronto'`.
-  - The location for both campuses contains both rooms.
-  - `createCalendarEvent` (mocked fetch) uses the calendar ID from env, URL-encoded.
-  - `getGoogleAccessToken` (mocked fetch, generated test key) posts `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`.
-- [ ] **Step 2: Write e2e tests** (mock mode):
-  - booking.admin sees student1's pending booking, approves it, the status shows "Approved", and student1 gets the decision email.
-  - `approve is idempotent`: approving twice by double-submitting leaves one `calendar_event_id` and calls create once (assert via a mock counter endpoint `/api/test/calendar-count`, available only in mock mode).
-  - Decline with a note: the student's email contains the note.
-  - student1 opening `/admin/bookings` gets a 403.
-- [ ] **Step 3:** Run. Expected: FAIL.
-- [ ] **Step 4:** Implement.
-- [ ] **Step 5:** Run. Expected: PASS.
-- [ ] **Step 6:** Commit `feat(booking): admin decisions and Google Calendar sync`.
+  - `toIcs` keeps local Toronto times across DST (`2027-03-14T10:00` gives `DTSTART;TZID=America/Toronto:20270314T100000`).
+  - A cancelled event carries `STATUS:CANCELLED` and its bumped `SEQUENCE`.
+  - Long descriptions are folded and commas, semicolons and newlines are escaped.
+  - The Windsor filter keeps both-campus events and drops London-only ones; a category filter keeps only matching events.
+- [ ] **Step 2:** Write pgTAP `05_events.sql`:
+  - Anyone can read scheduled events; student1 can't insert or update one.
+  - calendar_editor, page_editor and site_admin can edit; booking_admin can't edit by hand.
+  - `confirm is idempotent`: confirming the same booking twice leaves one event.
+  - A booking confirmed without `list_on_calendar` makes no event.
+  - A confirmed reschedule moves the event and keeps a hand-edited title.
+  - `booking_unlist` and a confirmed cancellation both cancel the event.
+  - Every edit writes one `event_history` row.
+- [ ] **Step 3: Write e2e tests:**
+  - booking.admin opens student1's pending listed booking, enters a room, confirms; student1 gets the email; `/calendar` and `/calendar.ics` show the event.
+  - Decline with a note: the student's email contains the note and the calendar shows nothing.
+  - A Windsor booking with `link_campuses` copies `schulichmedicine@uwindsor.ca`.
+  - The calendar editor adds an event by hand and renames a booked one; the feed shows both.
+  - student1 opening `/admin/bookings` or `/admin/calendar` gets a 403.
+- [ ] **Step 4:** Run. Expected: FAIL.
+- [ ] **Step 5:** Implement. Add `/calendar` and `/admin/calendar` to the CSP e2e list.
+- [ ] **Step 6:** Run. Expected: PASS.
+- [ ] **Step 7:** Commit `feat(booking): confirm/decline and the subscribable events calendar`.
 
 ### Task 12: ~~Club Event Submission form and CSV export~~ (dropped, Noor 2026-11-06: no new features)
 
@@ -603,13 +634,13 @@ Rewritten 2026-10-25 for [Choose the website stack](https://github.com/nsimsam/h
 - The footer has the social links, "Privacy" → `/privacy`, and "Report Issue" → `/report-a-problem` (Task 22).
 - `/council` builds the structure from `council` entries, matching the current org chart: President and Past President, then the VPs (Events, Finance, EDI-D, Academic, Windsor, Internal, External, Communications) with the positions that report to each (e.g. IT Director and Social Media Director under VP Communications), then the other positions. The static 2023/24 Whimsical image isn't migrated as the source of truth.
 - `_redirects`: `/council-2 /documents 301`, `/home / 301`, `/register /login 301`, `/room-booking-copy / 301`. The `/documents` page shows a notice "Looking for room booking? → /room-booking", because the old `/documents` URL was the booking page.
-- Google embeds stay as embeds: the calendar on `/` and `/calendar` (plus subscription instructions), and the research-opportunities sheet on `/academic`.
+- The calendar on `/` (next few events) and `/calendar` comes from the `events` table (Task 11), with campus and category filters and a Subscribe box. The research-opportunities sheet on `/academic` is shown as a readable table rendered from the sheet's CSV export at build time, so no column is cut off (council survey, 2026-12); the sheet link stays for editing.
 - **Migration method:** `scripts/import-pages.ts` fetches each live public page's main content as HTML, converts it to Markdown (`turndown`) once, and writes a JSON file Noor loads with the service-role key; agents hand-check the Markdown on the beta. Council names and photos are public content, but they go only into Supabase, never into git or docs. On the fake-data beta, `seed.sql` uses fake council entries and placeholder page text.
 
 - [ ] **Step 1: Write tests:**
   - `markdown.test.ts`: `<script>` and `javascript:` links are stripped; headings, lists and links render.
   - pgTAP `07_content`: anon can read; student1 can't update a page; editor@ can update a page and a version row appears; editor@ can't insert or delete a `page` row but can insert a `sponsor`; site_admin can insert a page.
-  - `content.spec.ts`: `/council` lists VP Communications with IT Director nested under it, from fake entries; every menu link returns 200; `/council-2` redirects to `/documents`; `/documents` lists "Hippocratic Council Constitution" and its link returns 200; `/calendar` contains an iframe whose src includes `calendar.google.com`; every external link on every page answers below 400 (a link checker that skips `schulichmeds.com` and `*.temp.domains` and lists them as "dead, fix").
+  - `content.spec.ts`: `/council` lists VP Communications with IT Director nested under it, from fake entries; every menu link returns 200; `/council-2` redirects to `/documents`; `/documents` lists "Hippocratic Council Constitution" and its link returns 200; `/calendar` lists a fake confirmed event and its Subscribe box links `/calendar.ics`; every external link on every page answers below 400 (a link checker that skips `schulichmeds.com` and `*.temp.domains` and lists them as "dead, fix").
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Implement. Drop the stale items listed in the spec. Fix or remove every broken and outdated link (the list is in the private planning repo); where links point to `schulichmeds.com` or temp domains, find the current target or remove the link.
 - [ ] **Step 4:** Run. Expected: PASS.
@@ -679,7 +710,7 @@ Numbered 23 so earlier references stay stable. From [Decide how to close the pri
   2. **What is collected**: account (email, role, sign-in times); what each form takes; club pages; MedFriend progress and reports; automatically, only the Supabase session cookie and short-lived server logs.
   3. **Why**: only to run the site. **No advertising, no analytics, no tracking cookie, no sale of data, never used to train AI.**
   4. **Who can see it**: the person; the role that handles each form; site admins; the public, for club pages (exec emails only when the exec opts in).
-  5. **Service providers and where they store data**: Supabase (database, Canada), Backblaze B2 (backups, Toronto), Brevo (email copies, EU, one month), Cloudflare (hosting and spam protection, worldwide), GitHub (problem reports and MedFriend reports, US; MedFriend reports never carry the reader's name or email), Google (the booking calendar; and Google Fonts and YouTube, which see a reader's address on MedFriend pages), Instagram/Meta (only after "Show recent Instagram posts" is clicked). Say plainly that some of them process data outside Canada, where it is subject to local law.
+  5. **Service providers and where they store data**: Supabase (database, Canada), Backblaze B2 (backups, Toronto), Brevo (email copies, EU, one month), Cloudflare (hosting and spam protection, worldwide), GitHub (problem reports and MedFriend reports, US; MedFriend reports never carry the reader's name or email), Google (Google Fonts and YouTube, which see a reader's address on MedFriend pages), Instagram/Meta (only after "Show recent Instagram posts" is clicked). Say plainly that some of them process data outside Canada, where it is subject to local law.
   6. **How it is protected**: HTTPS only, no passwords stored, the security headers from Task 30, nightly encrypted backups.
   7. **How long**: bookings, club event reports and the old site's records are kept permanently as the council's record; contact messages aren't stored; email copies are kept one month; backups 30 days.
   8. **Your rights**: **correction or deletion requests to `hippoit@uwo.ca`**, which remove the person's account and live data, while past bookings stay in the archive as the council record; complaints to the Privacy Commissioner of Canada.
@@ -703,7 +734,7 @@ Numbered 23 so earlier references stay stable. From [Decide how to close the pri
 - Create: `docs/START-HERE.md`, `docs/overview/{architecture,accounts,costs-and-renewals}.md`, `docs/runbooks/{annual-handover,onboard-club-execs,add-or-remove-a-club,room-booking,login-problems,restore-a-backup,domain-and-dns,privacy-requests,medfriend}.md`, `docs/contacts/people-and-roles.md`, `docs/log/decisions/2026-10-25-wayfinder-map.md` (links the map and lists its decisions), `docs/log/2026-27.md` (first entry: the Oct 2026 login CSS fix), `docs/archive/wordpress-era.md`, `.claude/skills/*/SKILL.md`
 
 **Interfaces:**
-- `annual-handover.md` comes from the existing draft (in Noor's outputs folder), updated for: transferring org/account ownership (GitHub, Cloudflare, Supabase, Backblaze, Brevo, Bitwarden, Google); rotating secrets; the year-end club reset (Task 7); reviewing `/admin/people` (admin and page-editor roles end at handover); checking `renewals.yml`; the **technical fallback by role, not name** (the previous IT Director for the year after handover, plus an Open-Source Medicine or AI in Medicine club exec); and a **"Site is down"** section (post a notice, take bookings by email to `roombooking.schulich@gmail.com` as before; abandoning the site for good is a fresh council decision).
+- `annual-handover.md` comes from the existing draft (in Noor's outputs folder), updated for: transferring org/account ownership (GitHub, Cloudflare, Supabase, Backblaze, Brevo, Bitwarden, Google); rotating secrets; the year-end club reset (Task 7); reviewing `/admin/people` (admin and page-editor roles end at handover); checking `renewals.yml`; the **technical fallback by role, not name** (the previous IT Director for the year after handover, plus an Open-Source Medicine or AI in Medicine club exec); and a **"Site is down"** section (post a notice, take bookings by email to `ssmdroom@uwo.ca` (London) as before; abandoning the site for good is a fresh council decision).
 - `accounts.md` lists every account and its owner, plus the one-time settings: Brevo log retention 1 month and no previews; the Pages project's Functions **fail closed**; the B2 lifecycle rule.
 - `privacy-requests.md`: handling a correction or deletion request (Remove account on `/admin/people`; what stays as the record).
 - `medfriend.md`: who maintains it (Open-Source Medicine and AI in Medicine execs), pointing to the medwiki contributor onboarding; the steps still marked maintainer-only (OneNote/Graph, local paths); how a push reaches the site (Task 25); handling reader reports; what to do if the usage alert fires (paid Workers, ≈ CA$84/yr, only if the limit is hit repeatedly, and only with council's OK).
@@ -896,15 +927,15 @@ From [Decide how MedFriend files are gated and stored](https://github.com/nsimsa
 
 Mostly a checklist, run by Noor with Claude's help.
 
-- [ ] **Step 1: Fake-data beta (by Nov 4).** `build` deploys to `uwomeds.pages.dev` (Task 0A accounts). Pages env/secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GOOGLE_CALENDAR_ID` (the test calendar), `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `CALENDAR_MODE=live`, `MAIL_MODE=supabase-only`. Supabase: `supabase db push`, seed fake data, Auth site URL `https://uwomeds.pages.dev`, upload the email template. Set Functions to fail closed.
-- [ ] **Step 2: Nov 4 check.** Demo must-haves work: sign-in with an @meds.uwo.ca address, a club exec editing only their own club, a booking approved and on the test calendar. Nice to have: a page editor changing a council page; MedFriend behind sign-in. If booking doesn't work, the presentation shows what works plus screenshots, and booking comes back on Dec 9.
+- [ ] **Step 1: Fake-data beta (by Nov 4).** `build` deploys to `uwomeds.pages.dev` (Task 0A accounts). Pages env/secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `MAIL_MODE=supabase-only`. Supabase: `supabase db push`, seed fake data, Auth site URL `https://uwomeds.pages.dev`, upload the email template. Set Functions to fail closed.
+- [ ] **Step 2: Nov 4 check.** Demo must-haves work: sign-in with an @meds.uwo.ca address, a club exec editing only their own club, a booking confirmed and on the beta calendar feed. Nice to have: a page editor changing a council page; MedFriend behind sign-in. If booking doesn't work, the presentation shows what works plus screenshots, and booking comes back on Dec 9.
 - [ ] **Step 3: Nov 6 brief.** Agents draft a one-page brief to the VP Internal and 3–4 slides (cost and manual hours now vs after, screenshots of today's plugin patchwork with no names, emails or payment details, the proposal); Noor edits and sends.
 - [ ] **Step 4: Nov 11 council.** Noor presents the beta for council's thoughts (no motion). Record the outcome in `docs/log/decisions/`. If council objects: nothing switches over and nothing is cancelled; revise and bring it back Dec 9.
 - [ ] **Step 5: Later accounts.** Task 0B (B2, Brevo, R2).
 - [ ] **Step 6: Email records in Bluehost DNS (late Nov).** In Bluehost's DNS zone: Brevo's DKIM and verification records, `_dmarc` (`v=DMARC1; p=none; rua=mailto:hippoit@uwo.ca`), and `include:spf.brevo.com` merged into the existing SPF record. Then set Supabase Auth custom SMTP to Brevo, sender `noreply@uwomeds.com`, and switch Pages to `MAIL_MODE=live` with `BREVO_API_KEY`.
 - [ ] **Step 7: Deliverability gate.** Send sign-in codes to at least 5 real @meds.uwo.ca inboxes and 1 @uwo.ca inbox. **Pass:** all arrive in the inbox within 2 minutes. **Fail:** ask Western IT to allowlist `noreply@uwomeds.com`, and don't proceed to the switch-over until it passes.
-- [ ] **Step 8: Real data.** Noor runs `pnpm import:old-site <dump.sql> --dry-run`, then the real import (forms part on her own). Assign roles on `/admin/people`; decide on the 2 other-address accounts. Fill in the recipient lists on `/admin/recipients` and `contact_community_relations`. Page editors replace placeholder text from `scripts/import-pages.ts` output. Switch `GOOGLE_CALENDAR_ID` to `roombooking.schulich@gmail.com` (shared with the service account, "Make changes to events") only once the booking admin is ready to test.
-- [ ] **Step 9: Exec beta (late Nov).** Testers: Noor (as Open-Source Medicine president), the booking admin, and one Windsor club exec. They edit clubs, approve a real test booking that appears on the Google Calendar, and use MedFriend. Feedback as GitHub issues.
+- [ ] **Step 8: Real data.** Noor runs `pnpm import:old-site <dump.sql> --dry-run`, then the real import (forms part on her own). Assign roles on `/admin/people`; decide on the 2 other-address accounts. Fill in the recipient lists on `/admin/recipients` and `contact_community_relations`. Page editors replace placeholder text from `scripts/import-pages.ts` output. Give the calendar editor role on `/admin/people`.
+- [ ] **Step 9: Exec beta (late Nov).** Testers: Noor (as Open-Source Medicine president), the booking admin, and one Windsor club exec. They edit clubs, confirm a real test booking that appears in a subscribed calendar app, and use MedFriend. Feedback as GitHub issues.
 - [ ] **Step 10: Checks.** Render a club's Instagram embed once from a Canadian browser. Read the Functions request count for a beta week and compare with the 100,000/day limit (re-measure, as decided).
 - [ ] **Step 11: Backups.** Run the backup workflow once and confirm the object in B2. Do a restore drill into a scratch Supabase project, following `restore-a-backup.md`.
 - [ ] **Step 12: Beta sign-off.** The three testers and Noor agree it's ready; recorded in `docs/log/`.
@@ -924,7 +955,7 @@ Numbered 24 so earlier references stay stable. Done on its own, before the switc
 - [ ] **Step 2:** Noor merges `build` into `main` (the one-time human merge). Set the Pages production branch to `main`; add the custom domains `uwomeds.com` and `www.uwomeds.com`. Update the Supabase site URL and the redirect allow-list to `https://uwomeds.com`.
 - [ ] **Step 3:** Turn off WordPress forms and registration (`users_can_register=0`) so nothing new lands there. Keep the site files and database for now (rollback).
 - [ ] **Step 4:** Point `@`/`www` (proxied) at the Pages project.
-- [ ] **Step 5:** Smoke test production: sign in, open a club page, submit a booking, approve it and see the calendar event, send the contact form, open MedFriend signed out (landing) and signed in.
+- [ ] **Step 5:** Smoke test production: sign in, open a club page, submit a booking, confirm it and see it in `/calendar.ics`, send the contact form, open MedFriend signed out (landing) and signed in.
 - [ ] **Step 6: MedFriend.** Noor transfers `schulichmed/preclerkship` to the Hippo org and makes it private (history included); creates `MEDFRIEND_READ_TOKEN` and `MEDFRIEND_ISSUES_TOKEN`; sets `vars.MEDFRIEND_REPO`; merges the MedFriend PRs from Tasks 27–28; creates the new public `schulichmed/preclerkship` with `notice/` and Pages on (Task 29); sets Firestore rules to deny writes; retires the report and presence Workers. Gives MedFriend maintainers write access to the MedFriend repo only.
 - [ ] **Step 7:** Noor uploads this year's exec spreadsheet. Then announce in the council chat: new sign-in with a code, club execs already have access to their club, and MedFriend is now at uwomeds.com/medfriend with progress carried over from the old address.
 - [ ] **Step 8: Rollback window, 2 weeks.** If the smoke test or the first real sign-ins or bookings fail and can't be fixed the same day: point `@`/`www` back to 50.87.140.26 (minutes) and re-enable WordPress forms and registration. Anything submitted on the new site meanwhile stays in Supabase and is re-entered by hand.
