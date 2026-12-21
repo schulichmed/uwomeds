@@ -1,6 +1,6 @@
 # Restore a backup
 
-Every night GitHub Actions saves the database to Backblaze B2 (`uwomeds-backups/YYYY/MM/DD/`): `schema-and-roles.sql.gz` and `data.sql.gz`. They are kept 30 days. A weekly check confirms the latest backup restores into an empty database.
+Every night GitHub Actions saves the database to Backblaze B2 (`uwomeds-backups/YYYY/MM/DD/`): `schema-and-roles.sql.gz` and `data.sql.gz`. They are kept 30 days. A monthly check opens a GitHub issue if backups stop arriving.
 
 ## Manual
 Do this with care: restoring replaces what's in the database now. Tell council first.
