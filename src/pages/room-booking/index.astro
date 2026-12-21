@@ -1,247 +1,399 @@
 ---
+// Room booking form (plan Task 10). Signed-in students and staff request a room; the request
+// is saved as pending, Facilities Assistance for the campus gets a link-only notice (nobody,
+// if that list is empty), and the requester gets a confirmation repeating their details.
+// Wording approved by Noor 2026-12-22; original booking date from Facilities Assistance.
+export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
-import Base from '../../layouts/Base.astro';
 import PrivacyNotice from '../../components/PrivacyNotice.astro';
+import Base from '../../layouts/Base.astro';
+import { IT_CONTACT } from '../../data/people';
 import { WINDSOR_ROOMS } from '../../data/rooms';
-import { BOOKING_RECIPIENTS } from '../../data/people';
+import { requireUser } from '../../lib/auth';
+import {
+  CAMPUS_LABEL,
+  confirmationText,
+  EMPTY_FORM,
+  formatInstant,
+  parseBooking,
+  REQUEST_LABEL,
+  type BookingErrors,
+  type BookingForm,
+} from '../../lib/booking';
+import { sendMail } from '../../lib/mail';
+import { createServerClient } from '../../lib/supabase';
+import type { BookingCampus } from '../../lib/types';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+const user = Astro.locals.user!;
+const env = Astro.locals.runtime?.env;
+const supabase = createServerClient(Astro);
+
+const { data: clubRows } = supabase ? await supabase.from('clubs').select('id, name').order('name') : { data: null };
+const clubs = (clubRows ?? []) as { id: string; name: string }[];
+
+let values: BookingForm = { ...EMPTY_FORM };
+let errors: BookingErrors = {};
+let problem = '';
+let flash = '';
+
+if (Astro.request.method === 'POST' && supabase) {
+  const form = await Astro.request.formData();
+  if (String(form.get('action') ?? '') === 'unlist') {
+    const { error } = await supabase.rpc('booking_unlist', { booking: String(form.get('booking') ?? '') });
+    if (error) {
+      console.error('booking unlist', error.code, error.message);
+      problem = "That booking couldn't be taken off the calendar. Please try again.";
+    } else flash = 'Taken off the events calendar.';
+  } else {
+    const parsed = parseBooking(form, new Set(clubs.map((c) => c.id)));
+    values = parsed.input;
+    errors = parsed.errors;
+    if (parsed.row) {
+      const row = parsed.row;
+      const { data: saved, error } = await supabase
+        .from('bookings')
+        .insert({ ...row, user_id: user.id, requester_email: user.email })
+        .select('id')
+        .single();
+      if (error?.code === '42501' && row.original_booking_id) {
+        errors.original_booking_id = 'Choose one of your own confirmed bookings, or leave it blank';
+      } else if (error) {
+        console.error('booking insert', error.code, error.message);
+        problem = `Your request couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+      } else {
+        const { data: to } = await supabase.rpc('booking_recipients', { p_campus: row.campus });
+        const staff = ((to ?? []) as string[]).filter(Boolean);
+        const origin = Astro.url.origin;
+        try {
+          // Link-only: no event details in staff email. An empty list sends nothing.
+          if (staff.length) {
+            await sendMail(env ?? {}, {
+              to: staff,
+              subject: `[Room booking] New request (${CAMPUS_LABEL[row.campus as BookingCampus]})`,
+              text: `A new booking request is waiting: ${origin}/admin/bookings/`,
+            });
+          } else console.warn(`booking ${saved.id}: no Facilities Assistance address for ${row.campus}, nobody emailed`);
+          await sendMail(env ?? {}, {
+            to: [user.email],
+            subject: 'We received your room booking request',
+            text: confirmationText(parsed.input, row),
+          });
+        } catch (err) {
+          console.error('booking mail', err instanceof Error ? err.message : err);
+        }
+        return Astro.redirect(`/room-booking/thanks/?id=${encodeURIComponent(saved.id)}`, 303);
+      }
+    }
+    Astro.response.status = 400;
+  }
+}
+
+const { data: mine } = supabase
+  ? await supabase
+      .from('bookings')
+      .select('id, request_type, event_title, starts_at, campus, status, list_on_calendar, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(50)
+  : { data: null };
+const myBookings = (mine ?? []) as {
+  id: string; request_type: keyof typeof REQUEST_LABEL; event_title: string; starts_at: string; campus: BookingCampus;
+  status: 'pending' | 'confirmed' | 'declined'; list_on_calendar: boolean;
+}[];
+const confirmedMine = myBookings.filter((b) => b.status === 'confirmed' && b.request_type === 'new');
+
+const v = values;
+const err = (k: keyof BookingForm) => errors[k];
+const desc = (k: keyof BookingForm, hint = false) => [hint ? `${k}-hint` : '', err(k) ? `${k}-error` : ''].filter(Boolean).join(' ') || undefined;
+const inv = (k: keyof BookingForm) => (err(k) ? 'true' : undefined);
+const changing = v.request_type === 'reschedule' || v.request_type === 'cancellation';
+const showLondon = v.campus === 'london' || v.campus === 'both';
+const showWindsor = v.campus === 'windsor' || v.campus === 'both';
+const STATUS = { pending: ['Pending', 'pill-pending'], confirmed: ['Confirmed', 'pill-approved'], declined: ['Declined', 'pill-declined'] } as const;
 ---
 <Base title="Event & room booking">
-  <div id="booking-root" hidden>
-    <PageHead title="Event & room booking" lead="Request a room for your event. Western's Facilities Assistance approves or declines it, and approved bookings go on the events calendar automatically." />
-    <p>Requesting as <strong id="requester"></strong>.</p>
-    <div id="form-errors" class="error-summary" role="alert" tabindex="-1" hidden></div>
-    <form id="booking-form" class="stack" novalidate>
-      <fieldset id="f-requestType">
-        <legend>Request type</legend>
-        <div class="choices">
-          <label><input type="radio" name="requestType" value="new" checked /> New booking</label>
-          <label><input type="radio" name="requestType" value="reschedule" /> Reschedule</label>
-          <label><input type="radio" name="requestType" value="cancellation" /> Cancellation</label>
+  <PageHead title="Event & room booking" lead="Request a room for your event. Western's Facilities Assistance approves or declines it." />
+
+  {flash && <p class="flash" role="status">{flash}</p>}
+
+  <section class="booking-info">
+    <div class="notice">
+      <h2>Please note</h2>
+      <p>A room booked for official curriculum may also be double-booked for an unofficial curriculum event. In that case, official curriculum takes precedence and the unofficial event will have to be cancelled or rescheduled. We appreciate your patience and apologize in advance for the inconvenience.</p>
+    </div>
+    <p>Please read the following before requesting a room for an on-campus student event in London, Windsor, or both. The form is at the bottom of the page.</p>
+    <p>The large rooms are usually available between 11:30 a.m. and 1:20 p.m., when there are no lectures. The video conference (VC) rooms can't be booked for back-to-back presentations: if a room is booked for 11:30 to 12:30, it can't also be booked from 12:30 to 1:30 that day. If you want a podcast of the event, try to book MSB 146 / MEB 1115.</p>
+    <p>If you need video conferencing, these rooms can be booked (the number is the room's capacity):</p>
+    <ul>
+      <li>In London:
+        <ul><li>DSB 1002: 150</li><li>MSB 146: 150</li><li>MSB 148: 78</li><li>MSB 190: 40</li><li>MSB 017: 10</li></ul>
+      </li>
+      <li>In Windsor:
+        <ul>
+          <li>MEB 1115: 47</li>
+          <li>MEB 1113: 47</li>
+          <li>MEB 1109: 10-12, but 8-10 comfortably for VC</li>
+          <li>MEB 2102 (Virtual Anatomy): 30</li>
+          <li>MEB 2126 (Computer Lab): 24, but 20-22 comfortably for VC. Book it only as a last resort, since students use it to study and for the computers.</li>
+        </ul>
+      </li>
+      <li>The VC rooms are usually paired like this, but other combinations of the rooms above are possible:
+        <ul><li>MSB 146 / MEB 1115</li><li>DSB 1002 / MEB 1113</li><li>MSB 017 / MEB 1109</li></ul>
+      </li>
+      <li>When booking MSB 148, MSB 190, MSB 105 or HSA 101, use Zoom to connect to Windsor. Students can use their Zoom student accounts. Western's <a href="https://wts.uwo.ca/zoom/index.html">Zoom information and training</a> page is very helpful.</li>
+    </ul>
+    <h2>To book a room</h2>
+    <ol>
+      <li>Check the <a href="/calendar/">events calendar</a>. This helps avoid overlap between large talks, and is the best way to check which Windsor rooms are free (there are no public calendars for those).</li>
+      <li>Check the room's availability and size with Facilities Assistance. The VC rooms and their capacities are listed above.</li>
+      <li>Fill in and send the form below.</li>
+    </ol>
+    <p>For a reschedule or cancellation, the form asks for the date of the original booking, so Facilities Assistance can find it even if someone else made it or the title has changed.</p>
+  </section>
+
+  {myBookings.length > 0 && (
+    <section aria-labelledby="my-bookings">
+      <h2 id="my-bookings">My bookings</h2>
+      <table class="admin-table">
+        <thead><tr><th>Event</th><th>When</th><th>Status</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody>
+          {myBookings.map((b) => (
+            <tr>
+              <td>{b.request_type !== 'new' && <>{REQUEST_LABEL[b.request_type]}: </>}{b.event_title}<br /><span class="hint">{CAMPUS_LABEL[b.campus]}</span></td>
+              <td>{formatInstant(b.starts_at)}</td>
+              <td><span class={`pill ${STATUS[b.status][1]}`}>{STATUS[b.status][0]}</span>{b.list_on_calendar && <><br /><span class="hint">On the calendar</span></>}</td>
+              <td>
+                {b.list_on_calendar && (
+                  <form method="post">
+                    <input type="hidden" name="action" value="unlist" />
+                    <input type="hidden" name="booking" value={b.id} />
+                    <button class="button small secondary" type="submit" aria-label={`Take ${b.event_title} off the calendar`}>Take off the calendar</button>
+                  </form>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )}
+
+  <h2 id="booking-form-heading">Booking request</h2>
+  <p>Requesting as <strong>{user.email}</strong>.</p>
+  {!supabase && <p class="notice">Room booking isn't available right now. Email <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+  {Object.keys(errors).length > 0 && !problem && (
+    <div class="error-summary" role="alert">
+      <h2>Please fix {Object.keys(errors).length === 1 ? 'this' : `these ${Object.keys(errors).length} things`}</h2>
+      <ul>{Object.entries(errors).map(([k, m]) => <li><a href={`#${k}`}>{m}</a></li>)}</ul>
+    </div>
+  )}
+
+  <form method="post" id="booking-form" class="stack" novalidate aria-labelledby="booking-form-heading">
+    <input type="hidden" name="action" value="book" />
+    <fieldset class:list={[{ 'has-error': err('request_type') }]}>
+      <legend>Request type</legend>
+      <div class="choices">
+        {(['new', 'reschedule', 'cancellation'] as const).map((t) => (
+          <label><input type="radio" name="request_type" value={t} checked={v.request_type === t} id={t === 'new' ? 'request_type' : undefined} /> {REQUEST_LABEL[t]}</label>
+        ))}
+      </div>
+      {err('request_type') && <p class="error" id="request_type-error">{err('request_type')}</p>}
+    </fieldset>
+
+    <div data-show-when="changing" hidden={!changing} class="stack">
+      <div class:list={['field', { 'has-error': err('original_date') }]}>
+        <label for="original_date">Original booking date</label>
+        <span class="hint" id="original_date-hint">The date of the booking you're moving or cancelling.</span>
+        <input type="date" id="original_date" name="original_date" value={v.original_date} aria-invalid={inv('original_date')} aria-describedby={desc('original_date', true)} />
+        {err('original_date') && <p class="error" id="original_date-error">{err('original_date')}</p>}
+      </div>
+      <div class:list={['field', { 'has-error': err('original_time') }]}>
+        <label for="original_time">Original start time (optional)</label>
+        <input type="time" id="original_time" name="original_time" value={v.original_time} aria-invalid={inv('original_time')} aria-describedby={desc('original_time')} />
+        {err('original_time') && <p class="error" id="original_time-error">{err('original_time')}</p>}
+      </div>
+      <div class:list={['field', { 'has-error': err('original_room') }]}>
+        <label for="original_room">Original room (optional)</label>
+        <input type="text" id="original_room" name="original_room" maxlength="500" value={v.original_room} aria-describedby={desc('original_room')} />
+        {err('original_room') && <p class="error" id="original_room-error">{err('original_room')}</p>}
+      </div>
+      {confirmedMine.length > 0 && (
+        <div class:list={['field', { 'has-error': err('original_booking_id') }]}>
+          <label for="original_booking_id">Is it one of your bookings? (optional)</label>
+          <select id="original_booking_id" name="original_booking_id" aria-describedby={desc('original_booking_id')}>
+            <option value="">No, or not listed</option>
+            {confirmedMine.map((b) => <option value={b.id} selected={v.original_booking_id === b.id}>{b.event_title}, {formatInstant(b.starts_at)}</option>)}
+          </select>
+          {err('original_booking_id') && <p class="error" id="original_booking_id-error">{err('original_booking_id')}</p>}
         </div>
-      </fieldset>
+      )}
+    </div>
 
-      <div class="field" id="f-eventTitle">
-        <label for="eventTitle">Event title</label>
-        <input type="text" id="eventTitle" name="eventTitle" />
+    <div class:list={['field', { 'has-error': err('requester_name') }]}>
+      <label for="requester_name">Your name</label>
+      <input type="text" id="requester_name" name="requester_name" maxlength="200" autocomplete="name" value={v.requester_name} aria-invalid={inv('requester_name')} aria-describedby={desc('requester_name')} />
+      {err('requester_name') && <p class="error" id="requester_name-error">{err('requester_name')}</p>}
+    </div>
+
+    <div class:list={['field', { 'has-error': err('club_id') }]}>
+      <label for="club_id">Which club is this for? (optional)</label>
+      <span class="hint" id="club_id-hint">Sets the club type on the calendar.</span>
+      <select id="club_id" name="club_id" aria-invalid={inv('club_id')} aria-describedby={desc('club_id', true)}>
+        <option value="">None (council or other)</option>
+        {clubs.map((c) => <option value={c.id} selected={v.club_id === c.id}>{c.name}</option>)}
+      </select>
+      {err('club_id') && <p class="error" id="club_id-error">{err('club_id')}</p>}
+    </div>
+
+    <div class:list={['field', { 'has-error': err('event_title') }]}>
+      <label for="event_title">Event title</label>
+      <input type="text" id="event_title" name="event_title" maxlength="200" value={v.event_title} aria-invalid={inv('event_title')} aria-describedby={desc('event_title')} />
+      {err('event_title') && <p class="error" id="event_title-error">{err('event_title')}</p>}
+    </div>
+
+    <div class:list={['field', { 'has-error': err('promo_description') }]}>
+      <label for="promo_description">Event details for Facilities Assistance (optional)</label>
+      <textarea id="promo_description" name="promo_description" maxlength="5000" aria-describedby={desc('promo_description')}>{v.promo_description}</textarea>
+      {err('promo_description') && <p class="error" id="promo_description-error">{err('promo_description')}</p>}
+    </div>
+
+    <div class:list={['field', { 'has-error': err('starts_at') }]}>
+      <label for="starts_at">Start date and time</label>
+      <span class="hint" id="starts_at-hint">Toronto time</span>
+      <input type="datetime-local" id="starts_at" name="starts_at" value={v.starts_at} aria-invalid={inv('starts_at')} aria-describedby={desc('starts_at', true)} />
+      {err('starts_at') && <p class="error" id="starts_at-error">{err('starts_at')}</p>}
+    </div>
+    <div class:list={['field', { 'has-error': err('ends_at') }]}>
+      <label for="ends_at">End date and time</label>
+      <span class="hint" id="ends_at-hint">Toronto time</span>
+      <input type="datetime-local" id="ends_at" name="ends_at" value={v.ends_at} aria-invalid={inv('ends_at')} aria-describedby={desc('ends_at', true)} />
+      {err('ends_at') && <p class="error" id="ends_at-error">{err('ends_at')}</p>}
+    </div>
+
+    <fieldset class:list={[{ 'has-error': err('years_targeted') }]}>
+      <legend>Years targeted</legend>
+      <div class="choices">
+        {[1, 2, 3, 4].map((y) => <label><input type="checkbox" name="years_targeted" value={y} checked={v.years_targeted.includes(y)} id={y === 1 ? 'years_targeted' : undefined} /> Year {y}</label>)}
       </div>
+      {err('years_targeted') && <p class="error" id="years_targeted-error">{err('years_targeted')}</p>}
+    </fieldset>
 
-      <div class="field" id="f-promoDescription">
-        <label for="promoDescription">Description of the event for calendar promotion</label>
-        <textarea id="promoDescription" name="promoDescription"></textarea>
+    <fieldset class:list={[{ 'has-error': err('event_type') }]}>
+      <legend>Event type</legend>
+      <div class="choices">
+        <label><input type="radio" name="event_type" value="in_person" checked={v.event_type === 'in_person'} id="event_type" /> In person</label>
+        <label><input type="radio" name="event_type" value="zoom_only" checked={v.event_type === 'zoom_only'} /> Zoom only</label>
       </div>
+      {err('event_type') && <p class="error" id="event_type-error">{err('event_type')}</p>}
+    </fieldset>
 
-      <div class="field" id="f-startsAt">
-        <label for="startsAt">Start date and time</label>
-        <span class="hint">Toronto time</span>
-        <input type="datetime-local" id="startsAt" name="startsAt" />
+    <fieldset class:list={[{ 'has-error': err('campus') }]}>
+      <legend>Campus</legend>
+      <div class="choices">
+        {(['london', 'windsor', 'both'] as const).map((c) => (
+          <label><input type="radio" name="campus" value={c} checked={v.campus === c} id={c === 'london' ? 'campus' : undefined} /> {c === 'both' ? 'Both' : CAMPUS_LABEL[c]}</label>
+        ))}
       </div>
-      <div class="field" id="f-endsAt">
-        <label for="endsAt">End date and time</label>
-        <span class="hint">Toronto time</span>
-        <input type="datetime-local" id="endsAt" name="endsAt" />
+      {err('campus') && <p class="error" id="campus-error">{err('campus')}</p>}
+    </fieldset>
+
+    <fieldset data-show-when="both" hidden={v.campus !== 'both'} aria-describedby="link_campuses-hint">
+      <legend>Connect the London and Windsor rooms by video?</legend>
+      <span class="hint" id="link_campuses-hint">For bookings at both campuses. Facilities Assistance sets up the video link between the two rooms.</span>
+      <div class="choices">
+        <label><input type="radio" name="link_campuses" value="yes" checked={v.link_campuses} /> Yes</label>
+        <label><input type="radio" name="link_campuses" value="no" checked={!v.link_campuses} /> No</label>
       </div>
+    </fieldset>
 
-      <fieldset id="f-yearsTargeted">
-        <legend>Years targeted</legend>
-        <div class="choices">
-          {[1, 2, 3, 4].map((y) => <label><input type="checkbox" name="yearsTargeted" value={y} /> Year {y}</label>)}
-        </div>
-      </fieldset>
-
-      <div class="field" id="f-publicDescription">
-        <label for="publicDescription">Public calendar description</label>
-        <span class="hint">Shown on the events calendar once approved.</span>
-        <textarea id="publicDescription" name="publicDescription"></textarea>
+    <fieldset aria-describedby="online_link-hint">
+      <legend>Do people need a Zoom link to join online?</legend>
+      <span class="hint" id="online_link-hint">Only Facilities Assistance sees this unless you add it to the public description.</span>
+      <div class="choices">
+        <label><input type="radio" name="online_link" value="yes" checked={v.online_link} /> Yes</label>
+        <label><input type="radio" name="online_link" value="no" checked={!v.online_link} /> No</label>
       </div>
+    </fieldset>
+    <div class:list={['field', { 'has-error': err('zoom_link') }]} data-show-when="online" hidden={!v.online_link}>
+      <label for="zoom_link">Zoom link</label>
+      <input type="url" id="zoom_link" name="zoom_link" placeholder="https://" maxlength="2000" value={v.zoom_link} aria-invalid={inv('zoom_link')} aria-describedby={desc('zoom_link')} />
+      {err('zoom_link') && <p class="error" id="zoom_link-error">{err('zoom_link')}</p>}
+    </div>
 
-      <fieldset id="f-eventType">
-        <legend>Event type</legend>
-        <div class="choices">
-          <label><input type="radio" name="eventType" value="in_person" checked /> In person</label>
-          <label><input type="radio" name="eventType" value="zoom_only" /> Zoom only</label>
-        </div>
-      </fieldset>
+    <div class:list={['field', { 'has-error': err('london_room') }]} data-show-when="london" hidden={!showLondon}>
+      <label for="london_room">London room</label>
+      <span class="hint" id="london_room-hint">Which room you'd like, e.g. building and room number.</span>
+      <input type="text" id="london_room" name="london_room" maxlength="500" value={v.london_room} aria-invalid={inv('london_room')} aria-describedby={desc('london_room', true)} />
+      {err('london_room') && <p class="error" id="london_room-error">{err('london_room')}</p>}
+    </div>
+    <div class:list={['field', { 'has-error': err('windsor_room') }]} data-show-when="windsor" hidden={!showWindsor}>
+      <label for="windsor_room">Windsor room</label>
+      <select id="windsor_room" name="windsor_room" aria-invalid={inv('windsor_room')} aria-describedby={desc('windsor_room')}>
+        <option value="">Choose a room</option>
+        {WINDSOR_ROOMS.map((room) => <option value={room} selected={v.windsor_room === room}>{room}</option>)}
+      </select>
+      {err('windsor_room') && <p class="error" id="windsor_room-error">{err('windsor_room')}</p>}
+    </div>
+    <div class:list={['field', { 'has-error': err('attendees_london') }]} data-show-when="london" hidden={!showLondon}>
+      <label for="attendees_london">Expected number of attendees in London</label>
+      <input type="number" id="attendees_london" name="attendees_london" min="1" inputmode="numeric" value={v.attendees_london} aria-invalid={inv('attendees_london')} aria-describedby={desc('attendees_london')} />
+      {err('attendees_london') && <p class="error" id="attendees_london-error">{err('attendees_london')}</p>}
+    </div>
+    <div class:list={['field', { 'has-error': err('attendees_windsor') }]} data-show-when="windsor" hidden={!showWindsor}>
+      <label for="attendees_windsor">Expected number of attendees in Windsor</label>
+      <input type="number" id="attendees_windsor" name="attendees_windsor" min="1" inputmode="numeric" value={v.attendees_windsor} aria-invalid={inv('attendees_windsor')} aria-describedby={desc('attendees_windsor')} />
+      {err('attendees_windsor') && <p class="error" id="attendees_windsor-error">{err('attendees_windsor')}</p>}
+    </div>
 
-      <fieldset id="f-campus">
-        <legend>Campus</legend>
-        <div class="choices">
-          <label><input type="radio" name="campus" value="london" checked /> London</label>
-          <label><input type="radio" name="campus" value="windsor" /> Windsor</label>
-          <label><input type="radio" name="campus" value="both" /> Both</label>
-        </div>
-      </fieldset>
+    <div class="field">
+      <label><input type="checkbox" id="list_on_calendar" name="list_on_calendar" checked={v.list_on_calendar} aria-describedby="list_on_calendar-hint" /> List this on the student events calendar</label>
+      <span class="hint" id="list_on_calendar-hint">Leave it unticked to book the room without advertising the event.</span>
+    </div>
+    <div class:list={['field', { 'has-error': err('public_description') }]} data-show-when="listed" hidden={!v.list_on_calendar}>
+      <label for="public_description">Public calendar description</label>
+      <span class="hint" id="public_description-hint">Shown on the events calendar once approved.</span>
+      <textarea id="public_description" name="public_description" maxlength="5000" aria-invalid={inv('public_description')} aria-describedby={desc('public_description', true)}>{v.public_description}</textarea>
+      {err('public_description') && <p class="error" id="public_description-error">{err('public_description')}</p>}
+    </div>
 
-      <fieldset id="f-videoConference">
-        <legend>Is video conferencing needed?</legend>
-        <div class="choices">
-          <label><input type="radio" name="videoConference" value="no" checked /> No</label>
-          <label><input type="radio" name="videoConference" value="yes" /> Yes</label>
-        </div>
-      </fieldset>
+    <div class:list={['field', { 'has-error': err('private_notes') }]}>
+      <label for="private_notes">Private notes for the booking and calendar managers</label>
+      <span class="hint" id="private_notes-hint">Not shown publicly.</span>
+      <textarea id="private_notes" name="private_notes" maxlength="5000" aria-describedby={desc('private_notes', true)}>{v.private_notes}</textarea>
+      {err('private_notes') && <p class="error" id="private_notes-error">{err('private_notes')}</p>}
+    </div>
 
-      <div class="field" id="f-zoomLink" data-show-when="vc">
-        <label for="zoomLink">Zoom link</label>
-        <input type="url" id="zoomLink" name="zoomLink" placeholder="https://" />
-      </div>
-
-      <div class="field" id="f-londonRoom" data-show-when="london">
-        <label for="londonRoom">London room</label>
-        <span class="hint">Which room you'd like, e.g. building and room number.</span>
-        <input type="text" id="londonRoom" name="londonRoom" />
-      </div>
-
-      <div class="field" id="f-windsorRoom" data-show-when="windsor">
-        <label for="windsorRoom">Windsor room</label>
-        <select id="windsorRoom" name="windsorRoom">
-          <option value="">Choose a room</option>
-          {WINDSOR_ROOMS.map((room) => <option value={room}>{room}</option>)}
-        </select>
-      </div>
-
-      <div class="field" id="f-attendeesLondon" data-show-when="london">
-        <label for="attendeesLondon">Expected number of attendees in London</label>
-        <input type="number" id="attendeesLondon" name="attendeesLondon" min="1" inputmode="numeric" />
-      </div>
-      <div class="field" id="f-attendeesWindsor" data-show-when="windsor">
-        <label for="attendeesWindsor">Expected number of attendees in Windsor</label>
-        <input type="number" id="attendeesWindsor" name="attendeesWindsor" min="1" inputmode="numeric" />
-      </div>
-
-      <div class="field" id="f-privateNotes">
-        <label for="privateNotes">Private notes for the booking and calendar managers</label>
-        <span class="hint">Not shown publicly.</span>
-        <textarea id="privateNotes" name="privateNotes"></textarea>
-      </div>
-
-      <PrivacyNotice contact={BOOKING_RECIPIENTS.london[0]} id="booking-contact" />
-      <button class="button" type="submit">Send booking request</button>
-    </form>
-  </div>
+    <PrivacyNotice contact={IT_CONTACT} />
+    <button class="button" type="submit" disabled={!supabase}>Send booking request</button>
+  </form>
 </Base>
 
 <script>
-  import { validateBooking, type BookingErrors, type BookingInput } from '../../lib/booking';
-  import { BOOKING_RECIPIENTS } from '../../data/people';
-  import { esc } from '../../lib/escape';
-  import { requireSignIn } from '../../lib/gate';
-  import { href } from '../../lib/paths';
-  import { addBooking, nextBookingId } from '../../lib/store';
-  import type { Booking, BookingCampus } from '../../lib/types';
-
-  const session = requireSignIn();
-  if (session) {
-    (document.getElementById('booking-root') as HTMLElement).hidden = false;
-    (document.getElementById('requester') as HTMLElement).textContent = `${session.name} (${session.email})`;
-    const form = document.getElementById('booking-form') as HTMLFormElement;
-    const summary = document.getElementById('form-errors') as HTMLElement;
-    const contact = document.getElementById('booking-contact') as HTMLElement;
-
+  // Shows only the questions that apply. Without JavaScript every question shows after a
+  // first try; the server checks everything either way.
+  const form = document.getElementById('booking-form') as HTMLFormElement | null;
+  if (form) {
     const radio = (name: string) => (form.querySelector(`input[name=${name}]:checked`) as HTMLInputElement | null)?.value ?? '';
-    const val = (id: string) => (document.getElementById(id) as HTMLInputElement).value;
-
-    function refresh(): void {
+    const refresh = () => {
       const campus = radio('campus');
-      const vc = radio('videoConference') === 'yes';
+      const type = radio('request_type');
+      const on: Record<string, boolean> = {
+        changing: type === 'reschedule' || type === 'cancellation',
+        both: campus === 'both',
+        london: campus === 'london' || campus === 'both',
+        windsor: campus === 'windsor' || campus === 'both',
+        online: radio('online_link') === 'yes',
+        listed: (form.querySelector('#list_on_calendar') as HTMLInputElement).checked,
+      };
       form.querySelectorAll<HTMLElement>('[data-show-when]').forEach((el) => {
-        const when = el.dataset.showWhen;
-        el.hidden = when === 'vc' ? !vc : !(campus === when || campus === 'both');
+        el.hidden = !on[el.dataset.showWhen ?? ''];
       });
-      const contacts =
-        campus === 'both'
-          ? [BOOKING_RECIPIENTS.london[0], BOOKING_RECIPIENTS.windsor[0]]
-          : [BOOKING_RECIPIENTS[campus === 'windsor' ? 'windsor' : 'london'][0]];
-      contact.textContent = contacts.join(' and ');
-    }
+    };
     form.addEventListener('change', refresh);
     refresh();
-
-    form.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const input: BookingInput = {
-        requestType: radio('requestType'),
-        eventTitle: val('eventTitle'),
-        promoDescription: val('promoDescription'),
-        publicDescription: val('publicDescription'),
-        startsAt: val('startsAt'),
-        endsAt: val('endsAt'),
-        yearsTargeted: Array.from(form.querySelectorAll<HTMLInputElement>('input[name=yearsTargeted]:checked')).map((c) => Number(c.value)),
-        eventType: radio('eventType'),
-        campus: radio('campus'),
-        videoConference: radio('videoConference') === 'yes',
-        zoomLink: val('zoomLink'),
-        londonRoom: val('londonRoom'),
-        windsorRoom: val('windsorRoom'),
-        attendeesLondon: val('attendeesLondon'),
-        attendeesWindsor: val('attendeesWindsor'),
-        privateNotes: val('privateNotes'),
-      };
-      const errors = validateBooking(input);
-      showErrors(errors);
-      if (Object.keys(errors).length) return;
-
-      const campus = input.campus as BookingCampus;
-      const london = campus !== 'windsor';
-      const windsor = campus !== 'london';
-      const booking: Booking = {
-        id: nextBookingId(),
-        requesterName: session.name,
-        requesterEmail: session.email,
-        requestType: input.requestType as Booking['requestType'],
-        eventTitle: input.eventTitle.trim(),
-        promoDescription: input.promoDescription.trim(),
-        publicDescription: input.publicDescription.trim(),
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        yearsTargeted: input.yearsTargeted,
-        eventType: input.eventType as Booking['eventType'],
-        campus,
-        videoConference: input.videoConference,
-        zoomLink: input.videoConference ? input.zoomLink.trim() : '',
-        londonRoom: london ? input.londonRoom.trim() : '',
-        windsorRoom: windsor ? input.windsorRoom : '',
-        attendeesLondon: london ? Number(input.attendeesLondon) : null,
-        attendeesWindsor: windsor ? Number(input.attendeesWindsor) : null,
-        privateNotes: input.privateNotes.trim(),
-        status: 'pending',
-        decisionNote: '',
-        decidedBy: '',
-        decidedAt: '',
-        createdAt: new Date().toISOString(),
-      };
-      addBooking(booking);
-      window.location.href = href(`/room-booking/thanks/?id=${encodeURIComponent(booking.id)}`);
-    });
-
-    function showErrors(errors: BookingErrors): void {
-      form.querySelectorAll('.error[data-generated]').forEach((e) => e.remove());
-      form.querySelectorAll('.has-error').forEach((e) => e.classList.remove('has-error'));
-      form.querySelectorAll('[aria-invalid]').forEach((e) => e.removeAttribute('aria-invalid'));
-      const entries = Object.entries(errors) as [string, string][];
-      if (!entries.length) {
-        summary.hidden = true;
-        return;
-      }
-      for (const [key, message] of entries) {
-        const wrap = document.getElementById(`f-${key}`);
-        if (!wrap) continue;
-        wrap.classList.add('has-error');
-        const p = document.createElement('p');
-        p.className = 'error';
-        p.dataset.generated = '';
-        p.id = `err-${key}`;
-        p.textContent = message;
-        wrap.appendChild(p);
-        const control = document.getElementById(key);
-        if (control) {
-          control.setAttribute('aria-invalid', 'true');
-          control.setAttribute('aria-describedby', p.id);
-        }
-      }
-      summary.innerHTML = `<h2>Please fix ${entries.length === 1 ? 'this' : `these ${entries.length} things`}</h2><ul>${entries
-        .map(([key, m]) => `<li><a href="#${document.getElementById(key) ? key : `f-${key}`}">${esc(m)}</a></li>`)
-        .join('')}</ul>`;
-      summary.hidden = false;
-      summary.focus();
-    }
   }
 </script>

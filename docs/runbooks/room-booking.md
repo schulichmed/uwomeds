@@ -8,7 +8,9 @@ Room booking requests go to Western's **Facilities Assistance** for the campus (
 3. Facilities Assistance books the room in Outlook as before, then confirms or declines on the site, which emails the student.
 4. A confirmed booking the student asked to list goes on the events calendar.
 
-(The form and the confirm step are plan Tasks 10 and 11.)
+Reschedule and cancellation requests give the original booking's date (and, optionally, its time and room), so Facilities Assistance can find it even when someone else made it or the title changed. Students see their own requests under **My bookings** on the form, and can take a listed booking off the calendar there.
+
+(The form is plan Task 10; the confirm step is Task 11.)
 
 ## Manual
 - **Who gets the emails:** the IT Director sets the addresses on `/admin/recipients/`. If a campus list is empty, requests are saved but nobody is emailed, and admins see a red warning.
