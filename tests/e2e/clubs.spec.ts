@@ -26,9 +26,8 @@ test('the filters also work as links', async ({ page }) => {
   await expect(page.locator('.club-card h2')).toHaveText(['Fake Surgery Club']);
 });
 
-test('a club page shows its details, and Instagram only on request', async ({ page }) => {
-  const instagram: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('instagram.com')) instagram.push(r.url()); });
+test('a club page shows its details and recent Instagram posts', async ({ page }) => {
+  await page.route('https://www.instagram.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
   await page.goto('/clubs/fake-surgery-club/');
   await expect(page.getByRole('heading', { level: 1, name: 'Fake Surgery Club' })).toBeVisible();
   await expect(page.getByText('A fake club for local testing.')).toBeVisible();
@@ -40,10 +39,6 @@ test('a club page shows its details, and Instagram only on request', async ({ pa
   await expect(page.getByRole('link', { name: 'Fake Surgery Club on Facebook' })).toBeVisible();
   await expect(page.getByText('@fakesurgeryclub')).toBeVisible();
 
-  await page.waitForLoadState('networkidle');
-  expect(instagram).toEqual([]);
-  await page.route('https://www.instagram.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
-  await page.getByRole('button', { name: 'Show recent Instagram posts' }).click();
   await expect(page.locator('#ig-panel iframe')).toHaveAttribute('src', 'https://www.instagram.com/fakesurgeryclub/embed/');
 });
 

@@ -66,12 +66,12 @@ function socialsHtml(club: Club, opts: ClubPageOptions): string {
     })
     .join('');
   const handle = links.map(instagramHandle).find((h): h is string => !!h);
+  // Recent posts load with the page (Noor, 2026-12-22), wide enough to read them.
   const embed = opts.instagramEmbed && handle
-    ? `<button type="button" class="button secondary" data-ig-toggle="${esc(handle)}" aria-expanded="false" aria-controls="ig-panel">Show recent Instagram posts</button>
-  <div id="ig-panel" class="ig-panel" hidden></div>`
+    ? `<div id="ig-panel" class="ig-panel"><iframe src="https://www.instagram.com/${esc(handle)}/embed/" title="${esc(`Recent Instagram posts from @${handle}`)}" loading="lazy"></iframe></div>`
     : '';
   const card = handle
-    ? `<div class="ig-card">
+    ? `<div class="ig-card${embed ? ' ig-card-wide' : ''}">
   <div class="ig-head">${networkIcon('instagram')}<div><strong>@${esc(handle)}</strong><br><a href="https://www.instagram.com/${esc(handle)}/" rel="noopener">Open on Instagram</a></div></div>
   ${embed}
 </div>`

@@ -47,26 +47,3 @@ else Astro.response.headers.set('Cache-Control', 'no-store');
 </Base>
 )}
 
-<script>
-  // Instagram loads only after the visitor asks for it.
-  document.getElementById('club-body')?.addEventListener('click', (ev) => {
-    const button = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-ig-toggle]');
-    const panel = document.getElementById('ig-panel');
-    if (!button || !panel) return;
-    const handle = button.dataset.igToggle ?? '';
-    if (!/^[A-Za-z0-9._]+$/.test(handle)) return;
-    const open = button.getAttribute('aria-expanded') === 'true';
-    if (!open && !panel.querySelector('iframe')) {
-      const frame = document.createElement('iframe');
-      frame.src = `https://www.instagram.com/${handle}/embed/`;
-      frame.title = `Recent Instagram posts from @${handle}`;
-      frame.loading = 'lazy';
-      frame.width = '100%';
-      frame.height = '480';
-      panel.appendChild(frame);
-    }
-    panel.hidden = open;
-    button.setAttribute('aria-expanded', String(!open));
-    button.textContent = open ? 'Show recent Instagram posts' : 'Hide recent Instagram posts';
-  });
-</script>
