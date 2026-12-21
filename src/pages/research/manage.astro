@@ -12,7 +12,9 @@ import { hashToken, isTokenShape, parseResearch, toPayload, type FieldErrors, ty
 import { createServerClient } from '../../lib/supabase';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+// The site-wide Referrer-Policy (strict-origin-when-cross-origin) already keeps the token out
+// of links to other sites. Not no-referrer: browsers then send Origin: null on this page's own
+// forms, which Astro refuses as cross-site.
 const env = Astro.locals.runtime?.env;
 const supabase = createServerClient(Astro);
 if (!supabase) return new Response('Not set up', { status: 503 });
