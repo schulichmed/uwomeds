@@ -28,7 +28,17 @@ test('promoting someone gives them that admin area', async ({ page, browser }) =
 });
 
 test('a blocked exec loses club editing until unblocked', async ({ page, browser }) => {
-  // After the roster test, student2 edits Fake Peds Club.
+  // The roster test ends by clearing the roster, so put student2 back on Fake Peds Club.
+  await signInAs(page, 'hippoit@uwo.ca');
+  await page.goto('/admin/clubs/');
+  await page.getByLabel('Exec spreadsheet (.csv)').setInputFiles({
+    name: 'roster.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('club,name,email,role\nFake Peds Club,Sample Peds Exec,student2@meds.uwo.ca,President\n'),
+  });
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('status')).toContainText('Roster applied');
+
   const exec = await browser.newPage();
   await signInAs(exec, 'student2@meds.uwo.ca');
   expect((await exec.goto('/clubs/fake-peds-club/edit/'))?.status()).toBe(200);
