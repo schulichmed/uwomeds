@@ -64,3 +64,22 @@ export async function signInThrough(page: Page, path: string, email: string): Pr
   await submitEmail(page, email);
   await finishSignIn(page, email, before);
 }
+
+/** Sign in from scratch, waiting out the sign-in email's per-address resend limit when a
+ *  seed account was just used by another test. Call test.setTimeout generously. */
+export async function signInAs(page: Page, email: string): Promise<void> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const before = await mailCount(email);
+    await page.goto('/login/');
+    await page.getByLabel('Western email').fill(email);
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await page.waitForLoadState('load');
+    if (/\/login\/code\//.test(page.url())) {
+      await finishSignIn(page, email, before);
+      return;
+    }
+    await expect(page.getByRole('alert')).toContainText('Too many sign-in emails');
+    await page.waitForTimeout(10_000);
+  }
+  throw new Error(`could not sign in as ${email}`);
+}

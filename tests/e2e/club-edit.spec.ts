@@ -1,14 +1,12 @@
 /** Execs edit their club (plan Task 6). Runs after the main e2e project (playwright.config),
  *  because it changes the Fake Surgery Club that clubs.spec.ts reads. Seed: student1 is on
  *  the Fake Surgery Club roster, student2 on the Fake Peds Club roster. */
-import { expect, test, type Page } from '@playwright/test';
-import { finishSignIn, fresh, mailCount, requestCode } from './helpers';
+import { expect, test } from '@playwright/test';
+import { fresh, signInAs } from './helpers';
 
-async function signIn(page: Page, email: string): Promise<void> {
-  const before = await mailCount(email);
-  await requestCode(page, email);
-  await finishSignIn(page, email, before);
-}
+// Seed accounts sign in several times here; signInAs waits out the resend limit.
+test.setTimeout(180_000);
+const signIn = signInAs;
 
 test('an exec edits their club and sees it on the public page', async ({ page }) => {
   await signIn(page, 'student1@meds.uwo.ca');

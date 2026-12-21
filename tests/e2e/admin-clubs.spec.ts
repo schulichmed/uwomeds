@@ -2,15 +2,13 @@
  *  at a time, because applying a roster replaces everyone's editing access. Seed: student1
  *  on Fake Surgery Club, student2 on Fake Peds Club; community@ is the community admin. */
 import { expect, test, type Page } from '@playwright/test';
-import { finishSignIn, mailCount, requestCode } from './helpers';
+import { signInAs } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
-async function signIn(page: Page, email: string): Promise<void> {
-  const before = await mailCount(email);
-  await requestCode(page, email);
-  await finishSignIn(page, email, before);
-}
+// Seed accounts sign in several times here; signInAs waits out the resend limit.
+test.setTimeout(180_000);
+const signIn = signInAs;
 
 async function upload(page: Page, csv: string): Promise<void> {
   await page.goto('/admin/clubs/');
