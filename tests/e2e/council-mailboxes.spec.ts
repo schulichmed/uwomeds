@@ -7,11 +7,12 @@ test.setTimeout(180_000);
 
 test("the council page shows each member's mailbox on their card, and lists only the rest below", async ({ page }) => {
   await page.goto('/council/');
-  // Seed members: President and VP Internal, so 14 of the 16 mailboxes are listed below.
+  // Seed members (President, VP Internal) plus the Tachycardia producers and SGAAC Senior the
+  // 2026-12-22 migration adds claim 3 of the 16 mailboxes, so 13 are listed below.
   const list = page.getByTestId('council-mailboxes');
-  await expect(list.getByRole('listitem')).toHaveCount(14);
+  await expect(list.getByRole('listitem')).toHaveCount(13);
   await expect(list.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveCount(0);
-  await expect(list.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toBeVisible();
+  await expect(list.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toHaveCount(0);
   const president = page.locator('.org-row:not([data-testid="council-mailboxes"]) > .person').filter({ hasText: 'Sample President' });
   await expect(president.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveAttribute('href', 'mailto:hippo.president@uwo.ca');
   await expect(president.getByRole('button', { name: 'Copy hippo.president@uwo.ca' })).toBeVisible();
