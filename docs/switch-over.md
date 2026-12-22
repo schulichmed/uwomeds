@@ -1,6 +1,6 @@
 # Switch-over: tonight, Tuesday, December 22, 2026
 
-uwomeds.com moves from WordPress on Bluehost to this site tonight. Noor moved it up from January 5 on 2026-12-22. **The MedFriend move** (the old schulichmed.github.io/preclerkship address becomes a notice) **is separate, date to be set**; see its section below. Plan Task 21, steps 2 to 16.
+uwomeds.com moves from WordPress on Bluehost to this site tonight. Noor moved it up from January 5 on 2026-12-22. **The MedFriend move** (the old schulichmed.github.io/preclerkship address becomes a notice) **is separate: Tuesday, January 5, 2027**; see its section below. Plan Task 21, steps 2 to 16.
 
 **Who does what.** **Noor** = the IT Director (Cloudflare, Supabase, GitHub settings, Bluehost, anything signed in as `schulichmed` or `hippoit@uwo.ca`). **Builder** = whoever writes the code (Claude or a volunteer), working only through pull requests. The builder never signs in to a dashboard and never holds a secret.
 
@@ -111,12 +111,12 @@ Record the switch-over in `docs/log/2026-27.md` (one line, no names).
 | 15 | At handover | Delete Noor's `CLAUDE_CODE_OAUTH_TOKEN`; the next IT Director chooses Claude or manual (`using-claude.md`) | Noor |
 | 16 | May 2029 | Bluehost hosting lapses: remove its MX, `mail` and DKIM records and drop `a mx include:websitewelcome.com` from SPF | IT Director then |
 
-## The MedFriend move: separate, date to be set
+## The MedFriend move: Tuesday, January 5, 2027
 
-MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day, likely once the decks bucket is set up. Noor is deciding the date.
+MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day. Noor set it on 2026-12-22 for Tuesday, January 5, 2027, the earliest date that gives readers two weeks of the banner.
 
 **Before the MedFriend move:**
-- **Banner two weeks before.** schulichmed/preclerkship#764 is back to draft: its text still says January 5. Put the new date in `move-notice.js` (`WHEN`), rebuild, then merge at least two weeks ahead (builder, then Noor reviews as `schulichmed`).
+- **Banner two weeks before.** schulichmed/preclerkship#764 says "MedFriend moves to uwomeds.com/medfriend on Tuesday, January 5" (`WHEN` in `move-notice.js`). It is ready for review: Noor reviews and merges it as `schulichmed` on December 22, so it is up two weeks before the move.
 - **R2** is already active (it holds the backups). What remains: create the bucket `medfriend-decks`, and add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to the MedFriend repo's Actions secrets (Noor).
 - **Builder:** `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`; decks synced to R2 with the `MEDFRIEND_DECKS` binding; deck links point at `/medfriend/`; the default repo in `deploy.yml` and `src/lib/medfriend-report.ts` becomes `schulichmed/medfriend`; MedFriend's links to its repo (`tools/build_hub.py`, `tools/report-worker/`) updated.
 
