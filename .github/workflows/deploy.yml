@@ -102,21 +102,30 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
+          TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           MEDFRIEND_ISSUES_TOKEN: ${{ secrets.MEDFRIEND_ISSUES_TOKEN }}
         # Only secrets that are set are sent, so an unset one never blanks a working value.
-        # The JSON is written to the runner's temp dir and removed straight after.
         run: |
-          f="$RUNNER_TEMP/pages-secrets.json"
+          # Production is main (uwomeds.com); the beta (build) is a preview branch.
+          # wrangler only sets production secrets, so set both through the Pages API.
           node -e '
-            const names = ["SUPABASE_URL","SUPABASE_ANON_KEY","GOOGLE_SERVICE_ACCOUNT_JSON","GOOGLE_CALENDAR_ID","TURNSTILE_SECRET_KEY","BREVO_API_KEY","MEDFRIEND_ISSUES_TOKEN"];
-            const out = Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]));
-            require("fs").writeFileSync(process.argv[1], JSON.stringify(out), { mode: 0o600 });
-            console.log("Secrets to sync:", Object.keys(out).join(", ") || "none");
-          ' "$f"
-          pnpm exec wrangler pages secret bulk "$f" --project-name uwomeds
-          rm -f "$f"
+            const names = ["SUPABASE_URL","SUPABASE_ANON_KEY","GOOGLE_SERVICE_ACCOUNT_JSON","GOOGLE_CALENDAR_ID","TURNSTILE_SITE_KEY","TURNSTILE_SECRET_KEY","BREVO_API_KEY","MEDFRIEND_ISSUES_TOKEN"];
+            const vars = Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, { type: "secret_text", value: process.env[n] }]));
+            console.log("Secrets to sync:", Object.keys(vars).join(", ") || "none");
+            if (!Object.keys(vars).length) process.exit(0);
+            const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/pages/projects/uwomeds`;
+            fetch(url, {
+              method: "PATCH",
+              headers: { authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "content-type": "application/json" },
+              body: JSON.stringify({ deployment_configs: { production: { env_vars: vars }, preview: { env_vars: vars } } }),
+            }).then(async (r) => {
+              const j = await r.json();
+              if (!j.success) { console.error("Pages API:", JSON.stringify(j.errors)); process.exit(1); }
+              console.log("Synced to production and preview.");
+            });
+          '
 
       - name: Deploy to Cloudflare Pages
         if: env.READY == 'true'
