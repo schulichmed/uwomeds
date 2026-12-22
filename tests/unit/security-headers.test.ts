@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEDFRIEND_HEADERS, parseHeadersFile, SITE_HEADERS, siteHeadersFile, toHeadersFile } from '../../src/lib/security-headers';
+import { isIndexableHost, MEDFRIEND_HEADERS, NOINDEX_HEADERS, NOINDEX_HOST_RULES, parseHeadersFile, SITE_HEADERS, siteHeadersFile, toHeadersFile } from '../../src/lib/security-headers';
 
 const directive = (csp: string, name: string) => csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `)) ?? '';
 
@@ -16,6 +16,18 @@ describe('security headers', () => {
     expect(rules['/medfriend/*']['X-Frame-Options']).toBe('SAMEORIGIN');
     expect(text).toContain('  ! Content-Security-Policy');
     expect(text).toContain('  ! X-Frame-Options');
+  });
+
+  it('only uwomeds.com is indexed: the beta and pages.dev names say noindex', () => {
+    const rules = parseHeadersFile(siteHeadersFile());
+    expect(rules['/*']['X-Robots-Tag']).toBeUndefined();
+    for (const r of NOINDEX_HOST_RULES) expect(rules[r]).toEqual(NOINDEX_HEADERS);
+    expect(Object.keys(rules)).toContain('https://beta.uwomeds.com/*');
+    expect(isIndexableHost('uwomeds.com')).toBe(true);
+    expect(isIndexableHost('WWW.uwomeds.com')).toBe(true);
+    for (const h of ['beta.uwomeds.com', 'uwomeds.pages.dev', 'redesign.uwomeds.pages.dev', 'localhost', 'uwomeds.com.evil.com']) {
+      expect(isIndexableHost(h)).toBe(false);
+    }
   });
 
   it('the council site allows no inline scripts and no framing', () => {

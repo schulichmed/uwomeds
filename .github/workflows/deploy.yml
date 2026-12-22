@@ -1,8 +1,9 @@
-# Deploys `build` to the beta site (https://uwomeds.pages.dev) and `redesign` (same features,
-# fresh look) to https://redesign.uwomeds.pages.dev, on the hippoit@uwo.ca
+# Deploys `main` (the live site, uwomeds.com, once the Pages production branch is `main`),
+# `build` (the beta) and `redesign` (same features, fresh look, https://redesign.uwomeds.pages.dev),
+# on the hippoit@uwo.ca
 # Cloudflare account. Order: database migrations, build, runtime secrets, deploy.
 # Agents only push code; every credential lives in this repo's Actions secrets.
-# It runs only after CI passes on `build`, so a broken migration never reaches the database.
+# It runs only after CI passes on the branch, so a broken migration never reaches the database.
 # Until the secrets exist, the job says so and skips instead of failing.
 name: Deploy
 
@@ -10,7 +11,7 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
-    branches: [build, redesign]
+    branches: [main, build, redesign]
   workflow_dispatch:
 
 permissions:

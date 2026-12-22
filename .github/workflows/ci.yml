@@ -1,11 +1,11 @@
-# Checks every pull request and every push to `build`: types, unit tests,
+# Checks every pull request and every push to `main` (the live site), `build` and `redesign`: types, unit tests,
 # database tests against a local Supabase, then end-to-end tests on the built site.
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [build, redesign]
+    branches: [main, build, redesign]
 
 permissions:
   contents: read

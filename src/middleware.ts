@@ -4,7 +4,7 @@ import { defineMiddleware } from 'astro:middleware';
 import { clearWhoCookie, createServerClient, NAV_COOKIE, WHO_COOKIE } from './lib/supabase';
 import { refreshNav } from './lib/nav';
 import type { AppRole } from './lib/auth';
-import { applyHeaders, SITE_HEADERS } from './lib/security-headers';
+import { applyHeaders, isIndexableHost, NOINDEX_HEADERS, SITE_HEADERS } from './lib/security-headers';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   ctx.locals.user = null;
@@ -25,13 +25,15 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   // Keep the display cookie honest: drop it when there's no session.
   if (!ctx.locals.user && ctx.cookies.has(WHO_COOKIE)) clearWhoCookie(ctx);
   const res = await next();
+  // Only uwomeds.com is indexed; the beta and every other address say noindex.
+  const headers = isIndexableHost(ctx.url.hostname) ? SITE_HEADERS : { ...SITE_HEADERS, ...NOINDEX_HEADERS };
   try {
-    applyHeaders(res, SITE_HEADERS);
+    applyHeaders(res, headers);
     return res;
   } catch {
     // Some responses (e.g. Response.redirect) have immutable headers: copy, then add.
     const copy = new Response(res.body, res);
-    applyHeaders(copy, SITE_HEADERS);
+    applyHeaders(copy, headers);
     return copy;
   }
 });
