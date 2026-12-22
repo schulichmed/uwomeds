@@ -523,7 +523,6 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
   .cb-timeline { grid-auto-columns: minmax(9.5rem, 44vw); }
   .cb-track { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
 }
-}
 
 .cb-links { margin: 28px 0; }
 .cb-link-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 14px; }
