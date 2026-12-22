@@ -7,6 +7,7 @@ export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
 import { can } from '../../lib/auth';
 import Base from '../../layouts/Base.astro';
+import { ELECTION_DOCUMENTS } from '../../data/elections';
 import { LIMITS, TIMELINE, formatWhen, loadElection, phase } from '../../lib/elections';
 import { renderMarkdown } from '../../lib/markdown';
 import { createServerClient } from '../../lib/supabase';
@@ -45,6 +46,12 @@ const nextUp = dates.find((t) => Date.parse(String(election![t.key])) > now)?.ke
   {failed && <p class="error-summary" role="alert">The election details couldn't load. Please try again in a minute.</p>}
   {!election && !failed && (
     <p>No election is running right now. When the next one is called, the notice, positions and nomination form appear on this page.</p>
+  )}
+  {!election && !failed && (
+    <section aria-labelledby="docs-h">
+      <h2 id="docs-h">Election documents</h2>
+      <ul class="doc-list">{ELECTION_DOCUMENTS.map((d) => <li><a href={d.path}>{d.title}</a></li>)}</ul>
+    </section>
   )}
   {election && p && (
     <>

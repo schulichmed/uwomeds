@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LIMITS, checkSpeech, isUuid, parseElection, parseNomination, parsePosition, phase, speechPath, utcToTorontoLocal, wordCount,
+  LIMITS, addResource, bylawWarnings, checkSpeech, electionDocPath, isUuid, parseElection, parseNomination, parsePosition, phase,
+  repeatNominators, speechPath, utcToTorontoLocal, wordCount,
 } from '../../src/lib/elections';
+import { DEFAULT_RESOURCES, DEFAULT_RULES } from '../../src/data/elections';
 
 const form = (o: Record<string, string>) => {
   const f = new FormData();
@@ -95,11 +97,66 @@ describe('parsePosition and parseNomination', () => {
     expect(parsePosition(form({ title: 'IT Director', kind: 'sneaky' })).row.kind).toBe('other');
     expect(parsePosition(form({ title: ' ' })).errors.title).toBeTruthy();
   });
-  it('a nomination needs a position from this election, a name and the by-law box', () => {
+  it('a position can be President, Vice-President or other', () => {
+    expect(parsePosition(form({ title: 'President', kind: 'president' })).row.kind).toBe('president');
+  });
+  it('a nomination needs a position, a name, a nominator, a seconder and the by-law box', () => {
     const ids = new Set(['p1']);
-    expect(parseNomination(form({ position: 'p1', candidate_name: ' Sample  Student ', bylaw: 'on' }), ids)).toEqual({ position: 'p1', name: 'Sample Student', errors: {} });
+    const ok = {
+      position: 'p1', candidate_name: ' Sample  Student ', bylaw: 'on',
+      nominator_name: 'Sample Two', nominator_email: 'Student2@meds.uwo.ca', seconder_name: 'Sample Three', seconder_email: 'student3@uwo.ca',
+    };
+    expect(parseNomination(form(ok), ids, 'student1@meds.uwo.ca')).toEqual({
+      input: {
+        position: 'p1', name: 'Sample Student', nominator_name: 'Sample Two', nominator_email: 'student2@meds.uwo.ca',
+        seconder_name: 'Sample Three', seconder_email: 'student3@uwo.ca',
+      },
+      errors: {},
+    });
     const { errors } = parseNomination(form({ position: 'p2', candidate_name: '' }), ids);
-    expect(Object.keys(errors).sort()).toEqual(['bylaw', 'candidate_name', 'position']);
+    expect(Object.keys(errors).sort()).toEqual(['bylaw', 'candidate_name', 'nominator_email', 'nominator_name', 'position', 'seconder_email', 'seconder_name']);
+  });
+  it('nominator and seconder are two other students with Western emails', () => {
+    const ids = new Set(['p1']);
+    const base = { position: 'p1', candidate_name: 'Sample Student', bylaw: 'on', nominator_name: 'A', seconder_name: 'B' };
+    const errs = (o: Record<string, string>) => parseNomination(form({ ...base, ...o }), ids, 'student1@meds.uwo.ca').errors;
+    expect(errs({ nominator_email: 'student2@gmail.com', seconder_email: 'student3@uwo.ca' }).nominator_email).toBeTruthy();
+    expect(errs({ nominator_email: 'student2@uwo.ca', seconder_email: 'student2@uwo.ca' }).seconder_email).toBeTruthy();
+    expect(errs({ nominator_email: 'student1@meds.uwo.ca', seconder_email: 'student3@uwo.ca' }).nominator_email).toBeTruthy();
+  });
+});
+
+describe('the By-law', () => {
+  it('sets the limits: President 700/4, VP 500/3, others 300/2', () => {
+    expect(LIMITS.president).toEqual({ words: 700, minutes: 4 });
+    expect(DEFAULT_RULES).toContain('700 words');
+    expect(DEFAULT_RULES).toContain('nominator and a seconder');
+  });
+  it('new elections start with the By-law, terms of reference and templates', () => {
+    expect(DEFAULT_RESOURCES).toContain('/documents/elections/elections-bylaw.docx');
+    expect(DEFAULT_RESOURCES).toContain('/documents/elections/terms-of-reference-fall-2025.docx');
+    expect(DEFAULT_RESOURCES.match(/platform-template-/g)).toHaveLength(3);
+  });
+  it('warns when the timeline is shorter than the minimums', () => {
+    const ok = {
+      notice_at: '2027-09-01T12:00:00Z', recommend_open: '2027-09-01T12:00:00Z', recommend_close: '2027-09-08T12:00:00Z',
+      nominations_open: '2027-09-08T12:00:00Z', nominations_close: '2027-09-10T12:00:00Z', platforms_due: '2027-09-10T18:00:00Z',
+      voting_open: '2027-09-11T12:00:00Z', voting_close: '2027-09-13T12:00:00Z',
+    };
+    expect(bylawWarnings(ok)).toEqual([]);
+    const short = bylawWarnings({ ...ok, notice_at: '2027-09-05T12:00:00Z', nominations_open: '2027-09-10T00:00:00Z', platforms_due: '2027-09-10T13:00:00Z', voting_close: '2027-09-12T12:00:00Z', recommend_close: '2027-09-10T00:00:00Z' });
+    expect(short.map((w) => /8\.1\.\d|10\.3\.\d/.exec(w)?.[0])).toEqual(['8.1.1', '8.1.3', '8.1.4', '8.1.5', '10.3.4']);
+    expect(bylawWarnings({})).toEqual([]);
+  });
+  it('flags a nominator backing two candidates for one position', () => {
+    const n = (position_id: string, nominator_email: string, seconder_email: string, status: 'active' | 'withdrawn' = 'active') => ({ position_id, status, nominator_email, seconder_email });
+    const r = repeatNominators([n('p1', 'a@uwo.ca', 'b@uwo.ca'), n('p1', 'A@uwo.ca', 'c@uwo.ca'), n('p2', 'b@uwo.ca', 'd@uwo.ca'), n('p1', 'd@uwo.ca', 'e@uwo.ca', 'withdrawn')]);
+    expect([...r]).toEqual(['p1 a@uwo.ca']);
+  });
+  it('uploads documents under elections/ and adds them to Resources', () => {
+    expect(electionDocPath('By-law 2027.pdf', 10, 0)).toEqual({ path: 'elections/by-law-2027-0.pdf', type: 'application/pdf' });
+    expect(addResource('', 'By-law', 'https://x/y.pdf')).toBe('- [By-law](https://x/y.pdf)');
+    expect(addResource('- [A](https://a)\n', 'B [new]', 'https://b')).toBe('- [A](https://a)\n- [B new](https://b)');
   });
 });
 
