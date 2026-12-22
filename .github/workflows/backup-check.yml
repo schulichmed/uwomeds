@@ -1,6 +1,7 @@
 # Monthly check that the nightly backups are still arriving (plan Task 17). If the newest
-# object in the B2 bucket is more than 2 days old, it opens the issue "Backups stopped
-# arriving" (once; later months comment on it). Needs B2_KEY_ID and B2_APPLICATION_KEY;
+# object in the R2 bucket is more than 2 days old, it opens the issue "Backups stopped
+# arriving" (once; later months comment on it). Needs R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+# and CLOUDFLARE_ACCOUNT_ID;
 # until they exist it skips. GitHub runs schedules only from `main`, so this file is also there.
 name: Backup check
 
@@ -17,18 +18,21 @@ jobs:
   check:
     runs-on: ubuntu-latest
     env:
-      READY: ${{ secrets.B2_KEY_ID != '' && secrets.B2_APPLICATION_KEY != '' }}
+      READY: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - if: env.READY != 'true'
-        run: echo "::notice::Backup check skipped. Add B2_KEY_ID and B2_APPLICATION_KEY (plan Task 0B)."
+        run: echo "::notice::Backup check skipped. Add R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY."
       - if: env.READY == 'true'
         id: newest
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-          AWS_DEFAULT_REGION: ca-east-006
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          newest=$(aws s3api list-objects-v2 --bucket uwomeds-backups --endpoint-url https://s3.ca-east-006.backblazeb2.com \
+          newest=$(aws s3api list-objects-v2 --bucket uwomeds-backups --endpoint-url "https://$ACCOUNT_ID.r2.cloudflarestorage.com" \
             --query 'max_by(Contents, &LastModified).LastModified' --output text 2>/dev/null || true)
           echo "Newest backup: ${newest:-none}"
           if [ -z "$newest" ] || [ "$newest" = None ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; exit 0; fi
@@ -42,6 +46,6 @@ jobs:
           TITLE: Backups stopped arriving
           NEWEST: ${{ steps.newest.outputs.newest }}
         run: |
-          body="The newest backup in B2 is from ${NEWEST:-never}. Check the Backup workflow's recent runs (Actions > Backup) and the B2 key. Runbook: docs/runbooks (backups)."
+          body="The newest backup in R2 is from ${NEWEST:-never}. Check the Backup workflow's recent runs (Actions > Backup) and the R2 API token. Runbook: docs/runbooks (backups)."
           existing=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
           if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi

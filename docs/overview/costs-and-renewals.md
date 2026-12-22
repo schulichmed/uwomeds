@@ -10,7 +10,7 @@ The site runs on free plans. The only cost after mid-2027 is the domain, about C
 | Page builder | Elementor Pro | $96/yr, renews about Mar 23 2027 | On-site page editing | $0 |
 | Sign-in, clubs, forms, bookings | WordPress plugins | $0 | Supabase (free plan) | $0 |
 | Site emails | WP Mail SMTP | $0 | Brevo free plan | $0 |
-| Backups | Bluehost weekly | $0 | Backblaze B2 (free 10 GB) | $0 |
+| Backups | Bluehost weekly | $0 | Cloudflare R2 (free 10 GB, shared with MedFriend decks) | $0 |
 | MedFriend | GitHub Pages | $0 | uwomeds.com/medfriend, decks on Cloudflare R2 (free 10 GB) | $0 |
 | AI assistant | none | $0 | Optional; Hippo doesn't pay for it | $0 |
 | **Total** | | **about $197/yr** | | **$0 until mid-2027, then about $15/yr** |

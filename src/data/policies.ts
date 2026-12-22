@@ -11,7 +11,7 @@ export const POLICY_PAGES = [
     body: `## The short version
 - We collect only what the site needs to run: your email to sign you in, and what you type into a form.
 - No advertising, no analytics, no tracking cookies. We never sell your information or use it to train AI.
-- The database is in Canada and backups are in Toronto. Some service providers handle data outside Canada (section 5).
+- The database is in Canada. Nightly backups are kept in North America, and some service providers handle data outside Canada (section 5).
 - Email [hippoit@uwo.ca](mailto:hippoit@uwo.ca) to see, correct or delete your information.
 
 ## 1. Who is responsible
@@ -35,7 +35,7 @@ Only to run the site: to sign you in, handle your requests, and show club and co
 
 ## 5. Service providers and where they store data
 - **Supabase:** the database and sign-in (Canada).
-- **Backblaze B2:** nightly encrypted backups (Toronto, Canada).
+- **Cloudflare R2:** nightly encrypted backups, kept 30 days (North America).
 - **Brevo:** sends the site's emails and keeps copies for one month (European Union).
 - **Cloudflare:** hosting and spam protection on forms (worldwide).
 - **GitHub:** problem reports and MedFriend question reports (United States). MedFriend reports never include your name or email.
