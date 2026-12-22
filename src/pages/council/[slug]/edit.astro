@@ -1,0 +1,129 @@
+---
+// Editing a council position's page (Noor, 2026-12-22): the position's own mailbox account
+// (signed in as e.g. hippo.external@uwo.ca), page editors and the IT Director. Writes go
+// through the editor's own Supabase client, so row-level security decides; one mailbox can
+// never change another's page (supabase/tests/24_council_positions.sql). Every save keeps
+// the earlier version, and History restores one.
+export const prerender = false;
+import Base from '../../../layouts/Base.astro';
+import { requireUser } from '../../../lib/auth';
+import { checkData } from '../../../lib/content';
+import { loadCouncilMailboxes } from '../../../lib/council-mailboxes';
+import { canEditPosition, loadPosition } from '../../../lib/council-positions';
+import { renderMarkdown } from '../../../lib/markdown';
+import { href } from '../../../lib/paths';
+import { createServerClient } from '../../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+const slug = Astro.params.slug ?? '';
+const mailbox = (await loadCouncilMailboxes(supabase)).find((m) => m.slug === slug);
+if (!mailbox) return new Response('Not found', { status: 404 });
+if (!canEditPosition(Astro.locals, mailbox.email)) return new Response('Not allowed', { status: 403 });
+
+const self = `/council/${slug}/edit/`;
+let problem = '';
+const fail = (what: string, error: { code?: string; message: string } | null) => {
+  if (error) console.error('position edit', what, error.code, error.message);
+  return error?.code === '42501' ? "You can't change this page." : "That didn't save. Please try again.";
+};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  const f = (k: string) => String(form.get(k) ?? '').trim();
+  try {
+    const existing = await loadPosition(supabase, mailbox.email);
+    if (action === 'save') {
+      const data = checkData('position', { about_md: f('about_md'), involved_md: f('involved_md') });
+      const { data: saved, error } = existing?.id
+        ? await supabase.from('content_items').update({ data }).eq('id', existing.id).select('id')
+        : await supabase.from('content_items').insert({ collection: 'position', slug, mailbox: mailbox.email, data }).select('id');
+      if (error || !saved?.length) problem = fail('save', error);
+      else return Astro.redirect(`${self}?done=saved`, 303);
+    } else if (action === 'restore' && existing?.id) {
+      const { data: hist } = await supabase.rpc('content_history', { p_item: existing.id });
+      const v = (hist as { version_id: string | null; data: unknown }[] | null)?.find((h) => h.version_id && h.version_id === f('version'));
+      if (!v || !checkData('position', v.data)) problem = "That version couldn't be restored.";
+      else {
+        const { data: up, error } = await supabase.from('content_items').update({ data: v.data }).eq('id', existing.id).select('id');
+        if (error || !up?.length) problem = fail('restore', error);
+        else return Astro.redirect(`${self}?done=restored`, 303);
+      }
+    } else problem = 'Something went wrong. Please try again.';
+  } catch (err) {
+    console.error(err);
+    problem = 'Something went wrong. Please try again in a minute.';
+  }
+  Astro.response.status = 400;
+}
+
+const item = await loadPosition(supabase, mailbox.email);
+interface Version { version_id: string | null; saved_at: string; saved_by_email: string | null; data: Record<string, string> }
+let history: Version[] = [];
+if (item?.id) {
+  const { data, error } = await supabase.rpc('content_history', { p_item: item.id });
+  if (error) console.error('position history', error.code, error.message);
+  history = (data ?? []) as Version[];
+}
+
+const done = Astro.url.searchParams.get('done') ?? '';
+const DONE: Record<string, string> = {
+  saved: 'Saved. The earlier version is kept in History.',
+  restored: 'Restored. The restore is itself a new version, so it can be undone.',
+};
+const fmt = (iso: string) => new Date(iso).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' });
+const MD_HINT = '## Heading · **bold** · *italic* · - list item · [link text](https://...)';
+---
+<Base title={`Edit: ${mailbox.position}`}>
+  <p class="muted"><a href={href('/council/')}>Council members</a> / <a href={href(`/council/${slug}/`)}>{mailbox.position}</a> / Edit</p>
+  <h1>Edit the {mailbox.position} page</h1>
+  <p class="lead">Two short texts, usually written once a year at handover. Anything left empty is hidden. <a href={href(`/council/${slug}/`)}>See the page</a>.</p>
+  {DONE[done] && <p class="flash" role="status">{DONE[done]}</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  <div class="position-edit">
+    <form method="post" class="edit-block">
+      <input type="hidden" name="action" value="save" />
+      <div class="field">
+        <label for="about_md">What this role does</label>
+        <span class="hint" id="about-hint">A few short sentences. {MD_HINT}</span>
+        <textarea id="about_md" name="about_md" rows="8" aria-describedby="about-hint">{item?.data.about_md ?? ''}</textarea>
+      </div>
+      <div class="field">
+        <label for="involved_md">Get involved</label>
+        <span class="hint" id="involved-hint">How students can help or join in. {MD_HINT}</span>
+        <textarea id="involved_md" name="involved_md" rows="8" aria-describedby="involved-hint">{item?.data.involved_md ?? ''}</textarea>
+      </div>
+      <button type="submit" class="button">Save</button>
+    </form>
+
+    <section aria-labelledby="history-h">
+      <h2 id="history-h">History</h2>
+      {history.length <= 1 && <p class="muted">No earlier versions yet.</p>}
+      <ul class="history">
+        {history.slice(1).map((v) => (
+          <li>
+            <strong>Saved {fmt(v.saved_at)}</strong>{v.saved_by_email && <span class="muted"> by {v.saved_by_email}</span>}
+            <details>
+              <summary>Preview</summary>
+              <div class="version-preview">
+                <h3>What this role does</h3><Fragment set:html={renderMarkdown(v.data.about_md ?? '')} />
+                <h3>Get involved</h3><Fragment set:html={renderMarkdown(v.data.involved_md ?? '')} />
+              </div>
+            </details>
+            <form method="post" class="inline-form">
+              <input type="hidden" name="action" value="restore" />
+              <input type="hidden" name="version" value={v.version_id} />
+              <button type="submit" class="button secondary small" aria-label={`Restore the version saved ${fmt(v.saved_at)}`}>Restore</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </div>
+</Base>
