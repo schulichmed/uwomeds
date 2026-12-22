@@ -13,6 +13,7 @@ test("the council page shows each member's mailbox on their card, and lists only
   await expect(list.getByRole('listitem')).toHaveCount(13);
   await expect(list.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveCount(0);
   await expect(list.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: 'hippo.oweek@uwo.ca' })).toBeVisible();
   const president = page.locator('.org-row:not([data-testid="council-mailboxes"]) > .person').filter({ hasText: 'Sample President' });
   await expect(president.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveAttribute('href', 'mailto:hippo.president@uwo.ca');
   await expect(president.getByRole('button', { name: 'Copy hippo.president@uwo.ca' })).toBeVisible();

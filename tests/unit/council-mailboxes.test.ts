@@ -52,8 +52,16 @@ describe('council mailboxes', () => {
     const sql = readFileSync(resolve(MIGRATIONS, file), 'utf8');
     const rows = [...sql.matchAll(/\(\s*(\d+),\s*'([^']+)',\s*'([^']+)',\s*'\{([^}]*)\}'\)/g)]
       .map(([, sort, position, email, roles]) => ({ sort: Number(sort), position, email, roles: roles ? roles.split(',') : [] }));
-    expect(rows.map(({ position, email, roles }) => ({ position, email, roles }))).toEqual(COUNCIL_MAILBOXES);
+    expect(rows.map(({ position, email, roles }) => ({ position, email, roles }))).toEqual(COUNCIL_MAILBOXES.map(({ position, email, roles }) => ({ position, email, roles })));
     expect(rows.map((r) => r.sort)).toEqual(COUNCIL_MAILBOXES.map((_, i) => i + 1));
+  });
+
+  it('gives each position the same fixed page address as the migration', () => {
+    const file = readdirSync(MIGRATIONS).find((f) => f.endsWith('_council_positions.sql'))!;
+    const sql = readFileSync(resolve(MIGRATIONS, file), 'utf8');
+    const slugs = Object.fromEntries([...sql.matchAll(/\(\s*'(hippo\.[a-z]+@uwo\.ca)',\s*'([a-z0-9-]+)'\)/g)].map(([, e, s]) => [e, s]));
+    expect(slugs).toEqual(Object.fromEntries(COUNCIL_MAILBOXES.map((m) => [m.email, m.slug])));
+    expect(new Set(COUNCIL_MAILBOXES.map((m) => m.slug)).size).toBe(16);
   });
 
   it('is numbered above every earlier migration', () => {

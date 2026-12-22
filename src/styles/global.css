@@ -404,6 +404,20 @@ main:has(.page-head) { border-top: 0; }
 .person-email { display: block; margin-top: 4px; font-size: 0.92rem; overflow-wrap: anywhere; }
 .council-mailboxes { margin-top: 2rem; }
 .council-mailboxes .person a { overflow-wrap: anywhere; }
+/* A card that opens its position's page (/council/<slug>/): photo, role and name are the link. */
+.person.has-page { position: relative; transition: border-color 0.15s, box-shadow 0.15s; }
+.person.has-page:hover { border-color: var(--purple-line); box-shadow: 0 2px 10px rgba(88, 44, 131, 0.12); }
+.person-link { display: block; color: inherit; text-decoration: none; }
+.person-link:hover .role, .person-link:focus-visible .role { color: var(--purple); text-decoration: underline; }
+.person-more { display: block; margin-top: 6px; font-size: 0.88rem; color: var(--purple); }
+
+/* Council position pages */
+.position-people { grid-template-columns: repeat(auto-fill, minmax(200px, 260px)); }
+.position-email { font-size: 1.05rem; overflow-wrap: anywhere; }
+.position-section { margin-top: 2rem; }
+.position-text > :first-child { margin-top: 0; }
+.position-edit .edit-block { border: 1px solid var(--n3); border-radius: var(--radius); padding: 14px 16px; margin: 0 0 16px; }
+.position-edit textarea { min-height: 160px; }
 
 /* Page editing */
 .page-tools { margin: 0.5rem 0 1.2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
