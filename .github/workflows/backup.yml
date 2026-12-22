@@ -1,10 +1,12 @@
-# Nightly database backup to Backblaze B2 (plan Task 17). Supabase Free keeps no backups of
-# its own, so this is the only one; it also keeps the project from pausing. Two gzipped files
-# a night (the full dump and a data-only dump) under uwomeds-backups/YYYY/MM/DD/, encrypted at
-# rest by B2 (SSE-B2); the bucket's lifecycle rule deletes them after 30 days.
+# Nightly database backup to Cloudflare R2 (plan Task 17; R2 instead of Backblaze B2, Noor
+# 2026-12-22). Supabase Free keeps no backups of its own, so this is the only one; it also keeps
+# the project from pausing. Two gzipped files a night (the full dump and a data-only dump) under
+# uwomeds-backups/YYYY/MM/DD/. R2 encrypts everything at rest; the bucket's lifecycle rule
+# deletes objects after 30 days.
 # Secrets: the deploy's SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD
-# (same pooler lookup as deploy.yml), plus B2_KEY_ID and B2_APPLICATION_KEY (a key for this
-# bucket only, Read and Write). Until the B2 secrets exist it skips.
+# (same pooler lookup as deploy.yml), CLOUDFLARE_ACCOUNT_ID, plus R2_ACCESS_KEY_ID and
+# R2_SECRET_ACCESS_KEY (an R2 API token for this bucket only, Object Read and Write). Until the
+# R2 secrets exist it skips.
 # GitHub runs schedules only from the default branch, so this file must also be on `main`.
 # Nothing from the dump is ever printed to the log.
 name: Backup
@@ -21,12 +23,11 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     env:
-      READY: ${{ secrets.B2_KEY_ID != '' && secrets.B2_APPLICATION_KEY != '' && secrets.SUPABASE_ACCESS_TOKEN != '' && secrets.SUPABASE_PROJECT_REF != '' && secrets.SUPABASE_DB_PASSWORD != '' }}
+      READY: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.SUPABASE_ACCESS_TOKEN != '' && secrets.SUPABASE_PROJECT_REF != '' && secrets.SUPABASE_DB_PASSWORD != '' }}
       BUCKET: uwomeds-backups
-      ENDPOINT: https://s3.ca-east-006.backblazeb2.com
     steps:
       - if: env.READY != 'true'
-        run: echo "::notice::Backup skipped. Add B2_KEY_ID and B2_APPLICATION_KEY in Settings > Secrets and variables > Actions (plan Task 0B)."
+        run: echo "::notice::Backup skipped. Add R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in Settings > Secrets and variables > Actions (docs/runbooks/restore-a-backup.md)."
       - if: env.READY == 'true'
         uses: actions/checkout@v7.0.1
         with:
@@ -61,16 +62,21 @@ jobs:
           gzip -9 "$RUNNER_TEMP/backup/"*.sql
           ls -l "$RUNNER_TEMP/backup" | awk '{print $5, $9}'
           test -s "$RUNNER_TEMP/backup/data.sql.gz"
-      - name: Upload to B2
+      - name: Upload to R2
         if: env.READY == 'true'
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-          AWS_DEFAULT_REGION: ca-east-006
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 rejects the newer default checksums some AWS CLI versions send.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          endpoint="https://$ACCOUNT_ID.r2.cloudflarestorage.com"
           prefix=$(date -u +%Y/%m/%d)
           for f in "$RUNNER_TEMP/backup/"*.gz; do
-            aws s3 cp "$f" "s3://$BUCKET/$prefix/$(basename "$f")" --endpoint-url "$ENDPOINT" --sse AES256 --only-show-errors
+            aws s3 cp "$f" "s3://$BUCKET/$prefix/$(basename "$f")" --endpoint-url "$endpoint" --only-show-errors
           done
           echo "Uploaded to $BUCKET/$prefix/"
       - if: always()
