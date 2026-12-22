@@ -61,6 +61,24 @@ export const MEDFRIEND_HEADERS: Record<string, string> = {
   'Content-Security-Policy': MEDFRIEND_CSP,
 };
 
+/**
+ * Search engines index only the live site. Every other address (the beta, the pages.dev
+ * names, branch previews, local servers) answers with `X-Robots-Tag: noindex`.
+ */
+export const NOINDEX_HEADERS: Record<string, string> = { 'X-Robots-Tag': 'noindex' };
+
+/** The `_headers` host rules for the static pages: the beta and the pages.dev names. */
+export const NOINDEX_HOST_RULES = [
+  'https://beta.uwomeds.com/*',
+  'https://uwomeds.pages.dev/*',
+  'https://:version.uwomeds.pages.dev/*',
+];
+
+export function isIndexableHost(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, '');
+  return h === 'uwomeds.com' || h === 'www.uwomeds.com';
+}
+
 /** Cloudflare Pages `_headers` text: a path line, then indented `Name: value` lines. */
 export function toHeadersFile(rules: Record<string, Record<string, string>>): string {
   return Object.entries(rules)
@@ -81,7 +99,8 @@ export function siteHeadersFile(): string {
     ...replaced.map((k) => `  ! ${k}`),
     ...replaced.map((k) => `  ${k}: ${MEDFRIEND_HEADERS[k]}`),
   ].join('\n');
-  return `${toHeadersFile({ '/*': SITE_HEADERS }).trimEnd()}\n\n${medfriend}\n`;
+  const noindex = toHeadersFile(Object.fromEntries(NOINDEX_HOST_RULES.map((r) => [r, NOINDEX_HEADERS])));
+  return `${toHeadersFile({ '/*': SITE_HEADERS }).trimEnd()}\n\n${medfriend}\n\n${noindex}`;
 }
 
 /** Read a `_headers` file back into rules (used by the tests). Detach lines are skipped. */
