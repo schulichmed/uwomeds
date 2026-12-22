@@ -6,7 +6,7 @@
 -- their club's. Every submission is kept for the council's records; the admin page shows the latest
 -- one per club and academic year.
 
--- The unused club event report list goes (same as 20261222000003),
+-- The unused club event report list goes (same as 20261222000003, so either order works),
 -- and the new "transition" list arrives.
 delete from public.notification_recipients where list = 'club_event';
 alter table public.notification_recipients drop constraint notification_recipients_list_check;
