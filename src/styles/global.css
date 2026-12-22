@@ -348,7 +348,7 @@ main:has(.page-head) { border-top: 0; }
 .club-layout .club-description { max-width: 68ch; }
 .club-aside h2 { margin-top: 0; }
 .exec-list { display: block; list-style: none; padding: 0; margin: 0; }
-.exec-line { padding: 8px 0; border-bottom: 1px solid var(--n3); max-width: none; }
+.exec-line { padding: 8px 0; border-bottom: 1px solid var(--n3); max-width: none; overflow-wrap: anywhere; }
 .exec-line:last-child { border-bottom: 0; }
 @media (max-width: 860px) { .club-layout { grid-template-columns: 1fr; } }
 .social-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; }

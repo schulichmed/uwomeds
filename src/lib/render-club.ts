@@ -83,11 +83,14 @@ function socialsHtml(club: Club, opts: ClubPageOptions): string {
   return `<section class="club-socials" aria-labelledby="socials-h"><h2 id="socials-h">Find us online</h2><ul class="social-list">${icons}</ul>${card}</section>`;
 }
 
-/** The exec team as a short list, "Name, Role" (Noor, 2026-12-21: no emails here). */
+/** The exec team as a short list: "Name, Role" with the email underneath (Noor, 2026-12-21). */
 function execsHtml(club: Club): string {
   if (!club.execs.length) return '';
   const items = club.execs
-    .map((e) => `<li class="exec-line"><strong>${esc(e.name)}</strong>${e.role.trim() ? `, ${esc(e.role.trim())}` : ''}</li>`)
+    .map((e) => {
+      const email = e.showEmail && e.email ? `<br><a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : '';
+      return `<li class="exec-line"><strong>${esc(e.name)}</strong>${e.role.trim() ? `, ${esc(e.role.trim())}` : ''}${email}</li>`;
+    })
     .join('');
   return `<section aria-labelledby="execs-h"><h2 id="execs-h">Executive team</h2><ul class="exec-grid exec-list">${items}</ul></section>`;
 }
