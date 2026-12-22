@@ -15,7 +15,7 @@ Reschedule and cancellation requests give the original booking's date (and, opti
 ## Manual
 - **Who gets the emails:** the IT Director sets the addresses on `/admin/recipients/`. If a campus list is empty, requests are saved but nobody is emailed, and admins see a red warning.
 - **A student says they got no email:** check their spam folder, then check the request exists on the admin bookings page.
-- **Records:** bookings are kept permanently as the council's record, and only admins can see them.
+- **Records:** only admins can see bookings. The site keeps them for a year after the event; booking admins save older ones from `/admin/export/` before the yearly cleanup ([annual handover](annual-handover.md)).
 
 ## With Claude
 Claude never reads booking data. It can help change the form's wording as a pull request.

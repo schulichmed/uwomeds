@@ -4,6 +4,7 @@ export const prerender = false;
 import Base from '../../layouts/Base.astro';
 import AdminNav from '../../components/AdminNav.astro';
 import { requireRole } from '../../lib/auth';
+import { EXPORT_ROLES } from '../../lib/export';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'site_admin');
@@ -16,6 +17,7 @@ const recipients = role === 'site_admin';
 const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
 const elections = role === 'elections_manager';
 const budgets = role === 'finance_admin' || role === 'site_admin';
+const exports = !!role && EXPORT_ROLES.includes(role);
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -68,6 +70,12 @@ const budgets = role === 'finance_admin' || role === 'site_admin';
       <li class="tile">
         <h2><a href="/admin/elections/">Elections</a></h2>
         <p>Set up council elections: positions, timeline, rules and resources. Read nominations, platforms and speeches.</p>
+      </li>
+    )}
+    {exports && (
+      <li class="tile">
+        <h2><a href="/admin/export/">Export</a></h2>
+        <p>Download a year's records for the council's Google Drive. The site keeps only recent years.</p>
       </li>
     )}
   </ul>

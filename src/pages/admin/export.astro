@@ -1,0 +1,142 @@
+---
+// Exports and the yearly cleanup (2026-12-22). The site keeps only recent records: each
+// cohort moves on, and the council saves its own copy to Google Drive. Every admin downloads
+// their own areas by academic year; the IT Director then clears what's past its keep period
+// (supabase/migrations/*_retention.sql has the periods). Files go first, through the Storage
+// API, then the rows.
+export const prerender = false;
+import AdminNav from '../../components/AdminNav.astro';
+import Base from '../../layouts/Base.astro';
+import { requireRole } from '../../lib/auth';
+import { yearParam } from '../../lib/budget-admin';
+import { academicYear } from '../../lib/club-forms';
+import { EXPORT_ROLES, recentYears, setsFor } from '../../lib/export';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, ...EXPORT_ROLES);
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+const role = Astro.locals.role;
+const itDirector = role === 'site_admin';
+const thisYear = academicYear();
+const years = recentYears(thisYear);
+const year = yearParam(Astro.url.searchParams.get('year'), thisYear);
+const sets = setsFor(role);
+const firstKept = years[1] ?? thisYear;
+const lastCleared = recentYears(thisYear, 3)[2];
+
+let problem = '';
+if (Astro.request.method === 'POST' && itDirector) {
+  const form = await Astro.request.formData();
+  if (form.get('saved') !== 'on') {
+    problem = 'Tick the box to confirm the exports are saved first.';
+  } else {
+    const { data: files, error: listErr } = await supabase.rpc('retention_files');
+    if (listErr) problem = "The cleanup couldn't start. Please try again.";
+    else {
+      const byBucket = new Map<string, string[]>();
+      for (const f of (files ?? []) as { bucket: string; path: string }[]) byBucket.set(f.bucket, [...(byBucket.get(f.bucket) ?? []), f.path]);
+      let removed = 0;
+      for (const [bucket, paths] of byBucket) {
+        for (let i = 0; i < paths.length && !problem; i += 100) {
+          const { data, error } = await supabase.storage.from(bucket).remove(paths.slice(i, i + 100));
+          if (error) problem = "Some files couldn't be removed, so nothing else was cleared. Please try again.";
+          else removed += data?.length ?? 0;
+        }
+      }
+      if (!problem) {
+        const { data, error } = await supabase.rpc('retention_clear');
+        if (error) problem = "The old records couldn't be cleared. Please try again.";
+        else {
+          const rows = ((data ?? []) as { rows: number }[]).reduce((a, r) => a + r.rows, 0);
+          return Astro.redirect(`/admin/export/?cleared=${rows}&files=${removed}#cleanup`, 303);
+        }
+      }
+    }
+  }
+  Astro.response.status = 400;
+}
+
+let due: { kind: string; label: string; rows: number }[] = [];
+if (itDirector) {
+  const { data, error } = await supabase.rpc('retention_due');
+  if (error) problem ||= "What's due to be cleared couldn't load.";
+  due = (data ?? []) as typeof due;
+}
+const dueTotal = due.reduce((a, d) => a + d.rows, 0);
+const cleared = Astro.url.searchParams.get('cleared');
+const filesCleared = Astro.url.searchParams.get('files');
+const q = (id: string) => `/admin/export/download/?set=${id}&year=${year}`;
+---
+<Base title="Export and clean up">
+  <AdminNav current="export" />
+  <h1>Export</h1>
+  <p class="lead">Download a year's records and save them to the council's Google Drive. The site keeps only recent years; older ones are cleared once a year.</p>
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  <form method="get" class="button-row">
+    <label for="year" class="label">Academic year</label>
+    <select id="year" name="year" class="year-select">{years.map((y) => <option value={y} selected={y === year}>{y}</option>)}</select>
+    <button class="button secondary small" type="submit">Show</button>
+  </form>
+
+  <ul class="tiles export-list">
+    {sets.map((s) => (
+      <li class="tile">
+        <h2>{s.label}</h2>
+        <p>{s.about}</p>
+        {s.files ? (
+          <>
+            <button type="button" class="button secondary small" data-files={q(s.id)} data-status={`status-${s.id}`} hidden>Download files ({year}, zip)</button>
+            <noscript><p class="muted">Downloading files needs JavaScript.</p></noscript>
+            <p class="muted" id={`status-${s.id}`} aria-live="polite"></p>
+          </>
+        ) : (
+          <a class="button secondary small" href={q(s.id)}>Download {year} (CSV)</a>
+        )}
+      </li>
+    ))}
+  </ul>
+
+  <section class="panel" id="cleanup" aria-labelledby="cleanup-h">
+    <h2 id="cleanup-h">What the site keeps</h2>
+    <ul>
+      <li>Club budgets, transition reports and task boards: this year and last ({firstKept} onward).</li>
+      <li>New club proposals: two academic years. The clubs themselves stay.</li>
+      <li>Room bookings: one year after the event.</li>
+      <li>Election nominations and platforms: one year after the election. Speech recordings: 30 days after voting closes.</li>
+      <li>Sign-in accounts: three years without signing in. Execs, helpers, admins and blocked accounts stay.</li>
+      <li>Always kept: clubs and their pages, exec rosters, council pages and research opportunities.</li>
+    </ul>
+    {itDirector ? (
+      <>
+        {cleared !== null && <p class="flash" role="status">Cleared {cleared} records and {filesCleared ?? 0} files.</p>}
+        <h3>Due to be cleared now</h3>
+        {dueTotal === 0 ? <p data-testid="nothing-due">Nothing is past its keep period.</p> : (
+          <>
+            <table class="admin-table" data-testid="due">
+              <thead><tr><th scope="col">Records</th><th scope="col">How many</th></tr></thead>
+              <tbody>{due.filter((d) => d.rows > 0).map((d) => <tr><td>{d.label}</td><td>{d.rows}</td></tr>)}</tbody>
+            </table>
+            <form method="post" class="stack">
+              <div class="field">
+                <label class="check"><input type="checkbox" name="saved" required /> The exports for {lastCleared} and earlier, and older bookings and elections, are saved to the council's Google Drive.</label>
+              </div>
+              <button type="submit" class="button danger">Clear these records</button>
+              <p class="hint">This can't be undone. Once the nightly backup is set up, it keeps a copy of the database (not the files) for 30 days.</p>
+            </form>
+          </>
+        )}
+      </>
+    ) : (
+      <p class="muted">The IT Director clears old records once a year, after each area has saved its exports.</p>
+    )}
+  </section>
+</Base>
+
+<script>
+  import '../../scripts/export-files';
+</script>

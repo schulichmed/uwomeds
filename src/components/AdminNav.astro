@@ -3,9 +3,10 @@
 // For booking admins and the IT Director it also shows the red warning while a campus's
 // booking list has no address (plan Task 8): those requests are saved but nobody is emailed.
 import { createServerClient } from '../lib/supabase';
+import { EXPORT_ROLES } from '../lib/export';
 import { emptyBookingLists, RECIPIENT_LISTS, type RecipientRow } from '../lib/recipients';
 
-interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'recipients' | 'people' | 'elections' | 'budgets' }
+interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'recipients' | 'people' | 'elections' | 'budgets' | 'export' }
 const { current } = Astro.props;
 const role = Astro.locals.role;
 const items = [
@@ -19,6 +20,7 @@ const items = [
   { id: 'research', label: 'Research opportunities', url: '/admin/research/', show: role === 'research_editor' || role === 'page_editor' || role === 'site_admin' },
   { id: 'budgets', label: 'Budgets', url: '/admin/budgets/', show: role === 'finance_admin' || role === 'site_admin' },
   { id: 'elections', label: 'Elections', url: '/admin/elections/', show: role === 'elections_manager' },
+  { id: 'export', label: 'Export', url: '/admin/export/', show: !!role && EXPORT_ROLES.includes(role) },
 ].filter((i) => i.show);
 
 let empty: string[] = [];

@@ -625,3 +625,8 @@ audio { max-width: 100%; }
 .budget-table th, .budget-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .budget-table thead th { font-weight: 650; color: var(--muted); border-bottom-color: var(--border); }
 .budget-table tfoot th, .budget-table tfoot td { font-weight: 700; border-bottom: 0; }
+
+/* Export and cleanup (2026-12-22) */
+.export-list .tile .button { margin-top: 4px; }
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 450; }
+label.check input { margin-top: 3px; flex: none; }

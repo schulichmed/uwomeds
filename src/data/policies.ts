@@ -48,13 +48,15 @@ Some of these providers process data outside Canada, where it is subject to the 
 The site uses HTTPS only, stores no passwords (you sign in with a code sent to your email), sends strict security headers, and keeps encrypted backups.
 
 ## 7. How long we keep it
-- Room bookings and the old site's records are kept permanently as the council's record.
+- The site keeps records only while the current students use them: club budgets, transition reports and task boards for this school year and last; new club proposals for two school years; room bookings for a year after the event; election nominations for a year after the election and speech recordings for 30 days after voting.
+- Accounts that haven't signed in for three years are deleted, unless they belong to a club exec or a council admin.
+- Before older records are cleared, the council saves a copy to its own Google Drive.
 - Contact messages are emailed to the council and not stored on the site.
 - Email copies at Brevo are kept for one month.
 - Backups are kept for 30 days.
 
 ## 8. Your rights
-You can ask to see, correct or delete your information by emailing [hippoit@uwo.ca](mailto:hippoit@uwo.ca). Deleting your account removes your account and its live data; past room bookings stay in the council's records. You can also complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/).
+You can ask to see, correct or delete your information by emailing [hippoit@uwo.ca](mailto:hippoit@uwo.ca). Deleting your account removes your account and its live data; past room bookings stay in the council's records until they are cleared. You can also complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/).
 
 ## 9. Information about other people
 If you enter details about someone else (club execs listing their team, or a booking naming a speaker), make sure they are fine with it.
