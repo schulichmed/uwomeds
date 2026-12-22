@@ -30,7 +30,6 @@
   --involvement-ink: #7d5300;
   --medfriend: #c2412d;
 
-  --gold: #f1c84b; /* demo banner only */
   --heading: var(--n7);
   --text: #2c2638;
   --muted: var(--n5);
@@ -104,17 +103,6 @@ body[data-section] main { border-top: 6px solid var(--sec); }
 .thumb-medfriend { --c: var(--medfriend); --c-ink: #9e3020; }
 @media (max-width: 1240px) { .thumb-index { display: none; } }
 
-/* Demo banner: a slim strip above the site header, deliberately off-brand so it reads as "not the site". */
-.demo-banner { background: var(--gold); color: #2b2100; font-size: 0.86rem; border-bottom: 1px solid #c99a2e; }
-.demo-banner-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-top: 4px; padding-bottom: 4px; }
-.demo-banner p { margin: 0; }
-.demo-controls select { min-width: 0; }
-.demo-controls label, .demo-controls .button { white-space: nowrap; }
-.demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.demo-controls label { font-weight: 600; }
-.demo-controls select { width: auto; font: inherit; padding: 2px 6px; border: 1px solid #8a7426; border-radius: 4px; background: #fff; max-width: 100%; }
-.demo-banner .button.small { padding: 3px 10px; min-height: 0; font-size: 0.86rem; }
-
 /* Header: white, logo left, the four sections with their swatches, purple Login */
 .site-header { background: #fff; color: var(--n6); border-bottom: 1px solid var(--n3); position: relative; z-index: 20; }
 .header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 14px; padding-bottom: 14px; }
@@ -143,9 +131,6 @@ body[data-section] main { border-top: 6px solid var(--sec); }
 .signed-in-as { color: var(--muted); }
 
 @media (max-width: 600px) {
-  .demo-banner-extra { display: none; }
-  .demo-controls { flex-wrap: nowrap; width: 100%; }
-  .demo-controls select { flex: 1 1 auto; }
   .wrap { padding: 0 16px; }
 }
 
