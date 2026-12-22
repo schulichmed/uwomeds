@@ -86,23 +86,37 @@ test('an exec ticks off the club year and uses the task board', async ({ page })
   await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   await expect(page.getByRole('link', { name: 'Google Drive folder' })).toHaveAttribute('href', 'https://drive.google.com/drive/folders/fake');
 
+  // The task board, laid out like the OSM board: initiatives, status menus, filters, timeline.
   await page.getByRole('link', { name: 'Open the task board' }).click();
+  await expect(page.getByRole('heading', { name: 'Task board', level: 1 })).toBeVisible();
   await page.getByText('Add a task').click();
-  await page.getByLabel('What needs doing').fill('Book the suture lab');
-  await page.getByLabel('Owner').first().fill('VP Events');
+  const add = page.locator('#add');
+  await add.getByLabel('What needs doing').fill('Book the suture lab');
+  await add.getByLabel('Initiative', { exact: true }).selectOption('__new');
+  await add.getByLabel('New initiative name').fill('Suture Night');
+  await add.getByText('Club execs', { exact: true }).click();
+  await add.getByLabel('Another owner').fill('VP Events');
   await page.getByRole('button', { name: 'Add task' }).click();
   await expect(page.getByRole('status')).toHaveText('Task added.');
-  const todo = page.getByRole('region', { name: /^To do/ });
-  await expect(todo.getByRole('heading', { name: 'Book the suture lab' })).toBeVisible();
-  await page.getByRole('button', { name: 'Book the suture lab: Start' }).click();
-  await expect(page.getByRole('region', { name: /^In progress/ }).getByRole('heading', { name: 'Book the suture lab' })).toBeVisible();
-  // The budget step ticked on the dashboard is in the Done column.
-  await expect(page.getByRole('region', { name: /^Done/ }).getByRole('heading', { name: 'Club budget' })).toBeVisible();
+  const night = page.getByRole('region', { name: 'Suture Night' });
+  const row = night.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Book the suture lab' }) });
+  await expect(row).toContainText('Club execs & VP Events');
+  await row.getByLabel('Status of Book the suture lab').selectOption('doing');
+  await expect(page.getByRole('status')).toHaveText('Updated.');
+  await expect(page.getByLabel('Status of Book the suture lab')).toHaveValue('doing');
+  // The budget step ticked on the dashboard is done in the Club year section.
+  await expect(page.getByRole('region', { name: 'Club year' }).getByLabel('Status of Club budget')).toHaveValue('done');
 
-  page.once('dialog', (d) => d.accept());
-  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Book the suture lab' }) });
-  await card.getByText('Edit').click();
-  await card.getByRole('button', { name: 'Remove this task' }).click();
+  await page.locator('#fOwner').selectOption('VP Events');
+  await expect(page.getByRole('region', { name: 'Club year' })).toBeHidden();
+  await expect(night).toBeVisible();
+  await page.locator('#fOwner').selectOption('');
+  await page.getByRole('button', { name: 'Timeline' }).click();
+  await expect(page.getByText('Initiative / task')).toBeVisible();
+  await page.getByRole('button', { name: 'List' }).click();
+
+  await page.getByRole('link', { name: 'Delete Book the suture lab' }).click();
+  await page.getByRole('button', { name: 'Yes, delete Book the suture lab' }).click();
   await expect(page.getByRole('status')).toHaveText('Task removed.');
   await expect(page.getByRole('heading', { name: 'Book the suture lab' })).toHaveCount(0);
 });
@@ -153,7 +167,7 @@ test('every exec uses the board, and execs add and remove helpers', async ({ pag
   await expect(helper.getByRole('heading', { name: 'Fake Surgery Club' })).toBeVisible();
   await helper.goto('/clubs/fake-surgery-club/tasks/');
   await helper.getByText('Add a task').click();
-  await helper.getByLabel('What needs doing').fill('Print the sign-up sheet');
+  await helper.locator('#add').getByLabel('What needs doing').fill('Print the sign-up sheet');
   await helper.getByRole('button', { name: 'Add task' }).click();
   await expect(helper.getByRole('status')).toHaveText('Task added.');
   await helper.goto('/clubs/fake-surgery-club/dashboard/');

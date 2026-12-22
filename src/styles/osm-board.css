@@ -1,0 +1,162 @@
+/* The club task board, styled after the OSM task board (noorsimsam.com/osm/): its palette,
+   type (Chivo, IBM Plex Sans and Mono, self-hosted), summary strip, filter bar, initiative
+   sections with dense task rows, and the timeline. Scoped to .osm so the site header and
+   footer keep the site's look. */
+.osm {
+  --bg: #f6f5fb; --surface: #ffffff; --fg: #1d1838; --muted: #5f5a78; --line: #dedbea;
+  --indigo: #291576; --indigo-soft: #ece8fb; --teal: #2f8a73; --teal-soft: #e4f3ee;
+  --violet: #7c3aed; --violet-soft: #f1eafe; --navy: #2a2f4a; --navy-soft: #e9eaf2;
+  --warn: #b45309; --warn-soft: #fdf0e1; --bad: #c2410c; --good: #15803d; --good-soft: #e5f4ea;
+  --f-display: 'Chivo', 'Helvetica Neue', Arial, sans-serif;
+  --f-body: 'IBM Plex Sans', 'Segoe UI', Helvetica, Arial, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+  background: var(--bg); color: var(--fg); font: 15px/1.5 var(--f-body);
+  display: flex; flex-direction: column; gap: 20px;
+  max-width: 1040px; margin: 0 auto; padding: 20px 0 48px;
+}
+body:has(.osm) { background: #f6f5fb; }
+.osm * { box-sizing: border-box; }
+.osm [hidden] { display: none !important; }
+.osm.js .nojs-only { display: none; }
+.osm p, .osm li { max-width: none; }
+.osm h1, .osm h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: normal; }
+.osm h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 800; color: var(--indigo); letter-spacing: -0.01em; }
+.osm a { color: var(--indigo); }
+.osm a.button, .osm a.drive { color: #fff; }
+.osm a.button.secondary { color: var(--indigo); }
+.osm .crumbs { margin: 0; font-size: 13px; color: var(--muted); }
+.osm .kicker { margin: 0 0 2px; font: 600 12px var(--f-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+.osm .sub { color: var(--muted); margin: 4px 0 0; max-width: 65ch; }
+.osm .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.osm .drive { display: inline-block; padding: 7px 14px; border-radius: 6px; background: var(--indigo); color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; }
+.osm .drive.alt { background: var(--teal); }
+.osm .drive:hover { opacity: 0.9; }
+
+.osm .summary { display: flex; flex-wrap: wrap; gap: 10px; }
+.osm .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 120px; flex: 1 1 120px; }
+.osm .stat b { display: block; font: 600 22px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.osm .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.osm .stat.bad b { color: var(--bad); }
+.osm .stat.warn b { color: var(--warn); }
+.osm .stat.good b { color: var(--good); }
+
+.osm .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0; }
+.osm .bar label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 400; }
+.osm select, .osm input, .osm textarea, .osm button { font: inherit; color: inherit; }
+.osm select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; width: auto; }
+.osm input[type=text], .osm input[type=url], .osm input[type=date], .osm textarea { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; width: 100%; }
+.osm select:focus-visible, .osm input:focus-visible, .osm textarea:focus-visible, .osm summary:focus-visible, .osm a:focus-visible, .osm button:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.osm button, .osm .btnlink { cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); padding: 6px 10px; text-decoration: none; color: var(--fg); display: inline-block; line-height: 1.5; }
+.osm .primary { background: var(--indigo); border-color: var(--indigo); color: var(--surface); font-weight: 600; }
+.osm .views { display: inline-flex; }
+.osm .views button { border-radius: 0; padding: 5px 10px; font-size: 13px; }
+.osm .views button:first-child { border-radius: 6px 0 0 6px; }
+.osm .views button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
+.osm .views button[aria-pressed=true] { background: var(--indigo); border-color: var(--indigo); color: var(--surface); font-weight: 600; }
+.osm .status-line { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+
+.osm .add { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.osm .add summary { cursor: pointer; font-weight: 600; color: var(--indigo); }
+.osm .addgrid, .osm .edit { display: grid; grid-template-columns: 2fr 1.3fr 1fr 1fr; gap: 8px; }
+.osm .addgrid { margin-top: 10px; }
+.osm .addgrid .full, .osm .edit .full { grid-column: 1 / -1; }
+.osm .addgrid > input[name=title], .osm .edit > input[name=title], .osm .edit > .steptitle { grid-column: span 2; }
+.osm .addgrid .span2 { grid-column: span 3; }
+.osm .edit { grid-column: 1 / -1; padding-top: 6px; }
+.osm .edit .row { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+.osm .steptitle { align-self: center; font-weight: 500; }
+.osm .initpick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.osm .initpick select, .osm .initpick input { width: 100%; }
+.osm .picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 0; margin: 0; padding: 0; min-width: 0; }
+.osm .picker legend { float: left; margin-right: 4px; padding: 0; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.osm .pick { cursor: pointer; position: relative; font-weight: 400; }
+.osm .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.osm .pick span { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; background: var(--bg); }
+.osm .pick input:checked + span { background: var(--indigo-soft); border-color: var(--indigo); color: var(--indigo); font-weight: 600; }
+.osm .pick input:focus-visible + span { outline: 2px solid var(--indigo); outline-offset: 2px; }
+.osm .picker .other { width: 12rem; flex: 0 1 12rem; padding: 3px 10px; border-radius: 999px; font-size: 13px; }
+@media (max-width: 720px) { .osm .addgrid, .osm .edit { grid-template-columns: 1fr 1fr; } .osm .addgrid .span2 { grid-column: 1 / -1; } }
+
+.osm #board { display: flex; flex-direction: column; gap: 20px; }
+.osm #listView { display: flex; flex-direction: column; gap: 20px; }
+.osm section.init { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0; }
+.osm .ihead { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.osm .ihead h2 { font-size: 18px; font-weight: 600; color: var(--fg); }
+.osm .tagS { font: 500 11px/1 var(--f-mono); letter-spacing: 0.05em; padding: 4px 6px; border-radius: 4px; text-transform: uppercase; }
+.osm .SW { background: var(--indigo-soft); color: var(--indigo); }
+.osm .HW { background: var(--teal-soft); color: var(--teal); }
+.osm .RES { background: var(--violet-soft); color: var(--violet); }
+.osm .ALL { background: var(--navy-soft); color: var(--navy); }
+.osm .when { color: var(--muted); font-size: 13px; }
+.osm .prog { margin-left: auto; font: 500 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.osm .iedit { padding: 3px 8px; font-size: 12px; color: var(--muted); }
+.osm .ideas { border-bottom: 1px solid var(--line); padding: 8px 14px; background: var(--bg); }
+.osm .ideas summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--teal); }
+.osm .ideas ol { margin: 8px 0 4px; padding-left: 20px; max-width: 75ch; }
+.osm .ideas li { margin: 3px 0; }
+.osm .iform { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.osm .edit.iform > :first-of-type { grid-column: span 3; }
+@media (max-width: 720px) { .osm .edit.iform > :first-of-type { grid-column: 1 / -1; } }
+.osm ul.orows { list-style: none; margin: 0; padding: 0; }
+.osm li.orow { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: start; padding: 10px 14px; border-bottom: 1px solid var(--line); margin: 0; }
+.osm li.orow:last-child { border-bottom: 0; }
+.osm .pillform { margin: 0; display: flex; gap: 4px; align-items: center; }
+.osm .pill { letter-spacing: normal; font: 500 12px var(--f-mono); border-radius: 999px; padding: 4px 10px; white-space: nowrap; min-width: 92px; text-align: center; }
+.osm select.pill { border: 0; cursor: pointer; padding-right: 6px; text-align: left; }
+.osm .pill.todo { background: var(--navy-soft); color: var(--navy); }
+.osm .pill.doing { background: var(--warn-soft); color: var(--warn); }
+.osm .pill.done { background: var(--good-soft); color: var(--good); }
+.osm .tt { min-width: 0; }
+.osm .tt .title { font: 500 15px/1.5 var(--f-body); margin: 0; color: var(--fg); letter-spacing: normal; }
+.osm li.orow.isdone .title { text-decoration: line-through; color: var(--muted); }
+.osm .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.osm .owner { font-weight: 500; color: var(--fg); }
+.osm .due { font-family: var(--f-mono); font-size: 12px; }
+.osm .due.over { color: var(--bad); font-weight: 600; }
+.osm .due.soon { color: var(--warn); font-weight: 600; }
+.osm .notes { font-size: 13px; color: var(--muted); margin-top: 2px; max-width: 75ch; }
+.osm .empty { padding: 14px; color: var(--muted); font-size: 14px; }
+.osm .acts { display: flex; gap: 4px; align-items: center; }
+.osm .acts button, .osm .acts .btnlink { padding: 3px 8px; font-size: 12px; color: var(--muted); }
+.osm .acts .ask { font-size: 12px; }
+.osm .inline-form { display: inline; margin: 0; }
+.osm small, .osm button.small { font-size: 12px; padding: 3px 8px; }
+@media (max-width: 520px) {
+  .osm li.orow { grid-template-columns: auto 1fr; }
+  .osm .acts { grid-column: 2; }
+}
+
+/* Timeline (Gantt): a label column beside a scrolling date track. */
+.osm .tl { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+.osm .tl-grid { display: grid; grid-template-columns: min(280px, 42vw) auto; min-width: min-content; }
+.osm .tl-lab { position: sticky; left: 0; z-index: 2; background: var(--surface); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px 10px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.osm .tl-lab.grp { font-weight: 600; background: var(--bg); }
+.osm .tl-lab.done { color: var(--muted); text-decoration: line-through; }
+.osm .tl-track { position: relative; border-bottom: 1px solid var(--line); height: 30px; }
+.osm .tl-track.grp { background: var(--bg); }
+.osm .tl-head { position: relative; height: 30px; border-bottom: 1px solid var(--line); font: 500 11px var(--f-mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.osm .tl-mon { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); padding: 8px 6px; }
+.osm .tl-line { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--line); pointer-events: none; }
+.osm .tl-today { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--bad); pointer-events: none; z-index: 1; }
+.osm .tl-bar { position: absolute; top: 9px; height: 12px; border-radius: 6px; min-width: 6px; opacity: 0.85; }
+.osm .tl-bar.SW { background: var(--indigo); }
+.osm .tl-bar.HW { background: var(--teal); }
+.osm .tl-bar.RES { background: var(--violet); }
+.osm .tl-bar.ALL { background: var(--navy); }
+.osm .tl-dot { position: absolute; top: 9px; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); border-radius: 2px; background: var(--navy); }
+.osm .tl-dot.doing { background: var(--warn); }
+.osm .tl-dot.done { background: var(--good); opacity: 0.6; }
+.osm .tl-dot.over { background: var(--bad); }
+.osm .tl-note { padding: 10px 14px; font-size: 13px; color: var(--muted); margin: 0; }
+
+/* The club links manager under the board. */
+.osm .cb-links { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; }
+.osm .cb-links h2 { font-size: 18px; font-weight: 600; }
+
+/* Undo the site's form-field sizing inside the board, so fields are OSM's compact size. */
+.osm input[type=text], .osm input[type=url], .osm input[type=date], .osm select, .osm textarea { min-height: 0; height: auto; box-shadow: none; line-height: 1.5; font-size: 15px; }
+.osm textarea { min-height: 0; resize: vertical; }
+.osm select.pill { padding: 4px 6px 4px 10px; font-size: 12px; line-height: 1.3; border: 0; }
+.osm input:hover, .osm select:hover, .osm textarea:hover { border-color: var(--line); }
+.osm select.pill:hover { filter: brightness(0.97); }
