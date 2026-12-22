@@ -1,10 +1,26 @@
 ---
+// Server-rendered so the council's Instagram follows site_settings.instagram_embed_enabled,
+// the same switch as the club pages.
+export const prerender = false;
 import Base from '../layouts/Base.astro';
 import EventsCalendar from '../components/EventsCalendar.astro';
 import { href } from '../lib/paths';
 import { PHOTOS } from '../components/photos';
 import { icon } from '../components/icons';
 import Print from '../components/Print.astro';
+import { instagramEmbedEnabled, setClubPageCache } from '../lib/clubs';
+import { instagramCardHtml } from '../lib/render-club';
+import { createServerClient } from '../lib/supabase';
+
+const COUNCIL_INSTAGRAM = 'hippocouncil';
+let instagramEmbed = false;
+try {
+  instagramEmbed = await instagramEmbedEnabled(createServerClient(Astro));
+} catch (err) {
+  console.error('home instagram setting', err);
+}
+// Same caching as a club page: public for 5 minutes, never stored when signed in.
+setClubPageCache(Astro.response.headers, !!Astro.locals.user);
 ---
 <Base title="Home">
   <section class="cover" slot="full-bleed" aria-labelledby="hero-h">
@@ -57,6 +73,12 @@ import Print from '../components/Print.astro';
   <section class="home-calendar" aria-label="Events calendar">
     <p class="demo-note">Demo: the real site shows the council's Google Calendar here. This month view uses sample events and the bookings approved in this browser.</p>
     <EventsCalendar />
+  </section>
+
+  <section class="home-instagram" aria-labelledby="ig-h">
+    <h2 id="ig-h">Follow the council</h2>
+    <p>News, events and reminders from the Hippocratic Council on Instagram.</p>
+    <Fragment set:html={instagramCardHtml(COUNCIL_INSTAGRAM, instagramEmbed)} />
   </section>
 
   <section class="notice" aria-labelledby="try-h">

@@ -40,7 +40,7 @@ Only to run the site: to sign you in, handle your requests, and show club and co
 - **Cloudflare:** hosting and spam protection on forms (worldwide).
 - **GitHub:** problem reports and MedFriend question reports (United States). MedFriend reports never include your name or email.
 - **Google:** fonts and YouTube videos on some MedFriend pages, which see your internet address when they load.
-- **Instagram (Meta):** when you open a club page that shows the club's recent Instagram posts.
+- **Instagram (Meta):** when you open the home page, which shows the council's recent Instagram posts, or a club page that shows the club's.
 
 Some of these providers process data outside Canada, where it is subject to the laws of that country.
 

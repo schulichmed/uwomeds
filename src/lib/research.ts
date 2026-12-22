@@ -102,7 +102,15 @@ export function toPayload(input: ResearchInput): Record<string, unknown> {
   return { ...input, deadline: input.deadline || null };
 }
 
-export interface ResearchFilters { campus?: Campus; mode?: 'in_person' | 'online'; paid?: boolean }
+export interface ResearchFilters { campus?: Campus; mode?: 'in_person' | 'online'; paid?: boolean; q?: string }
+
+type Searchable = Pick<Research, 'title' | 'description' | 'contact_name' | 'additional_info'>;
+
+/** The text a search looks in, lower-cased: title, description, contact name, additional info.
+ *  The list's script (src/scripts/research-filter.ts) matches the same text as you type. */
+export function searchText(r: Searchable): string {
+  return [r.title, r.description, r.contact_name, r.additional_info ?? ''].join('\n').toLowerCase();
+}
 
 export function readFilters(params: URLSearchParams): ResearchFilters {
   const campus = params.get('campus');
@@ -111,11 +119,12 @@ export function readFilters(params: URLSearchParams): ResearchFilters {
     campus: campus === 'london' || campus === 'windsor' ? campus : undefined,
     mode: mode === 'in_person' || mode === 'online' ? mode : undefined,
     paid: params.get('paid') === '1' || undefined,
+    q: (params.get('q') ?? '').trim().slice(0, 100).toLowerCase() || undefined,
   };
 }
 
-/** Current approved studies matching the filters, soonest deadline first, no deadline last. */
-export function visibleStudies<T extends Pick<Research, 'status' | 'deadline' | 'participation' | 'campuses' | 'compensated' | 'title'>>(
+/** Current approved studies matching the filters (q: case-insensitive text search), soonest deadline first, no deadline last. */
+export function visibleStudies<T extends Pick<Research, 'status' | 'deadline' | 'participation' | 'campuses' | 'compensated' | 'title' | 'description' | 'contact_name' | 'additional_info'>>(
   rows: T[],
   filters: ResearchFilters = {},
   today = torontoToday(),
@@ -125,6 +134,7 @@ export function visibleStudies<T extends Pick<Research, 'status' | 'deadline' | 
     .filter((r) => !filters.campus || r.campuses.includes(filters.campus))
     .filter((r) => !filters.mode || r.participation === filters.mode || r.participation === 'both')
     .filter((r) => !filters.paid || r.compensated)
+    .filter((r) => !filters.q || searchText(r).includes(filters.q))
     .sort((a, b) => (a.deadline ?? '9999-99-99').localeCompare(b.deadline ?? '9999-99-99') || a.title.localeCompare(b.title));
 }
 

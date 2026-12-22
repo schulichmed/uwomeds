@@ -2,13 +2,15 @@
 // Research opportunity approval (plan Task 31): the VP Academic (research_editor), page
 // editors and the IT Director. Approve, fix a typo then approve, or decline with a note.
 // Approving emails the submitter a private link to withdraw the listing or ask for a change.
+// A study taken down (or withdrawn by its submitter) can be put back up before its deadline;
+// that emails the submitter a fresh private link, since taking it down cancels the old one.
 export const prerender = false;
 import ResearchFields from '../../components/ResearchFields.astro';
 import Base from '../../layouts/Base.astro';
 import { requireRole } from '../../lib/auth';
 import { sendMail } from '../../lib/mail';
 import {
-  CAMPUS_LABEL, PARTICIPATION_LABEL, RESEARCH_COLUMNS, formatDeadline, newManageToken, parseResearch,
+  CAMPUS_LABEL, PARTICIPATION_LABEL, RESEARCH_COLUMNS, formatDeadline, newManageToken, parseResearch, torontoToday,
   type FieldErrors, type Research, type ResearchInput,
 } from '../../lib/research';
 import { createServerClient } from '../../lib/supabase';
@@ -25,25 +27,31 @@ let editId = Astro.url.searchParams.get('edit') ?? '';
 let editValues: Partial<ResearchInput> | null = null;
 let editErrors: FieldErrors = {};
 
-async function approve(id: string, changes: Record<string, unknown> = {}): Promise<string | null> {
+/** Approves a pending study, or (relist) puts a withdrawn one back up, and emails the
+ *  submitter a new private manage link. */
+async function approve(id: string, changes: Record<string, unknown> = {}, relist = false): Promise<string | null> {
   const { token, hash } = await newManageToken();
-  const { data, error } = await supabase!.from('research_opportunities')
+  let query = supabase!.from('research_opportunities')
     .update({ ...changes, status: 'approved', decided_by: Astro.locals.user?.id ?? null, decided_at: new Date().toISOString(), decision_note: null, manage_token_hash: hash })
-    .eq('id', id).eq('status', 'pending').select('title, contact_email');
+    .eq('id', id).eq('status', relist ? 'withdrawn' : 'pending');
+  // Only before the deadline: an expired study would not show anyway.
+  if (relist) query = query.or(`deadline.is.null,deadline.gte.${torontoToday()}`);
+  const { data, error } = await query.select('title, contact_email');
   if (error || !data?.length) {
     if (error) console.error('research approve', error.code, error.message);
+    if (relist) return "That couldn't be put back up. Its deadline may have passed.";
     return error?.code === '23514' ? 'Check the campus and link, then try again.' : "That couldn't be approved. It may already have been decided.";
   }
   const row = data[0] as { title: string; contact_email: string };
   try {
     await sendMail(env ?? {}, {
       to: [row.contact_email],
-      subject: 'Your research opportunity is listed',
-      text: `"${row.title.replace(/[\r\n]+/g, ' ')}" is now listed for Schulich medical students at ${Astro.url.origin}/academic/.\n\nTo withdraw it (for example once the study is full) or ask for a change, use this private link. Keep it to yourself:\n${Astro.url.origin}/research/manage/?t=${token}\n\nHippocratic Council, uwomeds.com`,
+      subject: relist ? 'Your research opportunity is listed again' : 'Your research opportunity is listed',
+      text: `"${row.title.replace(/[\r\n]+/g, ' ')}" is ${relist ? 'listed again' : 'now listed'} for Schulich medical students at ${Astro.url.origin}/academic/.\n\nTo withdraw it (for example once the study is full) or ask for a change, use this private link. Keep it to yourself:\n${Astro.url.origin}/research/manage/?t=${token}\n\nHippocratic Council, uwomeds.com`,
     });
   } catch (err) {
     console.error('research mail', err instanceof Error ? err.message : err);
-    return 'Approved, but the email to the submitter could not be sent. Please email them yourself.';
+    return `${relist ? 'Put back up' : 'Approved'}, but the email to the submitter could not be sent. Please email them yourself.`;
   }
   return null;
 }
@@ -80,6 +88,9 @@ if (Astro.request.method === 'POST') {
         .update({ status: 'withdrawn', manage_token_hash: null }).eq('id', id).eq('status', 'approved').select('id');
       if (error || !data?.length) problem = "That couldn't be taken down.";
       else return Astro.redirect('/admin/research/?done=unlisted', 303);
+    } else if (action === 'relist') {
+      problem = (await approve(id, {}, true)) ?? '';
+      if (!problem) return Astro.redirect('/admin/research/?done=relisted', 303);
     }
   } catch (err) {
     console.error(err);
@@ -89,7 +100,7 @@ if (Astro.request.method === 'POST') {
 }
 
 const { data, error } = await supabase.from('research_opportunities').select(RESEARCH_COLUMNS)
-  .in('status', ['pending', 'approved']).order('created_at');
+  .in('status', ['pending', 'approved', 'withdrawn']).order('created_at');
 if (error) {
   console.error('research load', error.code, error.message);
   problem ||= "Submissions couldn't load. Please try again in a minute.";
@@ -97,11 +108,14 @@ if (error) {
 const rows = (data ?? []) as unknown as Research[];
 const pending = rows.filter((r) => r.status === 'pending');
 const listed = rows.filter((r) => r.status === 'approved');
+const today = torontoToday();
+const takenDown = rows.filter((r) => r.status === 'withdrawn' && (!r.deadline || r.deadline >= today));
 const done = Astro.url.searchParams.get('done');
 const doneText: Record<string, string> = {
   approved: 'Approved. It shows on Academic Resources, and the submitter has their private link.',
   declined: 'Declined.',
-  unlisted: 'Taken down.',
+  unlisted: 'Taken down. It is under "Taken down or withdrawn" if you need to put it back up.',
+  relisted: 'Put back up. It shows on Academic Resources again, and the submitter has a new private link.',
 };
 const asValues = (r: Research): Partial<ResearchInput> => ({
   ...r, time_commitment: r.time_commitment ?? '', compensation_details: r.compensation_details ?? '',
@@ -174,6 +188,23 @@ const asValues = (r: Research): Partial<ResearchInput> => ({
           <form method="post" class="inline-form">
             <input type="hidden" name="action" value="unlist" /><input type="hidden" name="id" value={r.id} />
             <button type="submit" class="button secondary small" aria-label={`Take down ${r.title}`}>Take down</button>
+          </form>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section aria-labelledby="down-h">
+    <h2 id="down-h">Taken down or withdrawn ({takenDown.length})</h2>
+    <p class="muted">Studies taken down here or withdrawn by their submitter, until their deadline passes. Putting one back up emails the submitter a new private link.</p>
+    {takenDown.length === 0 && <p class="muted">Nothing taken down.</p>}
+    <ul class="content-list">
+      {takenDown.map((r) => (
+        <li>
+          {r.title} <span class="muted">· {formatDeadline(r.deadline)}</span>
+          <form method="post" class="inline-form">
+            <input type="hidden" name="action" value="relist" /><input type="hidden" name="id" value={r.id} />
+            <button type="submit" class="button secondary small" aria-label={`Put back up ${r.title}`}>Put back up</button>
           </form>
         </li>
       ))}
