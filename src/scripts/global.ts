@@ -1,35 +1,12 @@
-/** Runs on every page: demo banner, header sign-in state, menu, flash messages. */
+/** Runs on every page: header sign-in state, menu, flash messages. */
 import { esc } from '../lib/escape';
 import { href } from '../lib/paths';
 import './copy-email';
-import { canEditClub, forgetClubUndo, getClub, getSession, isAnyAdmin, resetDemo, setFlash, signIn, signOut, takeClubUndo, takeFlash, undoClubSave } from '../lib/store';
+import { canEditClub, forgetClubUndo, getClub, getSession, isAnyAdmin, setFlash, signOut, takeClubUndo, takeFlash, undoClubSave } from '../lib/store';
 
 document.documentElement.classList.add('js');
 
 const session = getSession();
-
-// Demo persona switcher
-const select = document.getElementById('persona-select') as HTMLSelectElement | null;
-// Signed in for real: the persona switcher would only confuse, so hide it.
-if (session?.real) (select?.closest('.demo-controls') as HTMLElement | null)?.setAttribute('hidden', '');
-if (select && !session?.real) {
-  select.value = session?.email ?? '';
-  if (session && select.value !== session.email) {
-    const opt = new Option(`Signed in as ${session.email}`, session.email);
-    select.add(opt, 1);
-    select.value = session.email;
-  }
-  select.addEventListener('change', () => {
-    if (select.value) signIn(select.value);
-    else signOut();
-    window.location.reload();
-  });
-}
-
-document.getElementById('reset-demo')?.addEventListener('click', () => {
-  resetDemo();
-  window.location.href = href('/');
-});
 
 /** The header links the server chose for a real sign-in (src/lib/nav.ts). */
 function realNav(): { clubs: { slug: string; name: string }[]; admin: boolean } {

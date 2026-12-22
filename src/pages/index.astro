@@ -81,8 +81,4 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
     <Fragment set:html={instagramCardHtml(COUNCIL_INSTAGRAM, instagramEmbed)} />
   </section>
 
-  <section class="notice" aria-labelledby="try-h">
-    <h2 id="try-h">Trying the demo</h2>
-    <p>Use <strong>Demo persona</strong> in the yellow banner to switch between a student, a club exec, Facilities Assistance, a page editor and the IT Director, or <a href={href('/login/')}>sign in</a> with any sample <code>@meds.uwo.ca</code> address. <strong>Reset demo</strong> puts everything back.</p>
-  </section>
 </Base>
