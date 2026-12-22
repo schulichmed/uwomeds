@@ -1,0 +1,58 @@
+# Copy a club's old task board (an OSM/CMWIM-style Apps Script board) onto its board on
+# uwomeds.com, run by hand from the Actions tab (Noor, 2026-12-22). The board data is fetched
+# here at run time and never committed or printed: it names club members. Safe to re-run: it
+# only adds initiatives and tasks that aren't on the board yet, in one transaction.
+name: Club board import
+
+on:
+  workflow_dispatch:
+    inputs:
+      club_slug:
+        description: Club slug on uwomeds.com (from /clubs/<slug>/)
+        required: true
+        default: free-open-source-medicine-club
+      source_url:
+        description: The old board's Apps Script /exec URL
+        required: true
+      academic_year:
+        description: Academic year on the board (YYYY-YY)
+        required: true
+        default: 2026-27
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the old board
+        env:
+          SRC: ${{ inputs.source_url }}
+        run: |
+          set -euo pipefail
+          case "$SRC" in https://script.google.com/macros/s/*/exec) ;; *) echo "::error::source_url must be an Apps Script /exec URL"; exit 1;; esac
+          curl -fsSL "$SRC" -o "$RUNNER_TEMP/board.json"
+          jq -e '.tasks | type == "array"' "$RUNNER_TEMP/board.json" >/dev/null
+      - name: Write the import
+        env:
+          SLUG: ${{ inputs.club_slug }}
+          YEAR: ${{ inputs.academic_year }}
+        run: node scripts/club-board-import-sql.mjs "$RUNNER_TEMP/board.json" "$SLUG" "$YEAR" > "$RUNNER_TEMP/import.sql"
+      - name: Import into the club's board
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          pooler=$(curl -fsS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$SUPABASE_PROJECT_REF/config/database/pooler")
+          host=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].db_host // .[0].db_host' <<<"$pooler")
+          user=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].db_user // .[0].db_user' <<<"$pooler")
+          pass=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::$pass"
+          test -n "$host" && test "$host" != null
+          command -v psql >/dev/null || sudo apt-get install -y -qq postgresql-client
+          psql "postgresql://$user:$pass@$host:5432/postgres" -v ON_ERROR_STOP=1 -q -f "$RUNNER_TEMP/import.sql" | tail -3
+          rm -f "$RUNNER_TEMP/board.json" "$RUNNER_TEMP/import.sql"
