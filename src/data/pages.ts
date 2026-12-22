@@ -34,10 +34,6 @@ export const COUNCIL_PAGES: CouncilPage[] = [
     title: 'Academic Resources',
     body: `Here you will find several academic resources that may be helpful to you including current research opportunities available with who to contact.
 
-## Current Research Opportunities
-- [Open Spreadsheet in Fullscreen](https://docs.google.com/spreadsheets/d/e/2PACX-1vQCOzcYMyVEhsZ2bNtlQT0zX3MgVCG6ZsiBrwyRTqP1qwQamrOuZVfSV_gEozj9ce7zdhsADM-g0hlh/pubhtml)
-- [Submit Request for Research Participants](https://docs.google.com/forms/d/e/1FAIpQLSdtRgwXrbZDwNK_QPFZOeVrvAlPAYQY4XnXJQJejtH9T3zvGg/viewform)
-
 ## Academic Notes
 - [Pre-Clerkship](https://drive.google.com/drive/folders/1Dn4awPOxOo0gqo8yoCTwYPSEZkyJxXqh?usp=sharing)
 - [Clerkship](https://drive.google.com/drive/folders/1CCdpY_8GZrO0QF6XAr5WA3Adqa4gpTGY?usp=sharing)
@@ -72,6 +68,37 @@ export const COUNCIL_PAGES: CouncilPage[] = [
 - [Isabel Symptom Checker](http://symptomchecker.isabelhealthcare.com/)
 - [Canadian Specialty Profiles](https://www.cma.ca/En/Pages/specialty-profiles.aspx)
 - [CPR Seminar Series](http://www.schulich.uwo.ca/gradstudies/current_students/Researchers%20Seminar%20Series/index.html)`,
+  },
+  {
+    slug: 'health-and-dental-plan',
+    title: 'Health and Dental Plan',
+    body: `Schulich medical students have the same health and dental plan as Western undergraduates: the USC's PurpleCARE plan. Full-time students are enrolled automatically, and the fee is part of your tuition and ancillary fees.
+
+The USC's page has the full details, the benefits booklet and the latest dates: [westernusc.ca/services/health-plan](https://westernusc.ca/services/health-plan/).
+
+## What it covers
+
+- **Health:** prescription drugs, health care practitioners and travel coverage.
+- **Dental:** coverage that adds to provincial care.
+- **Virtual care:** 24/7 virtual medical care and the Student Assistance Program, a free and confidential mental health and wellness service. [Open virtual care](https://wu-usc-purplecare.alumo.ca/).
+
+Coverage amounts and limits are in the benefits booklet on the [plan's benefits site](https://www.mystudentplan.ca/purplecare/en/home).
+
+## Making a claim
+
+1. Register once on the [claims platform](https://students.onlineclaimsaccess.net/en/register). It works on the web or in the app.
+2. Submit claims there. If your provider isn't listed, scroll down and choose "Skip".
+3. Need a plan card for a pharmacy or dentist? Use the [card generator](https://www.mystudentplan.ca/purplecare/en/card-generator). Your certificate number is your student number.
+
+## Opting out
+
+If you already have comparable coverage, for example through a parent's or partner's plan, you can opt out of the health plan, the dental plan, or both. The deadline is in September each year. Check [Your Fees](https://westernusc.ca/your-fees/) on the USC site for this year's date.
+
+Students who have dental coverage through the student plan aren't eligible for the Canadian Dental Care Plan, even if they opt out.
+
+## Questions
+
+The USC Student Benefits Plan Office: [healthdental@westernusc.ca](mailto:healthdental@westernusc.ca), UCC Room 77C, 519-661-2111 ext. 82201.`,
   },
   {
     slug: 'research-from-home',
@@ -120,14 +147,17 @@ For nearly 35 years, the team at Zavitz Insurance has been providing diverse and
   },
 ];
 
-/** The live Documents page (uwomeds.com/council-2/). */
+/** The live Documents page (uwomeds.com/council-2/). The files are copied into
+ *  public/documents/ so the links keep working after the switch-over. */
 export const DOCUMENTS = [
   {
+    slug: 'hippocratic-council-constitution',
     title: 'Hippocratic Council Constitution',
-    url: 'https://uwomeds.com/wp-content/uploads/2022/08/Hippocratic-Council-Constitution.docx',
+    url: '/documents/hippocratic-council-constitution.docx',
   },
   {
+    slug: 'class-council-terms-of-reference',
     title: 'Class Council - Terms of Reference',
-    url: 'https://uwomeds.com/wp-content/uploads/2022/08/Class-Council-ToR.docx',
+    url: '/documents/class-council-terms-of-reference.docx',
   },
 ];

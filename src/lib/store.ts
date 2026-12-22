@@ -5,11 +5,10 @@
  *
  * In the real build each function here becomes a Supabase query or an /api route.
  */
-import { SAMPLE_BOOKINGS, SAMPLE_EVENTS } from '../data/bookings';
 import { CLUBS } from '../data/clubs';
 import { COUNCIL_PAGES } from '../data/pages';
 import { PERSONAS } from '../data/people';
-import type { Booking, CalendarEvent, Club, ClubExec, PageVersion, Role, RosterRow, Session } from './types';
+import type { Club, ClubExec, PageVersion, Role, RosterRow, Session } from './types';
 
 // v2: real club slugs replaced the sample ones, so v1 data is ignored.
 const PREFIX = 'uwomeds-demo:v2:';
@@ -17,13 +16,11 @@ const KEY = {
   session: `${PREFIX}session`,
   pendingSignIn: `${PREFIX}pending-sign-in`,
   clubs: `${PREFIX}clubs`,
-  bookings: `${PREFIX}bookings`,
   pages: `${PREFIX}pages`,
   reportCounter: `${PREFIX}report-counter`,
   roster: `${PREFIX}roster`,
   flash: `${PREFIX}flash`,
   clubUndo: `${PREFIX}club-undo`,
-  bookingUndo: `${PREFIX}booking-undo`,
 };
 
 function read<T>(key: string, fallback: T): T {
@@ -67,7 +64,23 @@ export function resetDemo(): void {
 
 /* ---------- Session and roles ---------- */
 
+/** The email from the real sign-in's display cookie (set by /login/code and /login/confirm). */
+function realSignInEmail(): string | null {
+  try {
+    const m = /(?:^|;\s*)uwomeds_who=([^;]*)/.exec(document.cookie);
+    return m ? decodeURIComponent(m[1]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A real sign-in wins; otherwise the demo persona (sample data, this browser only). */
 export function getSession(): Session | null {
+  const email = realSignInEmail();
+  if (email) {
+    const info = roleForEmail(email);
+    return { email, name: info.name, role: info.role, clubSlug: info.clubSlug, real: true };
+  }
   return read<Session | null>(KEY.session, null);
 }
 
@@ -240,66 +253,6 @@ export function applyRoster(rows: RosterRow[]): { clubs: number; execs: number; 
     saveClub({ ...club, execs });
   });
   return { clubs: slugs.size, execs: rows.length, undo };
-}
-
-/* ---------- Bookings ---------- */
-
-export function listBookings(): Booking[] {
-  return read<Booking[]>(KEY.bookings, SAMPLE_BOOKINGS);
-}
-
-export function addBooking(booking: Booking): boolean {
-  return write(KEY.bookings, [...listBookings(), booking]);
-}
-
-export function decideBooking(id: string, decision: 'approved' | 'declined', note: string, by: string): Booking | null {
-  const bookings = listBookings();
-  const b = bookings.find((x) => x.id === id);
-  if (!b) return null;
-  // Deciding again leaves one calendar entry: the calendar is derived from status.
-  write(KEY.bookingUndo, { ...b });
-  b.status = decision;
-  b.decisionNote = note;
-  b.decidedBy = by;
-  b.decidedAt = new Date().toISOString();
-  write(KEY.bookings, bookings);
-  return b;
-}
-
-/** Undo the most recent approve or decline: the booking goes back to how it was. */
-export function undoLastDecision(): Booking | null {
-  const prev = read<Booking | null>(KEY.bookingUndo, null);
-  if (!prev) return null;
-  const bookings = listBookings().map((x) => (x.id === prev.id ? prev : x));
-  write(KEY.bookings, bookings);
-  remove(KEY.bookingUndo);
-  return prev;
-}
-
-export function nextBookingId(): string {
-  return `b-${Date.now().toString(36)}`;
-}
-
-/* ---------- Events calendar ---------- */
-
-export interface CalendarEntry extends CalendarEvent {
-  fromBooking: boolean;
-}
-
-export function calendarEntries(): CalendarEntry[] {
-  const fromBookings: CalendarEntry[] = listBookings()
-    .filter((b) => b.status === 'approved' && b.requestType !== 'cancellation')
-    .map((b) => ({
-      title: b.eventTitle,
-      startsAt: b.startsAt,
-      endsAt: b.endsAt,
-      location: [b.londonRoom, b.windsorRoom, b.videoConference ? 'Zoom' : ''].filter(Boolean).join(' · '),
-      campus: b.campus,
-      fromBooking: true,
-    }));
-  return [...SAMPLE_EVENTS.map((e) => ({ ...e, fromBooking: false })), ...fromBookings].sort((a, b) =>
-    a.startsAt.localeCompare(b.startsAt),
-  );
 }
 
 /* ---------- Council pages (versioned) ---------- */

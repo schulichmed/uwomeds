@@ -1,40 +1,98 @@
 ---
+// The contact form (plan Task 13). Emails the council's "Contact form" list (or the IT Director
+// when it's empty) with the message text, reply-to set to the sender. Nothing is stored.
+// Cloudflare Turnstile checks for spam; until its keys exist the form points to email instead.
+export const prerender = false;
 import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
 import PrivacyNotice from '../components/PrivacyNotice.astro';
 import { IT_CONTACT } from '../data/people';
+import { sendMail } from '../lib/mail';
+import { createServerClient } from '../lib/supabase';
+import { turnstileSiteKey, verifyTurnstile } from '../lib/turnstile';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime?.env;
+const siteKey = turnstileSiteKey(env);
+const ready = !!siteKey && !!env?.TURNSTILE_SECRET_KEY;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_MESSAGE = 5000;
+const values = { name: '', email: '', message: '' };
+const fieldErrors: Partial<Record<keyof typeof values, string>> = {};
+let problem = '';
+
+if (Astro.request.method === 'POST' && ready) {
+  const form = await Astro.request.formData();
+  values.name = String(form.get('name') ?? '').trim().slice(0, 200);
+  values.email = String(form.get('email') ?? '').replace(/\s+/g, '').slice(0, 254);
+  values.message = String(form.get('message') ?? '').replace(/\r\n/g, '\n').trim();
+  if (!values.name) fieldErrors.name = 'Enter your name.';
+  if (!EMAIL.test(values.email)) fieldErrors.email = 'Enter your email, so the council can reply.';
+  if (!values.message) fieldErrors.message = 'Write a message.';
+  else if (values.message.length > MAX_MESSAGE) fieldErrors.message = `Keep the message to ${MAX_MESSAGE} characters or fewer.`;
+
+  if (!Object.keys(fieldErrors).length) {
+    const human = await verifyTurnstile(env, String(form.get('cf-turnstile-response') ?? ''), Astro.request.headers.get('CF-Connecting-IP'));
+    if (!human) problem = "We couldn't confirm you're not a robot. Please try again.";
+    else {
+      try {
+        const supabase = createServerClient(Astro);
+        const { data } = (await supabase?.rpc('contact_recipients')) ?? { data: null };
+        const listed = ((data as string[] | null) ?? []).filter(Boolean);
+        await sendMail(env ?? {}, {
+          to: listed.length ? listed : [IT_CONTACT],
+          subject: `[Contact form] Message from ${values.name.replace(/[\r\n]+/g, ' ')}`,
+          text: `From: ${values.name} <${values.email}>\n\n${values.message}\n\nSent from the contact form on uwomeds.com. Reply to this email to answer.`,
+          replyTo: values.email,
+        });
+        return Astro.redirect('/contact/?sent=1', 303);
+      } catch (err) {
+        console.error('contact', err instanceof Error ? err.message : err);
+        problem = `Your message couldn't be sent. Please try again, or email ${IT_CONTACT}.`;
+      }
+    }
+  }
+}
+const sent = Astro.url.searchParams.get('sent') === '1';
+const MAP = 'https://maps.google.com/maps?q=Western%20University&t=m&z=14&output=embed&iwloc=near';
 ---
 <Base title="Contact">
-  <div id="contact-root">
-    <PageHead title="Contact" lead="Questions for the Hippocratic Council." />
-    <form id="contact-form" class="stack" novalidate>
-      <div class="field"><label for="name">Your name</label><input type="text" id="name" autocomplete="name" /></div>
-      <div class="field"><label for="email">Your email</label><input type="email" id="email" autocomplete="email" /></div>
-      <div class="field" id="f-message">
-        <label for="message">Message</label>
-        <textarea id="message" aria-describedby="message-error"></textarea>
-        <p class="error" id="message-error" hidden>Write a message.</p>
+  <PageHead title="Contact" lead="Questions for the Hippocratic Council." />
+  {sent ? (
+    <div class="notice" role="status">
+      <h2>Thanks, we'll be in touch.</h2>
+      <p>Your message went to the council by email. It isn't stored on the site.</p>
+    </div>
+  ) : !ready ? (
+    <p class="notice">The contact form isn't switched on yet. Email the council at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+  ) : (
+    <form method="post" class="stack" novalidate>
+      {problem && <p class="error-summary" role="alert">{problem}</p>}
+      <div class:list={['field', { 'has-error': fieldErrors.name }]}>
+        <label for="name">Your name</label>
+        <input type="text" id="name" name="name" autocomplete="name" maxlength="200" value={values.name} aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={fieldErrors.name ? 'name-error' : undefined} />
+        {fieldErrors.name && <p class="error" id="name-error">{fieldErrors.name}</p>}
       </div>
+      <div class:list={['field', { 'has-error': fieldErrors.email }]}>
+        <label for="email">Your email</label>
+        <input type="email" id="email" name="email" autocomplete="email" maxlength="254" value={values.email} aria-invalid={fieldErrors.email ? 'true' : undefined} aria-describedby={fieldErrors.email ? 'email-error' : undefined} />
+        {fieldErrors.email && <p class="error" id="email-error">{fieldErrors.email}</p>}
+      </div>
+      <div class:list={['field', { 'has-error': fieldErrors.message }]}>
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="6" aria-invalid={fieldErrors.message ? 'true' : undefined} aria-describedby={fieldErrors.message ? 'message-error' : undefined}>{values.message}</textarea>
+        {fieldErrors.message && <p class="error" id="message-error">{fieldErrors.message}</p>}
+      </div>
+      <div class="cf-turnstile" data-sitekey={siteKey}></div>
       <PrivacyNotice contact={IT_CONTACT} />
       <button class="button" type="submit">Send message</button>
     </form>
-  </div>
+  )}
+  <section aria-labelledby="map-h">
+    <h2 id="map-h">Find us</h2>
+    <iframe class="map" title="Map of Western University" src={MAP} loading="lazy" referrerpolicy="no-referrer-when-downgrade" width="600" height="360"></iframe>
+  </section>
+  {ready && !sent && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </Base>
 
-<script>
-  const form = document.getElementById('contact-form') as HTMLFormElement;
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const msg = document.getElementById('message') as HTMLTextAreaElement;
-    if (!msg.value.trim()) {
-      (document.getElementById('message-error') as HTMLElement).hidden = false;
-      msg.setAttribute('aria-invalid', 'true');
-      document.getElementById('f-message')?.classList.add('has-error');
-      msg.focus();
-      return;
-    }
-    const root = document.getElementById('contact-root') as HTMLElement;
-    root.innerHTML = '<h1 tabindex="-1">Thanks, message sent</h1><p class="demo-note">Demo: nothing was sent. On the real site this goes to the council by email and is not stored.</p>';
-    (root.querySelector('h1') as HTMLElement).focus();
-  });
-</script>

@@ -1,0 +1,52 @@
+---
+// A saved club budget, read-only: the club's answers, each event with its cost lines, and the
+// other requests. Used on the club's budget page once sent, and on /admin/budgets/.
+import { budgetTotals, formatMoney, type BudgetData } from '../lib/budget';
+
+interface Props { budget: BudgetData; level?: 2 | 3 }
+const { budget, level = 2 } = Astro.props;
+const H = level === 2 ? 'h2' : 'h3';
+const totals = budgetTotals(budget);
+---
+<H>Club</H>
+<dl class="budget-dl">
+  <dt>Club name</dt><dd>{budget.club_name}</dd>
+  <dt>Short description</dt><dd>{budget.short_description || 'None'}</dd>
+  <dt>Long description</dt><dd class="prewrap">{budget.long_description || 'None'}</dd>
+  <dt>Execs</dt><dd>{budget.execs.length ? <ul class="plain">{budget.execs.map((e) => <li>{e.name}, {e.email}</li>)}</ul> : 'None'}</dd>
+  <dt>Club fees</dt><dd>{budget.club_fees || 'None'}</dd>
+</dl>
+
+{budget.events.map((e, i) => (
+  <section class="panel">
+    <H>Event {i + 1}: {e.name || 'No name yet'}</H>
+    <dl class="budget-dl">
+      <dt>Date</dt><dd>{e.date || 'Not given'}</dd>
+      <dt>Location</dt><dd>{e.location || 'Not given'}</dd>
+      <dt>Expected attendance</dt><dd>London {e.london || 'not given'}, Windsor {e.windsor || 'not given'}</dd>
+      {e.description && <><dt>Description</dt><dd class="prewrap">{e.description}</dd></>}
+    </dl>
+    {e.lines.length > 0 && (
+      <div class="budget-scroll">
+        <table class="budget-table">
+          <thead><tr><th scope="col">Item</th><th scope="col">Cost per item</th><th scope="col" class="num">Total</th></tr></thead>
+          <tbody>{e.lines.map((l) => <tr><td>{l.item}</td><td>{l.cost}</td><td class="num">{l.total === null ? '' : formatMoney(l.total)}</td></tr>)}</tbody>
+          <tfoot><tr><th scope="row" colspan="2">Event total</th><td class="num">{formatMoney(totals.events[i])}</td></tr></tfoot>
+        </table>
+      </div>
+    )}
+  </section>
+))}
+{budget.misc.length > 0 && (
+  <section class="panel">
+    <H>Other requests</H>
+    <div class="budget-scroll">
+      <table class="budget-table">
+        <thead><tr><th scope="col">Item</th><th scope="col">Number needed</th><th scope="col">Cost per item</th><th scope="col">Justification</th><th scope="col" class="num">Total</th></tr></thead>
+        <tbody>{budget.misc.map((m) => <tr><td>{m.item}</td><td>{m.quantity}</td><td>{m.cost}</td><td class="prewrap">{m.justification}</td><td class="num">{m.total === null ? '' : formatMoney(m.total)}</td></tr>)}</tbody>
+        <tfoot><tr><th scope="row" colspan="4">Other requests total</th><td class="num">{formatMoney(totals.misc)}</td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+)}
+{budget.events.length === 0 && budget.misc.length === 0 && <p class="muted">No events or other requests yet.</p>}

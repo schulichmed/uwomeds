@@ -33,43 +33,8 @@ export interface Session {
   name: string;
   role: Role;
   clubSlug?: string;
-}
-
-export type BookingStatus = 'pending' | 'approved' | 'declined';
-
-export interface Booking {
-  id: string;
-  requesterName: string;
-  requesterEmail: string;
-  requestType: 'new' | 'reschedule' | 'cancellation';
-  eventTitle: string;
-  promoDescription: string;
-  publicDescription: string;
-  startsAt: string; // local Toronto time, YYYY-MM-DDTHH:mm
-  endsAt: string;
-  yearsTargeted: number[];
-  eventType: 'in_person' | 'zoom_only';
-  campus: BookingCampus;
-  videoConference: boolean;
-  zoomLink: string;
-  londonRoom: string;
-  windsorRoom: string;
-  attendeesLondon: number | null;
-  attendeesWindsor: number | null;
-  privateNotes: string;
-  status: BookingStatus;
-  decisionNote: string;
-  decidedBy: string;
-  decidedAt: string;
-  createdAt: string;
-}
-
-export interface CalendarEvent {
-  title: string;
-  startsAt: string; // local, YYYY-MM-DDTHH:mm
-  endsAt: string;
-  location: string;
-  campus: BookingCampus;
+  /** True for a real Supabase sign-in (not a demo persona). */
+  real?: boolean;
 }
 
 /** One row of the exec roster the Community Relations Director uploads. */

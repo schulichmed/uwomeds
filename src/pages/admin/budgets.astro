@@ -1,0 +1,152 @@
+---
+// Club budgets for the VP Finance (finance_admin) and the IT Director (Noor, 2026-12-21): this
+// year's budget from every club, the totals, and for each one a status, the allocated amount
+// and a note to the club. Clubs that haven't sent one are listed too. The CSV export is for
+// finance's own spreadsheet. Clubs see their own budget and allocation on their budget page.
+export const prerender = false;
+import AdminNav from '../../components/AdminNav.astro';
+import BudgetView from '../../components/BudgetView.astro';
+import Base from '../../layouts/Base.astro';
+import { requireRole } from '../../lib/auth';
+import { STATUS_LABEL, formatMoney, parseMoney, type BudgetStatus } from '../../lib/budget';
+import { loadBudgets, statusText, summarise, yearParam, type ClubBudget } from '../../lib/budget-admin';
+import { academicYear } from '../../lib/club-forms';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'finance_admin', 'site_admin');
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+const thisYear = academicYear();
+const year = yearParam(Astro.url.searchParams.get('year'), thisYear);
+const pick = Astro.url.searchParams.get('club') ?? '';
+const REVIEW: readonly [BudgetStatus, string][] = [
+  ['submitted', 'Sent, not decided yet'],
+  ['allocated', 'Allocated'],
+  ['declined', 'Not funded'],
+  ['draft', 'Open it again for the club to change'],
+];
+
+let problem = '';
+let posted: { status: string; allocated: string; note: string } | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = String(form.get('id') ?? '');
+  const slug = String(form.get('slug') ?? '').replace(/[^a-z0-9-]/g, '');
+  posted = { status: String(form.get('status') ?? ''), allocated: String(form.get('allocated') ?? '').trim(), note: String(form.get('note') ?? '').trim() };
+  const amount = parseMoney(posted.allocated);
+  if (amount !== null && Number.isNaN(amount)) problem = 'Write the allocated amount in dollars, like 450 or 99.50.';
+  else if (posted.status === 'allocated' && amount === null) problem = 'Give the allocated amount, or choose another status.';
+  else if (posted.note.length > 2000) problem = 'The note can be at most 2000 characters.';
+  else {
+    const { error } = await supabase.rpc('review_club_budget', { p_id: id, p_status: posted.status, p_allocated: amount, p_note: posted.note });
+    if (error) {
+      console.error('budget review', error.code, error.message);
+      problem = error.code === '55000' ? "This budget hasn't been sent yet." : "That couldn't be saved. Please try again.";
+    } else {
+      return Astro.redirect(`/admin/budgets/?year=${year}&club=${slug}&done=saved#review`, 303);
+    }
+  }
+  Astro.response.status = 400;
+}
+
+let rows: ClubBudget[] = [];
+try {
+  rows = await loadBudgets(supabase, year);
+} catch (err) {
+  console.error(err);
+  problem ||= "This page couldn't load. Please try again in a minute.";
+  Astro.response.status = 503;
+}
+const sum = summarise(rows);
+const picked = pick ? rows.find((r) => r.club.slug === pick) ?? null : null;
+const done = Astro.url.searchParams.get('done') === 'saved';
+const years = [thisYear, ...[1, 2, 3].map((k) => { const s = Number(thisYear.slice(0, 4)) - k; return `${s}-${String((s + 1) % 100).padStart(2, '0')}`; })];
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium' });
+const money = (n: number | null | undefined) => (n === null || n === undefined ? '' : formatMoney(Number(n)));
+---
+<Base title="Club budgets">
+  <AdminNav current="budgets" />
+  <h1>Club budgets</h1>
+  <p class="lead">Each club's budget for {year}. Set what each club gets and leave them a note; the club sees both on its budget page.</p>
+  {done && <p class="flash" role="status">Saved. The club sees it on its budget page.</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  <form method="get" class="button-row">
+    <label for="year" class="label">Academic year</label>
+    <select id="year" name="year" class="year-select">{years.map((y) => <option value={y} selected={y === year}>{y}</option>)}</select>
+    <button class="button secondary small" type="submit">Show</button>
+    <a class="button secondary small" href={`/admin/budgets/export/?year=${year}`}>Download CSV (one row per club)</a>
+    <a class="button secondary small" href={`/admin/budgets/export/?year=${year}&lines=1`}>Download CSV (every cost line)</a>
+  </form>
+
+  <dl class="budget-dl panel budget-summary" data-testid="budget-summary">
+    <dt>Sent</dt><dd>{sum.sent} of {sum.clubs} clubs{sum.waiting > 0 && `, ${sum.waiting} waiting for a decision`}</dd>
+    <dt>Total requested</dt><dd>{formatMoney(sum.requested)}</dd>
+    <dt>Total allocated</dt><dd>{formatMoney(sum.allocated)}</dd>
+  </dl>
+
+  {picked && (
+    <section class="panel" id="review" aria-labelledby="review-h">
+      <p class="muted"><a href={`/admin/budgets/?year=${year}`}>All clubs</a> / {picked.club.name}</p>
+      <h2 id="review-h">{picked.club.name}</h2>
+      {!picked.budget ? (
+        <p>This club hasn't started a budget for {year}.</p>
+      ) : (
+        <>
+          <dl class="budget-dl">
+            <dt>Status</dt><dd>{statusText(picked.budget)}</dd>
+            <dt>Total requested</dt><dd>{money(picked.budget.total_requested)}</dd>
+            {picked.budget.submitted_at && <><dt>Sent</dt><dd>{fmtDate(picked.budget.submitted_at)}{picked.budget.submitter_email && ` by ${picked.budget.submitter_email}`}</dd></>}
+          </dl>
+          {picked.budget.status === 'draft' ? (
+            <p class="notice">This is a draft the club hasn't sent yet. You can decide on it once they submit it.</p>
+          ) : (
+            <form method="post" class="stack budget-admin" aria-label={`Decision for ${picked.club.name}`}>
+              <input type="hidden" name="id" value={picked.budget.id} />
+              <input type="hidden" name="slug" value={picked.club.slug} />
+              <div class="field">
+                <label for="status">Status</label>
+                <select id="status" name="status">
+                  {REVIEW.map(([v, l]) => <option value={v} selected={(posted?.status ?? picked.budget!.status) === v}>{l}</option>)}
+                </select>
+              </div>
+              <div class="field">
+                <label for="allocated">Allocated ($)</label>
+                <input type="text" inputmode="decimal" id="allocated" name="allocated" maxlength={12}
+                  value={posted?.allocated ?? (picked.budget.allocated === null ? '' : String(picked.budget.allocated))} />
+              </div>
+              <div class="field">
+                <label for="note">Note to the club</label>
+                <span class="hint" id="note-hint">The club's execs see this on their budget page.</span>
+                <textarea id="note" name="note" rows={3} maxlength={2000} aria-describedby="note-hint">{posted?.note ?? picked.budget.finance_note}</textarea>
+              </div>
+              <button class="button" type="submit">Save decision</button>
+            </form>
+          )}
+          <BudgetView budget={picked.budget.data} level={3} />
+        </>
+      )}
+    </section>
+  )}
+
+  <div class="budget-scroll">
+    <table class="admin-table budget-admin">
+      <caption class="visually-hidden">Club budgets for {year}</caption>
+      <thead><tr><th scope="col">Club</th><th scope="col">Status</th><th scope="col" class="num">Requested</th><th scope="col" class="num">Allocated</th></tr></thead>
+      <tbody>
+        {rows.map(({ club, budget }) => (
+          <tr>
+            <th scope="row"><a href={`/admin/budgets/?year=${year}&club=${club.slug}#review`}>{club.name}</a></th>
+            <td>{statusText(budget)}</td>
+            <td class="num">{budget && budget.status !== 'draft' ? money(budget.total_requested) : ''}</td>
+            <td class="num">{budget?.status === 'allocated' ? money(budget.allocated) : budget?.status === 'declined' ? '$0' : ''}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted">Statuses: {Object.values(STATUS_LABEL).join('; ')}.</p>
+</Base>

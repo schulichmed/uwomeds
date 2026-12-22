@@ -1,0 +1,48 @@
+---
+// The admin pages' own menu (plan Task 7). Shows only what the signed-in role can open.
+// For booking admins and the IT Director it also shows the red warning while a campus's
+// booking list has no address (plan Task 8): those requests are saved but nobody is emailed.
+import { createServerClient } from '../lib/supabase';
+import { EXPORT_ROLES } from '../lib/export';
+import { emptyBookingLists, RECIPIENT_LISTS, type RecipientRow } from '../lib/recipients';
+
+interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'calendar' | 'recipients' | 'people' | 'elections' | 'budgets' | 'export' }
+const { current } = Astro.props;
+const role = Astro.locals.role;
+const items = [
+  { id: 'home', label: 'Admin home', url: '/admin/', show: true },
+  { id: 'clubs', label: 'Clubs and exec roster', url: '/admin/clubs/', show: role === 'community_admin' || role === 'site_admin' },
+  { id: 'club-forms', label: 'Club forms', url: '/admin/club-forms/', show: role === 'community_admin' || role === 'site_admin' },
+  { id: 'pages', label: 'Edit the site', url: '/edit/', show: role === 'page_editor' || role === 'site_admin' },
+  { id: 'bookings', label: 'Bookings', url: '/admin/bookings/', show: role === 'booking_admin' || role === 'site_admin' },
+  { id: 'calendar', label: 'Events calendar', url: '/admin/calendar/', show: role === 'calendar_editor' || role === 'page_editor' || role === 'site_admin' },
+  { id: 'recipients', label: 'Email recipients', url: '/admin/recipients/', show: role === 'site_admin' },
+  { id: 'people', label: 'People', url: '/admin/people/', show: role === 'site_admin' },
+  { id: 'research', label: 'Research opportunities', url: '/admin/research/', show: role === 'research_editor' || role === 'page_editor' || role === 'site_admin' },
+  { id: 'budgets', label: 'Budgets', url: '/admin/budgets/', show: role === 'finance_admin' || role === 'site_admin' },
+  { id: 'elections', label: 'Elections', url: '/admin/elections/', show: role === 'elections_manager' },
+  { id: 'export', label: 'Export', url: '/admin/export/', show: !!role && EXPORT_ROLES.includes(role) },
+].filter((i) => i.show);
+
+let empty: string[] = [];
+if (role === 'booking_admin' || role === 'site_admin') {
+  const supabase = createServerClient(Astro);
+  const { data, error } = (await supabase?.from('notification_recipients').select('list, email')) ?? { data: null, error: null };
+  if (!error && data) {
+    empty = emptyBookingLists(data as RecipientRow[]).map((id) => RECIPIENT_LISTS.find((l) => l.id === id)?.label ?? id);
+  }
+}
+---
+<nav class="admin-nav" aria-label="Admin">
+  <ul>
+    {items.map((i) => <li><a href={i.url} aria-current={i.id === current ? 'page' : undefined}>{i.label}</a></li>)}
+  </ul>
+</nav>
+{empty.length > 0 && (
+  <div class="error-summary" data-testid="recipient-warning">
+    <strong>Nobody is emailed about new booking requests for: {empty.join(', ')}.</strong>
+    {role === 'site_admin'
+      ? <> The requests are still saved. <a href="/admin/recipients/">Add an address</a>.</>
+      : <> The requests are still saved. Ask the IT Director (hippoit@uwo.ca) to add an address.</>}
+  </div>
+)}

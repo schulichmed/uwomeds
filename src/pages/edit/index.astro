@@ -1,0 +1,40 @@
+---
+// Page editing home (plan Task 16): what page editors can change on the site.
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import { requireRole } from '../../lib/auth';
+import { COLLECTIONS } from '../../lib/content-edit';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'page_editor', 'site_admin');
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+const { data, error } = await supabase.from('content_items').select('slug, data').eq('collection', 'page').order('position').order('slug');
+if (error) console.error('edit index', error.code, error.message);
+const pages = (data ?? []) as { slug: string; data: { title?: string } }[];
+---
+<Base title="Edit the site">
+  <p class="muted"><a href="/admin/">Admin</a> / Edit the site</p>
+  <h1>Edit the site</h1>
+  <p class="lead">Changes show on the site as soon as you save. Every save keeps the earlier version, so you can restore it from History.</p>
+
+  <section aria-labelledby="pages-h">
+    <h2 id="pages-h">Council pages</h2>
+    {error && <p class="error-summary" role="alert">The pages couldn't load. Please try again in a minute.</p>}
+    <ul class="content-list">
+      {pages.map((p) => <li><a href={`/edit/page/${p.slug}/`}>{p.data.title ?? p.slug}</a></li>)}
+    </ul>
+    {Astro.locals.role === 'site_admin' && <p><a href="/edit/page/">Add or delete a menu page</a></p>}
+  </section>
+
+  <section aria-labelledby="lists-h">
+    <h2 id="lists-h">Lists</h2>
+    <ul class="content-list">
+      <li><a href="/edit/council/">{COLLECTIONS.council.label}</a></li>
+      <li><a href="/edit/document/">{COLLECTIONS.document.label}</a></li>
+    </ul>
+  </section>
+</Base>

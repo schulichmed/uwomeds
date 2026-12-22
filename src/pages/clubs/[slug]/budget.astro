@@ -1,0 +1,301 @@
+---
+// The yearly club budget (Noor, 2026-12-21): the council's "Clubs Budget and Update Requests"
+// spreadsheet as a form. A club's execs (and club admins) fill it in, save drafts, and submit it
+// to the VP Finance, who allocates an amount on /admin/budgets/. Once sent it is read-only here,
+// with its status. Totals add up as you type (src/scripts/budget.ts); the database adds them up
+// again. The "budget" list gets a link only. Reimbursements stay in the finance team's form.
+export const prerender = false;
+import BudgetView from '../../../components/BudgetView.astro';
+import FormText from '../../../components/FormText.astro';
+import PageHead from '../../../components/PageHead.astro';
+import Base from '../../../layouts/Base.astro';
+import { IT_CONTACT } from '../../../data/people';
+import { requireUser } from '../../../lib/auth';
+import {
+  MAX_EVENTS, MAX_LINES, MAX_MISC, STATUS_LABEL, budgetTotals, execsText, field, formTotals, formatMoney, fromRow, padForm,
+  readBudget, shortFrom, shownCounts, toForm, type BudgetForm, type BudgetStatus, type Errors,
+} from '../../../lib/budget';
+import { academicYear } from '../../../lib/club-forms';
+import { canEditClub } from '../../../lib/clubs';
+import { sendMail } from '../../../lib/mail';
+import { createServerClient } from '../../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+const supabase = createServerClient(Astro);
+const env = Astro.locals.runtime?.env;
+const slug = Astro.params.slug ?? '';
+const year = academicYear();
+
+const { data: clubRow } = supabase
+  ? await supabase.from('clubs').select('id, slug, name, description, archived').eq('slug', slug).maybeSingle()
+  : { data: null };
+const club = clubRow as { id: string; slug: string; name: string; description: string; archived: boolean } | null;
+if (!supabase || !club || club.archived) return new Response('Club not found', { status: 404 });
+const allowed = await canEditClub(supabase, club.id);
+
+interface Row {
+  id: string; status: BudgetStatus; total_requested: number; allocated: number | null; finance_note: string;
+  submitted_at: string | null; submitter_email: string; updated_at: string;
+  club_name: string; short_description: string; long_description: string; execs: unknown; events: unknown; misc: unknown; club_fees: string;
+}
+const loadRow = async () => {
+  const { data, error } = await supabase.from('club_budgets').select('*').eq('club_id', club.id).eq('academic_year', year).maybeSingle();
+  if (error) throw new Error(`budget: ${error.message}`);
+  return data as Row | null;
+};
+
+let row: Row | null = null;
+let form: BudgetForm | null = null;
+let errors: Errors = {};
+let problem = '';
+let extra: { event?: boolean; line?: number; misc?: boolean } = {};
+
+if (allowed) {
+  row = await loadRow();
+  if (Astro.request.method === 'POST' && (!row || row.status === 'draft')) {
+    const posted = await Astro.request.formData();
+    const action = String(posted.get('action') ?? 'draft');
+    const submit = action === 'submit';
+    const read = readBudget(posted, submit);
+    form = read.form;
+    if (action === 'add-event') extra = { event: true };
+    else if (action === 'add-misc') extra = { misc: true };
+    else if (/^add-line-[1-5]$/.test(action)) extra = { line: Number(action.slice(9)) };
+    else {
+      errors = read.errors;
+      if (!Object.keys(errors).length) {
+        const { data, error } = await supabase.rpc('save_club_budget', { p_club: club.id, p_data: read.data, p_submit: submit });
+        if (error) {
+          console.error('budget save', error.code, error.message);
+          problem = error.code === '55000'
+            ? 'This budget was already sent, so it can no longer change. Reload the page to see it.'
+            : error.code === '22023'
+              ? `${error.message[0].toUpperCase()}${error.message.slice(1)}.`
+              : `The budget couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+        } else {
+          if (submit) {
+            const to = ((data as { recipients?: string[] } | null)?.recipients ?? []).filter(Boolean);
+            try {
+              await sendMail(env ?? {}, {
+                to: to.length ? to : [IT_CONTACT],
+                subject: `Club budget: ${club.name.replace(/[\r\n]+/g, ' ')}`,
+                text: `A club sent its budget: ${Astro.url.origin}/admin/budgets/`,
+              });
+            } catch (err) {
+              console.error('budget mail', err instanceof Error ? err.message : err);
+            }
+          }
+          return Astro.redirect(`/clubs/${club.slug}/budget/?${submit ? 'sent' : 'saved'}=1`, 303);
+        }
+      } else {
+        problem = 'Please fix the highlighted answers.';
+      }
+      Astro.response.status = 400;
+    }
+  } else if (Astro.request.method === 'POST') {
+    problem = 'This budget was already sent, so it can no longer change.';
+    Astro.response.status = 409;
+  }
+
+  if (!form) {
+    if (row) form = toForm(fromRow(row));
+    else {
+      // A new budget starts from the club page: its name, description and shown execs.
+      const { data: execRows } = await supabase.from('club_execs').select('name, email').eq('club_id', club.id).order('position');
+      const execs = ((execRows ?? []) as { name: string; email: string | null }[]).filter((e) => e.email).map((e) => ({ name: e.name, email: e.email! }));
+      form = {
+        club_name: club.name, short_description: shortFrom(club.description), long_description: club.description,
+        execs: execsText(execs), events: [], misc: [], club_fees: '',
+      };
+    }
+  }
+} else {
+  Astro.response.status = 403;
+}
+
+const readOnly = !!row && row.status !== 'draft';
+const full = form ? padForm(form) : null;
+const shown = full ? shownCounts(full) : { events: 1, lines: [1], misc: 1 };
+if (extra.event) shown.events = Math.min(MAX_EVENTS, shown.events + 1);
+if (extra.misc) shown.misc = Math.min(MAX_MISC, shown.misc + 1);
+if (extra.line) shown.lines[extra.line - 1] = Math.min(MAX_LINES, shown.lines[extra.line - 1] + 1);
+
+const saved = fromRow(row ?? {});
+const totals = full ? formTotals(full) : budgetTotals(saved);
+
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium' });
+const sent = Astro.url.searchParams.get('sent') === '1';
+const savedDraft = Astro.url.searchParams.get('saved') === '1';
+const errorList = Object.values(errors);
+const inv = (k: string) => (errors[k] ? 'true' : undefined);
+---
+{!allowed ? (
+<Base title="Not your club">
+  <h1>This budget is for the club's execs</h1>
+  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't on {club.name}'s exec roster.</p>
+  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the exec spreadsheet.</p>
+  <p><a href={`/clubs/${club.slug}/`}>Back to {club.name}</a></p>
+</Base>
+) : readOnly && row ? (
+<Base title={`Budget: ${club.name}`}>
+  <p class="muted"><a href={`/clubs/${club.slug}/dashboard/`}>{club.name} dashboard</a> / Budget</p>
+  <PageHead title="Club budget" lead={`${club.name}, ${year}.`} />
+  {sent && <p class="flash" role="status">Thanks. Your budget was sent to the VP Finance.</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+  <section class="panel budget-status" aria-labelledby="status-h">
+    <h2 id="status-h">Status: {STATUS_LABEL[row.status]}</h2>
+    <dl class="budget-dl">
+      <dt>Total requested</dt><dd data-testid="budget-requested">{formatMoney(Number(row.total_requested))}</dd>
+      {row.status === 'allocated' && row.allocated !== null && <><dt>Allocated</dt><dd data-testid="budget-allocated"><strong>{formatMoney(Number(row.allocated))}</strong></dd></>}
+      {row.submitted_at && <><dt>Sent</dt><dd>{fmtDate(row.submitted_at)}{row.submitter_email && ` by ${row.submitter_email}`}</dd></>}
+    </dl>
+    {row.finance_note && row.status !== 'submitted' && <p><strong>Note from the VP Finance:</strong> <span class="prewrap">{row.finance_note}</span></p>}
+    <p class="muted">To change something, ask the VP Finance to open it again. Spending is claimed on the reimbursement form linked from your dashboard.</p>
+  </section>
+
+  <BudgetView budget={saved} />
+</Base>
+) : full ? (
+<Base title={`Budget: ${club.name}`}>
+  <p class="muted"><a href={`/clubs/${club.slug}/dashboard/`}>{club.name} dashboard</a> / Budget</p>
+  <PageHead title="Club budget" lead={`${club.name}, ${year}. Tell the VP Finance what your club needs this year. Save a draft as often as you like, then submit it once.`} />
+  {savedDraft && <p class="flash" role="status">Draft saved. It isn't sent until you submit it.</p>}
+  {row && !savedDraft && <p class="notice">Draft saved {fmtDate(row.updated_at)}. It isn't sent yet.{row.finance_note && <> <strong>Note from the VP Finance:</strong> {row.finance_note}</>}</p>}
+
+  <form method="post" class="stack budget-form" id="budget-form" novalidate>
+    {/* Pressing Enter in a box saves a draft, not "Add another". */}
+    <button type="submit" name="action" value="draft" class="visually-hidden" tabindex="-1" aria-hidden="true">Save draft</button>
+    {problem && (
+      <div class="error-summary" role="alert" id="form-errors" tabindex="-1">
+        <h2>{problem}</h2>
+        {errorList.length > 0 && <ul>{errorList.map((e) => <li>{e}</li>)}</ul>}
+      </div>
+    )}
+
+    <h2>Your club</h2>
+    <FormText name="club_name" label="Club name" value={full.club_name} error={errors.club_name} maxlength={200} />
+    <FormText name="short_description" label="Short description" hint="One or two sentences." value={full.short_description} error={errors.short_description} maxlength={300} />
+    <FormText name="long_description" label="Long description" rows={5} value={full.long_description} error={errors.long_description} maxlength={5000} />
+    <FormText name="execs" label="Club execs" rows={5} value={full.execs} error={errors.execs}
+      hint={'Every exec, one per line: name, email.\nWe filled in the execs shown on your club page. Fix it if anything changed.'} />
+    <FormText name="club_fees" label="Club fees" hint="What members pay the club, if anything. Not part of the total requested." value={full.club_fees} error={errors.club_fees} maxlength={200} />
+
+    <h2>Events</h2>
+    <p class="hint">Up to {MAX_EVENTS} events. Cost per item can be a range, like 20-25. The line total is one amount in dollars.</p>
+    {errors.requests && <p class="error" id="requests-error">{errors.requests}</p>}
+    {full.events.map((e, ii) => {
+      const i = ii + 1;
+      return (
+        <fieldset class="budget-event" data-event={i} hidden={i > shown.events}>
+          <legend>Event {i}</legend>
+          <div class="budget-grid">
+            <div class:list={['field', 'wide', { 'has-error': errors[field.event(i, 'name')] }]}>
+              <label for={field.event(i, 'name')}>Event name</label>
+              <input type="text" id={field.event(i, 'name')} name={field.event(i, 'name')} value={e.name} maxlength={200} aria-invalid={inv(field.event(i, 'name'))} />
+            </div>
+            <div class="field">
+              <label for={field.event(i, 'date')}>Date</label>
+              <input type="text" id={field.event(i, 'date')} name={field.event(i, 'date')} value={e.date} maxlength={100} placeholder="March 12, or March/April" />
+            </div>
+            <div class="field">
+              <label for={field.event(i, 'location')}>Location</label>
+              <input type="text" id={field.event(i, 'location')} name={field.event(i, 'location')} value={e.location} maxlength={200} />
+            </div>
+            <div class="field">
+              <label for={field.event(i, 'london')}>London attendance</label>
+              <input type="text" id={field.event(i, 'london')} name={field.event(i, 'london')} value={e.london} maxlength={50} placeholder="30-40" />
+            </div>
+            <div class="field">
+              <label for={field.event(i, 'windsor')}>Windsor attendance</label>
+              <input type="text" id={field.event(i, 'windsor')} name={field.event(i, 'windsor')} value={e.windsor} maxlength={50} />
+            </div>
+          </div>
+          <div class="field">
+            <label for={field.event(i, 'description')}>Event description</label>
+            <textarea id={field.event(i, 'description')} name={field.event(i, 'description')} rows={3} maxlength={3000}>{e.description}</textarea>
+          </div>
+          <div class="budget-scroll">
+            <table class="budget-lines">
+              <caption class="label">Cost breakdown</caption>
+              <thead><tr><th scope="col">Item</th><th scope="col">Cost per item</th><th scope="col">Total ($)</th></tr></thead>
+              <tbody>
+                {e.lines.map((l, jj) => {
+                  const j = jj + 1;
+                  return (
+                    <tr data-line hidden={j > shown.lines[ii]}>
+                      <td><input type="text" name={field.line(i, j, 'item')} value={l.item} maxlength={200} aria-label={`Event ${i}, line ${j}: item`} aria-invalid={inv(field.line(i, j, 'item'))} placeholder="Food" /></td>
+                      <td><input type="text" name={field.line(i, j, 'cost')} value={l.cost} maxlength={100} aria-label={`Event ${i}, line ${j}: cost per item`} placeholder="20-25" /></td>
+                      <td><input type="text" inputmode="decimal" name={field.line(i, j, 'total')} value={l.total} maxlength={12} aria-label={`Event ${i}, line ${j}: total`} aria-invalid={inv(field.line(i, j, 'total'))} data-total /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div class="budget-foot">
+            <button type="submit" name="action" value={`add-line-${i}`} class="button secondary small" data-add-line={i} hidden={shown.lines[ii] >= MAX_LINES}>Add another cost line</button>
+            <p class="budget-subtotal">Event {i} total: <span data-event-total>{formatMoney(totals.events[ii] ?? 0)}</span></p>
+          </div>
+        </fieldset>
+      );
+    })}
+    <p><button type="submit" name="action" value="add-event" class="button secondary small" data-add-event hidden={shown.events >= MAX_EVENTS}>Add another event</button></p>
+
+    <h2>Other requests</h2>
+    <p class="hint">Money the club needs outside an event: a website renewal, a newsletter, travel bursaries.</p>
+    <div class="budget-misc-list">
+      {full.misc.map((m, jj) => {
+        const j = jj + 1;
+        return (
+          <fieldset class="budget-misc" data-misc hidden={j > shown.misc}>
+            <legend>Other request {j}</legend>
+            <div class="budget-grid">
+              <div class:list={['field', 'wide', { 'has-error': errors[field.misc(j, 'item')] }]}>
+                <label for={field.misc(j, 'item')}>Item</label>
+                <input type="text" id={field.misc(j, 'item')} name={field.misc(j, 'item')} value={m.item} maxlength={200} aria-invalid={inv(field.misc(j, 'item'))} />
+              </div>
+              <div class="field">
+                <label for={field.misc(j, 'quantity')}>Number needed</label>
+                <input type="text" id={field.misc(j, 'quantity')} name={field.misc(j, 'quantity')} value={m.quantity} maxlength={50} />
+              </div>
+              <div class="field">
+                <label for={field.misc(j, 'cost')}>Cost per item</label>
+                <input type="text" id={field.misc(j, 'cost')} name={field.misc(j, 'cost')} value={m.cost} maxlength={100} />
+              </div>
+              <div class:list={['field', { 'has-error': errors[field.misc(j, 'total')] }]}>
+                <label for={field.misc(j, 'total')}>Total ($)</label>
+                <input type="text" inputmode="decimal" id={field.misc(j, 'total')} name={field.misc(j, 'total')} value={m.total} maxlength={12} aria-invalid={inv(field.misc(j, 'total'))} data-total />
+              </div>
+            </div>
+            <div class="field">
+              <label for={field.misc(j, 'justification')}>Justification</label>
+              <textarea id={field.misc(j, 'justification')} name={field.misc(j, 'justification')} rows={2} maxlength={2000}>{m.justification}</textarea>
+            </div>
+          </fieldset>
+        );
+      })}
+    </div>
+    <div class="budget-foot">
+      <button type="submit" name="action" value="add-misc" class="button secondary small" data-add-misc hidden={shown.misc >= MAX_MISC}>Add another request</button>
+      <p class="budget-subtotal">Other requests total: <span data-misc-total>{formatMoney(totals.misc)}</span></p>
+    </div>
+
+    <div class="panel budget-grand">
+      <p>Total requested: <span id="budget-grand" data-testid="budget-grand" aria-live="polite">{formatMoney(totals.total)}</span></p>
+      <p class="hint">Every event total plus other requests. It adds up as you type, and again when you save.</p>
+    </div>
+
+    <div class="button-row">
+      <button type="submit" name="action" value="draft" class="button secondary">Save draft</button>
+      <button type="submit" name="action" value="submit" class="button">Submit to the VP Finance</button>
+    </div>
+    <p class="hint">Once submitted, the budget can't be changed here. The VP Finance gets a link to it.</p>
+  </form>
+</Base>
+) : null}
+
+<script>
+  import '../../../scripts/budget';
+</script>

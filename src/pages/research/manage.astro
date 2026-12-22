@@ -1,0 +1,109 @@
+---
+// The submitter's private link (plan Task 31): withdraw the listing, or change it, which sends
+// it back for approval. The link arrives by email when the study is approved. Opening it
+// changes nothing (Microsoft 365 Safe Links opens every link); only the buttons do.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import ResearchFields from '../../components/ResearchFields.astro';
+import Base from '../../layouts/Base.astro';
+import { IT_CONTACT } from '../../data/people';
+import { sendMail } from '../../lib/mail';
+import { hashToken, isTokenShape, parseResearch, toPayload, type FieldErrors, type Research, type ResearchInput } from '../../lib/research';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+// The site-wide Referrer-Policy (strict-origin-when-cross-origin) already keeps the token out
+// of links to other sites. Not no-referrer: browsers then send Origin: null on this page's own
+// forms, which Astro refuses as cross-site.
+const env = Astro.locals.runtime?.env;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+const token = Astro.url.searchParams.get('t') ?? '';
+const hash = isTokenShape(token) ? await hashToken(token) : '';
+let study: Research | null = null;
+let errors: FieldErrors = {};
+let values: Partial<ResearchInput> | null = null;
+let done = '';
+let problem = '';
+
+async function load() {
+  if (!hash) return null;
+  const { data, error } = await supabase!.rpc('research_manage_get', { p_hash: hash });
+  if (error) console.error('research manage', error.code, error.message);
+  return ((data as Research[] | null) ?? [])[0] ?? null;
+}
+
+study = await load();
+
+if (Astro.request.method === 'POST' && study) {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  if (action === 'withdraw') {
+    const { data, error } = await supabase.rpc('research_manage_withdraw', { p_hash: hash });
+    if (error || !data) problem = "That couldn't be withdrawn. Please try again.";
+    else { done = 'withdrawn'; study = null; }
+  } else if (action === 'change') {
+    form.set('contact_email', study.contact_email);
+    const parsed = parseResearch(form);
+    values = parsed.input;
+    errors = parsed.errors;
+    if (!Object.keys(errors).length) {
+      const { data, error } = await supabase.rpc('research_manage_update', { p_hash: hash, p: toPayload(parsed.input) });
+      if (error?.code === '22023') errors.deadline = 'The deadline has already passed.';
+      else if (error || !data) problem = "Your changes couldn't be saved. Please try again.";
+      else {
+        const recipients = ((data as { recipients?: string[] }).recipients ?? []).filter(Boolean);
+        try {
+          await sendMail(env ?? {}, {
+            to: recipients.length ? recipients : [IT_CONTACT],
+            subject: 'A research opportunity is waiting',
+            text: `A research opportunity is waiting: ${Astro.url.origin}/admin/research/`,
+          });
+        } catch (err) {
+          console.error('research mail', err instanceof Error ? err.message : err);
+        }
+        done = 'changed';
+        study = await load();
+        values = null;
+      }
+    }
+  }
+  if (problem || Object.keys(errors).length) Astro.response.status = 400;
+}
+if (!study && !done) Astro.response.status = 404;
+const current: Partial<ResearchInput> | null = values ?? (study && {
+  ...study,
+  time_commitment: study.time_commitment ?? '',
+  compensation_details: study.compensation_details ?? '',
+  link: study.link ?? '',
+  deadline: study.deadline ?? '',
+  additional_info: study.additional_info ?? '',
+});
+---
+<Base title="Manage your research opportunity">
+  <PageHead title="Manage your research opportunity" />
+  {done === 'withdrawn' && <p class="notice" role="status">Withdrawn. It's no longer listed. Thanks for letting us know.</p>}
+  {done === 'changed' && <p class="notice" role="status">Saved. Your changes go to the VP Academic for approval before they show.</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+  {!study && !done && <p>This link doesn't work. It may have been withdrawn, or replaced by a newer link. Questions: <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>}
+  {study && current && (
+    <>
+      <p>Status: <strong>{study.status === 'approved' ? 'Listed on Academic Resources' : 'Waiting for approval'}</strong></p>
+      <section aria-labelledby="withdraw-h">
+        <h2 id="withdraw-h">Withdraw</h2>
+        <p>Take the listing down, for example once the study is full.</p>
+        <form method="post"><input type="hidden" name="action" value="withdraw" /><button type="submit" class="button danger">Withdraw this listing</button></form>
+      </section>
+      <section aria-labelledby="change-h">
+        <h2 id="change-h">Ask for a change</h2>
+        <form method="post" class="stack" novalidate>
+          <input type="hidden" name="action" value="change" />
+          {Object.keys(errors).length > 0 && <p class="error-summary" role="alert">Please fix the highlighted questions.</p>}
+          <ResearchFields values={current} errors={errors} contactLocked />
+          <button type="submit" class="button">Send changes for approval</button>
+        </form>
+      </section>
+    </>
+  )}
+</Base>
