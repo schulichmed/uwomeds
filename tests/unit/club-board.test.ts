@@ -106,7 +106,7 @@ describe('checkHelperEmail', () => {
   });
   it('refuses someone already a helper', () => {
     const r = checkHelperEmail('Helper@uwo.ca', { helpers: [{ email: 'helper@uwo.ca', addedAt: '' }] });
-    expect(r).toEqual({ ok: false, errors: ['That person is already a helper.'] });
+    expect(r).toEqual({ ok: false, errors: ['That person is already a member.'] });
   });
   it('stops at the cap', () => {
     const helpers = Array.from({ length: MAX_HELPERS }, (_, i) => ({ email: `helper${i}@uwo.ca`, addedAt: '' }));

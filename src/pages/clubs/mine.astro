@@ -53,8 +53,8 @@ const nextStep = (c: Card) => STEPS.find((s) => !c.done.has(s.key));
       <p class="lead">Each club you're an exec of or helping with, with its {year} dashboard and task board.</p>
       {mine.length === 0 ? (
         <div class="notice">
-          <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't an exec or helper for any club this year.</p>
-          <p>If you're a club exec, ask the Community Relations Director to check that your Western email is on the club sheet. Helping a club out? Ask one of its execs to add you as a helper on their dashboard. Looking for a club to join? See the <a href="/clubs/">club directory</a>.</p>
+          <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't an exec or member of any club this year.</p>
+          <p>If you're a club exec, ask the Community Relations Director to check that your Western email is on the club sheet. Helping a club out? Ask one of its execs to add you as a member on their dashboard. Looking for a club to join? See the <a href="/clubs/">club directory</a>.</p>
         </div>
       ) : (
         <ul class="cb-club-cards">
