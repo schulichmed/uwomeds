@@ -344,6 +344,13 @@ main:has(.page-head) { border-top: 0; }
 .club-card .badges { margin: 6px 0 8px; }
 .club-card .summary { margin: 0; color: var(--n5); font-size: 0.95rem; }
 .club-description { max-width: 72ch; }
+.club-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 24px 48px; align-items: start; }
+.club-layout .club-description { max-width: 68ch; }
+.club-aside h2 { margin-top: 0; }
+.exec-list { display: block; list-style: none; padding: 0; margin: 0; }
+.exec-line { padding: 8px 0; border-bottom: 1px solid var(--n3); max-width: none; overflow-wrap: anywhere; }
+.exec-line:last-child { border-bottom: 0; }
+@media (max-width: 860px) { .club-layout { grid-template-columns: 1fr; } }
 .social-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; }
 .social-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; min-height: 40px; border: 1.5px solid var(--n3); border-radius: 999px; text-decoration: none; font-weight: 600; }
 .social-link:hover { background: var(--purple-tint); border-color: var(--purple-line); }
@@ -587,3 +594,9 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .cb-progress progress { flex: 0 0 8rem; height: 10px; accent-color: var(--ok); }
 .cb-scroll { overflow-x: auto; }
 .cb-overview .cb-step-col { font-size: 0.86rem; white-space: nowrap; }
+
+/* Elections (Noor, 2026-12-21) */
+.election-positions { list-style: none; padding: 0; }
+.election-timeline { margin-bottom: 4px; }
+.over-limit { color: var(--bad); font-weight: 650; }
+audio { max-width: 100%; }

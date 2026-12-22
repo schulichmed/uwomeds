@@ -1,0 +1,130 @@
+---
+// Hippocratic Council elections (Noor, 2026-12-21): positions and terms, the timeline, rules
+// and resources, which the President (or the Chief Returning Officer) edits on /admin/elections/. Each position
+// shows how many nominations it has until nominations close, then the candidates' names
+// (Noor's call). Voting itself stays where it is today; the President or CRO may add its link.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { LIMITS, TIMELINE, formatWhen, loadElection, phase } from '../../lib/elections';
+import { renderMarkdown } from '../../lib/markdown';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const supabase = createServerClient(Astro);
+const canRun = Astro.locals.role === 'elections_manager';
+const previewId = Astro.url.searchParams.get('preview');
+const { election, positions, failed } = supabase
+  ? await loadElection(supabase, { previewId, canRun })
+  : { election: null, positions: [], failed: false };
+if (failed) Astro.response.status = 503;
+
+const now = Date.now();
+const p = election ? phase(election, now) : null;
+const counts = new Map<string, number>();
+const names = new Map<string, string[]>();
+if (supabase && election) {
+  const { data, error } = await supabase.rpc('election_counts', { p_election: election.id });
+  if (error) console.error('election counts', error.code, error.message);
+  for (const r of (data ?? []) as { position_id: string; nominations: number }[]) counts.set(r.position_id, r.nominations);
+  if (p?.namesPublic) {
+    const { data: c, error: cErr } = await supabase.rpc('election_candidates', { p_election: election.id });
+    if (cErr) console.error('election candidates', cErr.code, cErr.message);
+    for (const r of (c ?? []) as { position_id: string; candidate_name: string }[]) {
+      names.set(r.position_id, [...(names.get(r.position_id) ?? []), r.candidate_name]);
+    }
+  }
+}
+const dates = election ? TIMELINE.filter((t) => election[t.key]) : [];
+const nextUp = dates.find((t) => Date.parse(String(election![t.key])) > now)?.key;
+---
+<Base title={election?.title ?? 'Elections'}>
+  <PageHead title={election?.title ?? 'Elections'} lead={election ? undefined : 'Hippocratic Council elections are announced here.'} />
+  {canRun && <p class="page-tools"><a class="button small" href="/admin/elections/">Manage elections</a></p>}
+  {failed && <p class="error-summary" role="alert">The election details couldn't load. Please try again in a minute.</p>}
+  {!election && !failed && (
+    <p>No election is running right now. When the next one is called, the notice, positions and nomination form appear on this page.</p>
+  )}
+  {election && p && (
+    <>
+      {!election.published && <p class="warning-box" role="status">Preview: this election is not published yet. Only the people running the election can see it.</p>}
+      {election.intro_md && <div class="prose"><Fragment set:html={renderMarkdown(election.intro_md)} /></div>}
+
+      {election.results_md && (
+        <section class="notice" aria-labelledby="results-h">
+          <h2 id="results-h">Results</h2>
+          <Fragment set:html={renderMarkdown(election.results_md)} />
+        </section>
+      )}
+      {p.nominationsOpen && (
+        <div class="notice" role="status">
+          <p><strong>Nominations are open until {formatWhen(election.nominations_close)}.</strong></p>
+          <p><a class="button" href="/elections/nominate/">Nominate yourself</a></p>
+        </div>
+      )}
+      {p.votingOpen && election.voting_url && (
+        <div class="notice" role="status">
+          <p><strong>Voting is open until {formatWhen(election.voting_close)}.</strong></p>
+          <p><a class="button" href={election.voting_url} rel="noopener">Vote</a></p>
+        </div>
+      )}
+      {p.candidatesPublic && <p><a class="button secondary" href="/elections/candidates/">Read the candidates' platforms and hear their speeches</a></p>}
+      {!p.nominationsOpen && (
+        <p class="muted">Running? <a href="/elections/nominate/">Your nominations, platforms and speeches</a>.</p>
+      )}
+
+      <section aria-labelledby="positions-h">
+        <h2 id="positions-h">Positions</h2>
+        {positions.length === 0 && <p class="muted">The positions will be listed here.</p>}
+        <ul class="election-positions">
+          {positions.map((pos) => {
+            const n = counts.get(pos.id) ?? 0;
+            const who = names.get(pos.id) ?? [];
+            return (
+              <li class="research-card">
+                <h3>{pos.title}</h3>
+                <p class="muted">{[pos.term, `platform up to ${LIMITS[pos.kind].words} words, speech up to ${LIMITS[pos.kind].minutes} minutes`].filter(Boolean).join(' · ')}</p>
+                {pos.details && <p class="prewrap">{pos.details}</p>}
+                {p.namesPublic ? (
+                  who.length ? <p><strong>Candidates:</strong> {who.join(', ')}</p> : <p><strong>No candidates.</strong></p>
+                ) : (
+                  <p><strong>{n === 1 ? '1 nomination' : `${n} nominations`}</strong> received so far.</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {!p.namesPublic && positions.length > 0 && <p class="muted">Candidates' names are shown here once nominations close.</p>}
+      </section>
+
+      <section aria-labelledby="timeline-h">
+        <h2 id="timeline-h">Timeline</h2>
+        {dates.length === 0 ? <p class="muted">Dates to be announced.</p> : (
+          <dl class="research-facts election-timeline">
+            {dates.map((t) => (
+              <>
+                <dt>{t.label}</dt>
+                <dd>{formatWhen(election[t.key] as string)}{t.key === nextUp && <strong> (next)</strong>}</dd>
+              </>
+            ))}
+            <dt>Results</dt><dd>Once the scrutineers approve them</dd>
+          </dl>
+        )}
+        <p class="muted">All times are Toronto time.</p>
+      </section>
+
+      {election.rules_md && (
+        <section aria-labelledby="rules-h">
+          <h2 id="rules-h">Rules</h2>
+          <Fragment set:html={renderMarkdown(election.rules_md)} />
+        </section>
+      )}
+      {election.resources_md && (
+        <section aria-labelledby="resources-h">
+          <h2 id="resources-h">Resources</h2>
+          <Fragment set:html={renderMarkdown(election.resources_md)} />
+        </section>
+      )}
+    </>
+  )}
+</Base>
