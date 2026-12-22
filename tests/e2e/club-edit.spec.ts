@@ -14,7 +14,7 @@ test('an exec edits their club and sees it on the public page', async ({ page })
   await page.goto('/');
   await page.getByRole('link', { name: 'My club: Fake Surgery Club' }).click();
   await expect(page).toHaveURL(/\/clubs\/mine\/$/);
-  await page.getByRole('link', { name: 'Club page' }).click();
+  await page.getByRole('link', { name: 'Club page', exact: true }).click();
   await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/$/);
   await page.getByRole('link', { name: 'Edit this club' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Fake Surgery Club' })).toBeVisible();
