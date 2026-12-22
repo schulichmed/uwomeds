@@ -1,7 +1,7 @@
 # Nightly database backup to Cloudflare R2 (plan Task 17; R2 instead of Backblaze B2, Noor
 # 2026-12-22). Supabase Free keeps no backups of its own, so this is the only one; it also keeps
 # the project from pausing. Two gzipped files a night (the full dump and a data-only dump) under
-# uwomeds-backups/YYYY/MM/DD/. R2 encrypts everything at rest; the bucket's lifecycle rule
+# uwomeds-backup/YYYY/MM/DD/. R2 encrypts everything at rest; the bucket's lifecycle rule
 # deletes objects after 30 days.
 # Secrets: the deploy's SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD
 # (same pooler lookup as deploy.yml), CLOUDFLARE_ACCOUNT_ID, plus R2_ACCESS_KEY_ID and
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       READY: ${{ secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.SUPABASE_ACCESS_TOKEN != '' && secrets.SUPABASE_PROJECT_REF != '' && secrets.SUPABASE_DB_PASSWORD != '' }}
-      BUCKET: uwomeds-backups
+      BUCKET: uwomeds-backup
     steps:
       - if: env.READY != 'true'
         run: echo "::notice::Backup skipped. Add R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY in Settings > Secrets and variables > Actions (docs/runbooks/restore-a-backup.md)."
