@@ -29,7 +29,7 @@ test('an exec fills in, saves and submits the club budget', async ({ page }) => 
 
   await page.getByRole('button', { name: 'Add another event' }).click();
   await expect(page.getByRole('group', { name: 'Event 2' })).toBeVisible();
-  await page.getByRole('group', { name: 'Other request 1' }).getByLabel('Item').fill('Website');
+  await page.getByRole('group', { name: 'Other request 1' }).getByLabel('Item', { exact: true }).fill('Website');
   await page.getByRole('group', { name: 'Other request 1' }).getByLabel('Total ($)').fill('60');
   await expect(page.getByTestId('budget-grand')).toHaveText('$1,310.50');
 
@@ -67,7 +67,7 @@ test('the VP Finance allocates an amount and the club sees it', async ({ page, b
 
   await row.getByRole('link', { name: 'Fake Surgery Club' }).click();
   await expect(page.getByRole('heading', { name: 'Event 1: Fake Suture Night' })).toBeVisible();
-  await page.getByLabel('Status').selectOption('allocated');
+  await page.getByLabel('Status', { exact: true }).selectOption('allocated');
   await page.getByLabel('Allocated ($)').fill('900');
   await page.getByLabel('Note to the club').fill('Fake note: food is covered.');
   await page.getByRole('button', { name: 'Save decision' }).click();
