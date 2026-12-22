@@ -3,6 +3,7 @@
 // site (Task 16); without Supabase or a row, the built-in text in src/data/pages.ts is shown.
 export const prerender = false;
 import PageHead from '../components/PageHead.astro';
+import { can } from '../lib/auth';
 import ResearchList from '../components/ResearchList.astro';
 import Base from '../layouts/Base.astro';
 import { getItem } from '../lib/content';
@@ -23,7 +24,7 @@ const POLICY = new Set(['privacy', 'terms']);
 const updated = item?.updatedAt
   ? new Date(item.updatedAt).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'long' })
   : null;
-const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+const canEdit = can(Astro.locals, 'page_editor', 'site_admin');
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 {item ? (

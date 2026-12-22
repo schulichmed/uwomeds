@@ -1,24 +1,24 @@
 ---
-// Admin home (plan Task 7): one tile per area the signed-in role can open.
+// Admin home (plan Task 7): one tile per area the signed-in user's roles can open.
 export const prerender = false;
 import Base from '../../layouts/Base.astro';
 import AdminNav from '../../components/AdminNav.astro';
-import { requireRole } from '../../lib/auth';
+import { can, requireRole, type AppRole } from '../../lib/auth';
 import { EXPORT_ROLES } from '../../lib/export';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'calendar_editor', 'site_admin');
 if (denied) return denied;
-const role = Astro.locals.role;
-const clubs = role === 'community_admin' || role === 'site_admin';
-const bookings = role === 'booking_admin' || role === 'site_admin';
-const pages = role === 'page_editor' || role === 'site_admin';
-const recipients = role === 'site_admin';
-const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
-const elections = role === 'elections_manager';
-const calendar = role === 'calendar_editor' || role === 'page_editor' || role === 'site_admin';
-const budgets = role === 'finance_admin' || role === 'site_admin';
-const exports = !!role && EXPORT_ROLES.includes(role);
+const has = (...r: AppRole[]) => can(Astro.locals, ...r);
+const clubs = has('community_admin', 'site_admin');
+const bookings = has('booking_admin', 'site_admin');
+const pages = has('page_editor', 'site_admin');
+const recipients = has('site_admin');
+const research = has('research_editor', 'page_editor', 'site_admin');
+const elections = has('elections_manager');
+const calendar = has('calendar_editor', 'page_editor', 'site_admin');
+const budgets = has('finance_admin', 'site_admin');
+const exports = has(...EXPORT_ROLES);
 ---
 <Base title="Admin">
   <AdminNav current="home" />

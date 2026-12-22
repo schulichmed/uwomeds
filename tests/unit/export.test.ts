@@ -29,11 +29,13 @@ describe('zip', () => {
 
 describe('export sets', () => {
   it('each role sees only its own areas', () => {
-    expect(setsFor('finance_admin').map((s) => s.id)).toEqual(['budgets']);
-    expect(setsFor('community_admin').map((s) => s.id)).toEqual(['transition', 'transition-docs', 'proposals', 'tasks']);
-    expect(setsFor('elections_manager').map((s) => s.id)).toEqual(['nominations', 'speeches']);
-    expect(setsFor('site_admin').map((s) => s.id)).not.toContain('speeches');
-    expect(setsFor('student')).toEqual([]);
+    expect(setsFor(['finance_admin']).map((s) => s.id)).toEqual(['budgets']);
+    expect(setsFor(['community_admin']).map((s) => s.id)).toEqual(['transition', 'transition-docs', 'proposals', 'tasks']);
+    expect(setsFor(['elections_manager']).map((s) => s.id)).toEqual(['nominations', 'speeches']);
+    expect(setsFor(['site_admin']).map((s) => s.id)).not.toContain('speeches');
+    expect(setsFor(['student'])).toEqual([]);
+    expect(setsFor(['student', 'page_editor', 'elections_manager']).map((s) => s.id)).toEqual(['nominations', 'speeches']);
+    expect(setsFor(null)).toEqual([]);
     expect(EXPORT_ROLES).not.toContain('student');
     expect(EXPORT_ROLES).not.toContain('page_editor');
   });

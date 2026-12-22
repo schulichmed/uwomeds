@@ -5,6 +5,7 @@
 // (Noor's call). Voting itself stays where it is today; the President or CRO may add its link.
 export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
+import { can } from '../../lib/auth';
 import Base from '../../layouts/Base.astro';
 import { LIMITS, TIMELINE, formatWhen, loadElection, phase } from '../../lib/elections';
 import { renderMarkdown } from '../../lib/markdown';
@@ -12,7 +13,7 @@ import { createServerClient } from '../../lib/supabase';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const supabase = createServerClient(Astro);
-const canRun = Astro.locals.role === 'elections_manager';
+const canRun = can(Astro.locals, 'elections_manager');
 const previewId = Astro.url.searchParams.get('preview');
 const { election, positions, failed } = supabase
   ? await loadElection(supabase, { previewId, canRun })

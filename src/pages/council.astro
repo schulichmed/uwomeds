@@ -1,13 +1,24 @@
 ---
 // Council members, a plain list in position order (Noor's call), from Supabase content_items.
+// Under each member, their position's shared mailbox (Noor, 2026-12-22), and below the list
+// every position's mailbox, since some positions (OWeek, Tachycardia) have no member listed.
+// Every mailto link gets a Copy button from src/scripts/copy-email.ts, as on club pages.
 export const prerender = false;
 import PageHead from '../components/PageHead.astro';
+import { can } from '../lib/auth';
 import Base from '../layouts/Base.astro';
 import { listCollection } from '../lib/content';
+import { loadCouncilMailboxes, mailboxForRole } from '../lib/council-mailboxes';
 import { createServerClient } from '../lib/supabase';
 
-const members = await listCollection(createServerClient(Astro), 'council');
-const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+const supabase = createServerClient(Astro);
+const [members, mailboxes] = await Promise.all([listCollection(supabase, 'council'), loadCouncilMailboxes(supabase)]);
+const known = new Set(mailboxes.map((m) => m.email));
+const mailOf = (role: string) => {
+  const e = mailboxForRole(role);
+  return e && known.has(e) ? e : null;
+};
+const canEdit = can(Astro.locals, 'page_editor', 'site_admin');
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 <Base title="Council members">
@@ -15,6 +26,27 @@ if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
   {canEdit && <p class="page-tools"><a class="button small" href="/edit/council/">Edit this list</a></p>}
 
   <ul class="org-row">
-    {members.map((m) => <li class="person"><span class="role">{m.data.role}</span>{m.data.name}</li>)}
+    {members.map((m) => {
+      const email = mailOf(m.data.role);
+      return (
+        <li class="person">
+          <span class="role">{m.data.role}</span>{m.data.name}
+          {email && <span class="person-email"><a href={`mailto:${email}`}>{email}</a></span>}
+        </li>
+      );
+    })}
   </ul>
+
+  <section aria-labelledby="mailboxes-h" class="council-mailboxes">
+    <h2 id="mailboxes-h">Council emails</h2>
+    <p>Each position has its own shared email, which stays the same from year to year.</p>
+    <ul class="org-row" data-testid="council-mailboxes">
+      {mailboxes.map((m) => (
+        <li class="person">
+          <span class="role">{m.position}</span>
+          <a href={`mailto:${m.email}`}>{m.email}</a>
+        </li>
+      ))}
+    </ul>
+  </section>
 </Base>

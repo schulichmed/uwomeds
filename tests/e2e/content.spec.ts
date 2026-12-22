@@ -16,7 +16,8 @@ test('an unknown page is a 404', async ({ page }) => {
 
 test('council members are listed in order', async ({ page }) => {
   await page.goto('/council/');
-  const people = page.locator('.org-row .person');
+  // The first list is the members; the "Council emails" list below it is separate.
+  const people = page.locator('.org-row:not([data-testid="council-mailboxes"]) > .person');
   await expect(people).toHaveCount(2);
   await expect(people.nth(0)).toContainText('Sample President');
   await expect(people.nth(1)).toContainText('Sample VP Internal');

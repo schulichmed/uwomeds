@@ -28,6 +28,9 @@ interface Env {
 declare namespace App {
   interface Locals extends Runtime {
     user: { id: string; email: string } | null;
+    /** The account's own role; null when signed out or blocked. */
     role: import('./lib/auth').AppRole | null;
+    /** Every role it holds: its own first, then its council mailbox's. Empty when signed out or blocked. */
+    roles: import('./lib/auth').AppRole[];
   }
 }
