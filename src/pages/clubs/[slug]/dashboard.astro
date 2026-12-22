@@ -77,8 +77,8 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 ) : page.state === 'forbidden' ? (
 <Base title="Not your club">
   <h1>This dashboard is for the club's execs</h1>
-  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't one of {page.club.name}'s execs or helpers.</p>
-  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the club sheet. Helping out without an exec role? Ask one of the club's execs to add you as a helper on the dashboard.</p>
+  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't one of {page.club.name}'s execs or members.</p>
+  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the club sheet. Helping out without an exec role? Ask one of the club's execs to add you as a member on the dashboard.</p>
   <p><a href={`/clubs/${slug}/`}>Back to {page.club.name}</a></p>
 </Base>
 ) : page.state === 'ok' && board ? (

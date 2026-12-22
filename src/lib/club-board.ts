@@ -348,8 +348,8 @@ export const DONE_MESSAGE: Record<string, string> = {
   delete: 'Task removed.',
   'link-add': 'Link added.',
   'link-remove': 'Link removed.',
-  'helper-add': "Helper added. They'll find the board under My clubs when they sign in with that email.",
-  'helper-remove': 'Helper removed.',
+  'helper-add': "Member added. They'll find the board under My clubs when they sign in with that email.",
+  'helper-remove': 'Member removed.',
   'init-add': 'Initiative added.',
   'init-update': 'Saved.',
   'init-remove': 'Initiative removed.',
@@ -480,18 +480,18 @@ export async function applyBoardAction(client: SupabaseClient, clubId: string, y
     if (!checked.ok) return { errors: checked.errors };
     const { error } = await client.from('club_board_members').insert({ club_id: clubId, email: checked.value });
     if (!error) return { errors: [] };
-    if (error.code === '23505') return { errors: ['That person is already a helper.'] };
-    if (error.code === '23514') return { errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
-    if (error.code === '42501') return { errors: ["Only the club's execs can add helpers."] };
+    if (error.code === '23505') return { errors: ['That person is already a member.'] };
+    if (error.code === '23514') return { errors: [`A club has at most ${MAX_HELPERS} members. Remove one first.`] };
+    if (error.code === '42501') return { errors: ["Only the club's execs can add members."] };
     return failed('club helper add', error);
   }
 
   if (action === 'helper-remove') {
     const email = normaliseEmail(String(form.get('email') ?? ''));
-    if (!isAllowedEmail(email)) return { errors: ['That helper is no longer there. Reload the page.'] };
+    if (!isAllowedEmail(email)) return { errors: ['That member is no longer there. Reload the page.'] };
     const { data, error } = await client.from('club_board_members').delete().eq('club_id', clubId).eq('email', email).select('email');
     if (error) return failed('club helper remove', error);
-    if (!data?.length) return { errors: ["That helper is no longer there, or only the club's execs can remove helpers."] };
+    if (!data?.length) return { errors: ["That member is no longer there, or only the club's execs can remove members."] };
     return { errors: [] };
   }
 
@@ -523,9 +523,9 @@ export async function loadBoardPeople(client: SupabaseClient, clubId: string): P
 /** A helper's email as typed: a Western address, not already a helper, room for one more. */
 export function checkHelperEmail(raw: string, people: Pick<BoardPeople, 'helpers'>): Checked<string> {
   const email = normaliseEmail(raw);
-  if (!email) return { ok: false, errors: ["Enter the helper's Western email."] };
+  if (!email) return { ok: false, errors: ["Enter the member's Western email."] };
   if (!isAllowedEmail(email)) return { ok: false, errors: [DOMAIN_ERROR + '.'] };
-  if (people.helpers.some((h) => h.email === email)) return { ok: false, errors: ['That person is already a helper.'] };
-  if (people.helpers.length >= MAX_HELPERS) return { ok: false, errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
+  if (people.helpers.some((h) => h.email === email)) return { ok: false, errors: ['That person is already a member.'] };
+  if (people.helpers.length >= MAX_HELPERS) return { ok: false, errors: [`A club has at most ${MAX_HELPERS} members. Remove one first.`] };
   return { ok: true, value: email };
 }

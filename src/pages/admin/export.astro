@@ -7,7 +7,7 @@
 export const prerender = false;
 import AdminNav from '../../components/AdminNav.astro';
 import Base from '../../layouts/Base.astro';
-import { requireRole } from '../../lib/auth';
+import { can, requireRole } from '../../lib/auth';
 import { yearParam } from '../../lib/budget-admin';
 import { academicYear } from '../../lib/club-forms';
 import { EXPORT_ROLES, recentYears, setsFor } from '../../lib/export';
@@ -19,12 +19,11 @@ if (denied) return denied;
 const supabase = createServerClient(Astro);
 if (!supabase) return new Response('Not set up', { status: 503 });
 
-const role = Astro.locals.role;
-const itDirector = role === 'site_admin';
+const itDirector = can(Astro.locals, 'site_admin');
 const thisYear = academicYear();
 const years = recentYears(thisYear);
 const year = yearParam(Astro.url.searchParams.get('year'), thisYear);
-const sets = setsFor(role);
+const sets = setsFor(Astro.locals.roles);
 const firstKept = years[1] ?? thisYear;
 const lastCleared = recentYears(thisYear, 3)[2];
 
@@ -108,7 +107,7 @@ const q = (id: string) => `/admin/export/download/?set=${id}&year=${year}`;
       <li>New club proposals: two academic years. The clubs themselves stay.</li>
       <li>Room bookings: one year after the event.</li>
       <li>Election nominations and platforms: one year after the election. Speech recordings: 30 days after voting closes.</li>
-      <li>Sign-in accounts: three years without signing in. Execs, helpers, admins and blocked accounts stay.</li>
+      <li>Sign-in accounts: three years without signing in. Execs, club members, admins and blocked accounts stay.</li>
       <li>Always kept: clubs and their pages, exec rosters, council pages and research opportunities.</li>
     </ul>
     {itDirector ? (

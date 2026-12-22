@@ -6,7 +6,7 @@
 // Supabase client, so row-level security decides who may change what.
 export const prerender = false;
 import Base from '../../../layouts/Base.astro';
-import { requireRole } from '../../../lib/auth';
+import { can, requireRole } from '../../../lib/auth';
 import { checkData, mediaUrl, type Collection } from '../../../lib/content';
 import { COLLECTIONS, formToData, isEditable, slugify, uploadPath, type CollectionSpec } from '../../../lib/content-edit';
 import { renderMarkdown } from '../../../lib/markdown';
@@ -26,7 +26,7 @@ const spec: CollectionSpec = COLLECTIONS[collection];
 const supabase = createServerClient(Astro);
 if (!supabase) return new Response('Not set up', { status: 503 });
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
-const isAdmin = Astro.locals.role === 'site_admin';
+const isAdmin = can(Astro.locals, 'site_admin');
 const base = `/edit/${collection}/`;
 const self = slug ? `${base}${slug}/` : base;
 

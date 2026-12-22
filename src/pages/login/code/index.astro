@@ -20,8 +20,8 @@ if (Astro.request.method === 'POST' && supabase) {
   const { data, error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
   if (!verifyError && data.user?.email) {
     setWhoCookie(Astro, data.user.email);
-    const { data: role } = await supabase.rpc('current_app_role');
-    await refreshNav(Astro, supabase, (role as AppRole | null) ?? null);
+    const { data: roles } = await supabase.rpc('current_app_roles');
+    await refreshNav(Astro, supabase, (roles as AppRole[] | null) ?? []);
     Astro.cookies.delete('uwomeds_next', { path: '/' });
     return Astro.redirect(next, 303);
   }
