@@ -100,6 +100,8 @@ if (Astro.request.method === 'POST') {
           const extra = { ...up.extra };
           // Keep an uploaded file unless a new link or file replaces it.
           if (!extra.file_path && item.data.file_path && !String(form.get('url') ?? '').trim()) extra.file_path = item.data.file_path;
+          // Council photos aren't edited in this form, so a save keeps the one already set.
+          if (item.data.photo_path) extra.photo_path = item.data.photo_path;
           const parsed = formToData(spec, form, extra);
           if ('error' in parsed) problem = parsed.error;
           else {
