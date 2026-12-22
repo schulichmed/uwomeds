@@ -6,7 +6,7 @@ import AdminNav from '../../components/AdminNav.astro';
 import { requireRole } from '../../lib/auth';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'site_admin');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'site_admin');
 if (denied) return denied;
 const role = Astro.locals.role;
 const clubs = role === 'community_admin' || role === 'site_admin';
@@ -15,6 +15,7 @@ const pages = role === 'page_editor' || role === 'site_admin';
 const recipients = role === 'site_admin';
 const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
 const elections = role === 'elections_manager';
+const budgets = role === 'finance_admin' || role === 'site_admin';
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -42,7 +43,7 @@ const elections = role === 'elections_manager';
     {recipients && (
       <li class="tile">
         <h2><a href="/admin/recipients/">Email recipients</a></h2>
-        <p>Who the site emails about booking requests, contact messages, research opportunities and election nominations.</p>
+        <p>Who the site emails about booking requests, contact messages, research opportunities, election nominations and club budgets.</p>
       </li>
     )}
     {pages && (
@@ -55,6 +56,12 @@ const elections = role === 'elections_manager';
       <li class="tile">
         <h2><a href="/admin/research/">Research opportunities</a></h2>
         <p>Approve research studies submitted for Schulich students before they show on Academic Resources.</p>
+      </li>
+    )}
+    {budgets && (
+      <li class="tile">
+        <h2><a href="/admin/budgets/">Club budgets</a></h2>
+        <p>Each club's budget for the year. Set what each club gets, leave a note, and download a CSV for finance.</p>
       </li>
     )}
     {elections && (

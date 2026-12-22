@@ -15,6 +15,8 @@ import { requireUser } from '../../../lib/auth';
 import {
   FORM_CAMPUS_LABEL, TRANSITION_DOC_TYPES, academicYear, checkTransitionDoc, execLinesText, parseTransition, type Errors,
 } from '../../../lib/club-forms';
+import { formatMoney } from '../../../lib/budget';
+import { clubBudgetStatus } from '../../../lib/budget-admin';
 import { sendMail } from '../../../lib/mail';
 import { createServerClient } from '../../../lib/supabase';
 
@@ -40,7 +42,10 @@ const deadlineText = /^\d{4}-\d{2}-\d{2}$/.test(deadline)
 
 // Start the form with the club's shown execs as this year's execs.
 const { data: execRows } = await supabase!.from('club_execs').select('name, email').eq('club_id', club.id).order('position');
+// The allocated budget comes from the club's budget, once the VP Finance has decided on it.
+const budget = await clubBudgetStatus(supabase!, club.id, year);
 let raw: Record<string, string> = {
+  allocated_budget: budget?.status === 'allocated' && budget.allocated !== null ? formatMoney(budget.allocated) : budget?.status === 'declined' ? '$0' : '',
   current_execs: execLinesText(((execRows ?? []) as { name: string; email: string | null }[]).filter((e) => e.email).map((e) => ({ name: e.name, email: e.email!, campus: null }))),
 };
 let choice: Record<string, string> = {

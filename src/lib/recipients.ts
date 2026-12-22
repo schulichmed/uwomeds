@@ -2,7 +2,7 @@
  *  Facilities Assistance for the campus, never to the IT Director: an empty list means no
  *  email at all (the request is still saved and listed on /admin/bookings). */
 
-export type RecipientList = 'booking_london' | 'booking_windsor' | 'contact' | 'research' | 'proposal' | 'transition' | 'elections';
+export type RecipientList = 'booking_london' | 'booking_windsor' | 'contact' | 'research' | 'proposal' | 'transition' | 'elections' | 'budget';
 export type BookingCampus = 'london' | 'windsor' | 'both';
 
 export interface RecipientRow {
@@ -19,6 +19,7 @@ export const RECIPIENT_LISTS: readonly { id: RecipientList; label: string; hint:
   { id: 'proposal', label: 'New club proposals', hint: 'The Community Relations Directors. Gets a link to each new club proposal.' },
   { id: 'transition', label: 'Club transition reports', hint: 'The Community Relations Director Senior. Gets a link when a club sends its transition report.' },
   { id: 'elections', label: 'Elections', hint: 'The President, and the Chief Returning Officer if there is one. Gets a link for each new nomination, never its details.' },
+  { id: 'budget', label: 'Club budgets', hint: 'The VP Finance. Gets a link when a club sends its budget, never its details.' },
 ];
 
 export const BOOKING_LISTS: readonly RecipientList[] = ['booking_london', 'booking_windsor'];
