@@ -70,6 +70,37 @@ export const COUNCIL_PAGES: CouncilPage[] = [
 - [CPR Seminar Series](http://www.schulich.uwo.ca/gradstudies/current_students/Researchers%20Seminar%20Series/index.html)`,
   },
   {
+    slug: 'health-and-dental-plan',
+    title: 'Health and Dental Plan',
+    body: `Schulich medical students have the same health and dental plan as Western undergraduates: the USC's PurpleCARE plan. Full-time students are enrolled automatically, and the fee is part of your tuition and ancillary fees.
+
+The USC's page has the full details, the benefits booklet and the latest dates: [westernusc.ca/services/health-plan](https://westernusc.ca/services/health-plan/).
+
+## What it covers
+
+- **Health:** prescription drugs, health care practitioners and travel coverage.
+- **Dental:** coverage that adds to provincial care.
+- **Virtual care:** 24/7 virtual medical care and the Student Assistance Program, a free and confidential mental health and wellness service. [Open virtual care](https://wu-usc-purplecare.alumo.ca/).
+
+Coverage amounts and limits are in the benefits booklet on the [plan's benefits site](https://www.mystudentplan.ca/purplecare/en/home).
+
+## Making a claim
+
+1. Register once on the [claims platform](https://students.onlineclaimsaccess.net/en/register). It works on the web or in the app.
+2. Submit claims there. If your provider isn't listed, scroll down and choose "Skip".
+3. Need a plan card for a pharmacy or dentist? Use the [card generator](https://www.mystudentplan.ca/purplecare/en/card-generator). Your certificate number is your student number.
+
+## Opting out
+
+If you already have comparable coverage, for example through a parent's or partner's plan, you can opt out of the health plan, the dental plan, or both. The deadline is in September each year. Check [Your Fees](https://westernusc.ca/your-fees/) on the USC site for this year's date.
+
+Students who have dental coverage through the student plan aren't eligible for the Canadian Dental Care Plan, even if they opt out.
+
+## Questions
+
+The USC Student Benefits Plan Office: [healthdental@westernusc.ca](mailto:healthdental@westernusc.ca), UCC Room 77C, 519-661-2111 ext. 82201.`,
+  },
+  {
     slug: 'research-from-home',
     title: 'Research From Home',
     body: `The following will redirect you through the Western University web proxy so that you can easily do research from home. If you would like to use a research website that Western provides access to, but is not listed below, you can use Western's [EZProxy Link Generator](https://www.lib.uwo.ca/offcampus/ezform.html) to work from home. To make the process more convenient, you can follow [the instructions here](https://www.lib.uwo.ca/offcampus/remote.html#button) to add a bookmark that will automatically redirect the research website with a single click.

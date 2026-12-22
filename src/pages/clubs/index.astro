@@ -28,6 +28,7 @@ else setClubPageCache(Astro.response.headers, !!Astro.locals.user);
 ---
 <Base title="Club directory">
   <PageHead title="Club directory" lead="Clubs on the London and Windsor campuses. Each club's execs keep its page up to date." />
+  <p><a class="button secondary small" href="/clubs/propose/">Propose a new club</a></p>
   <form id="club-filters" class="club-filters" role="search" method="get">
     <div class="field">
       <label for="club-search">Search clubs</label>

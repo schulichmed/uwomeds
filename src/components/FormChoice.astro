@@ -1,0 +1,21 @@
+---
+// One pick-one question for the club forms.
+interface Props {
+  name: string;
+  legend: string;
+  options: readonly (readonly [string, string])[];
+  value?: string;
+  error?: string;
+  hint?: string;
+}
+const { name, legend, options, value = '', error, hint } = Astro.props;
+const describedBy = [hint ? `${name}-hint` : '', error ? `${name}-error` : ''].filter(Boolean).join(' ') || undefined;
+---
+<fieldset class:list={[{ 'has-error': error }]} aria-describedby={describedBy}>
+  <legend>{legend}</legend>
+  {hint && <span class="hint prewrap" id={`${name}-hint`}>{hint}</span>}
+  <div class="choices">
+    {options.map(([val, label]) => <label><input type="radio" name={name} value={val} checked={value === val} /> {label}</label>)}
+  </div>
+  {error && <p class="error" id={`${name}-error`}>{error}</p>}
+</fieldset>

@@ -5,12 +5,13 @@
 import { createServerClient } from '../lib/supabase';
 import { emptyBookingLists, RECIPIENT_LISTS, type RecipientRow } from '../lib/recipients';
 
-interface Props { current: 'home' | 'clubs' | 'bookings' | 'recipients' | 'people' }
+interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'recipients' | 'people' }
 const { current } = Astro.props;
 const role = Astro.locals.role;
 const items = [
   { id: 'home', label: 'Admin home', url: '/admin/', show: true },
   { id: 'clubs', label: 'Clubs and exec roster', url: '/admin/clubs/', show: role === 'community_admin' || role === 'site_admin' },
+  { id: 'club-forms', label: 'Club forms', url: '/admin/club-forms/', show: role === 'community_admin' || role === 'site_admin' },
   { id: 'pages', label: 'Edit the site', url: '/edit/', show: role === 'page_editor' || role === 'site_admin' },
   { id: 'bookings', label: 'Bookings', url: '/admin/bookings/', show: role === 'booking_admin' || role === 'site_admin' },
   { id: 'recipients', label: 'Email recipients', url: '/admin/recipients/', show: role === 'site_admin' },

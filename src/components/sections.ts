@@ -18,7 +18,7 @@ export const SECTIONS: Section[] = [
     id: 'resources',
     label: 'Resources',
     home: '/academic/',
-    paths: ['/academic/', '/extracurricular/', '/educational/', '/wellness/', '/research-from-home/', '/links/'],
+    paths: ['/academic/', '/extracurricular/', '/educational/', '/wellness/', '/health-and-dental-plan/', '/research-from-home/', '/links/'],
   },
   {
     id: 'involvement',
