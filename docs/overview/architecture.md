@@ -5,7 +5,7 @@
 - **Cloudflare Pages** hosts the site and runs the server pages (the Pages project `uwomeds`). Functions are set to fail closed.
 - **Supabase** (Canada Central) holds the database, sign-in and uploaded files. Row-level security in the database decides who can read or change what; the site never holds the service-role key.
 - **Brevo** sends the site's emails from `noreply@uwomeds.com` (sign-in codes go through Supabase using Brevo too).
-- **Cloudflare R2** (bucket `uwomeds-backups`, North America) keeps nightly database backups for 30 days. Trade-off accepted 2026-12-22: backups are outside Canada and in the same account as the site.
+- **Cloudflare R2** (bucket `uwomeds-backup`, North America) keeps nightly database backups for 30 days. Trade-off accepted 2026-12-22: backups are outside Canada and in the same account as the site.
 - **GitHub Actions** checks every change (`ci.yml`), deploys (`deploy.yml`), and runs scheduled jobs (backups, renewal reminders, MedFriend refresh, usage check). Schedules only run from `main`.
 
 ## Branches
