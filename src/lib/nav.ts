@@ -12,7 +12,7 @@ interface Ctx {
 }
 
 /** Roles that see the Admin link. */
-export const ADMIN_ROLES: readonly AppRole[] = ['page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_officer', 'site_admin'];
+export const ADMIN_ROLES: readonly AppRole[] = ['page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'site_admin'];
 
 export async function refreshNav(ctx: Ctx, client: SupabaseClient, role: AppRole | null): Promise<void> {
   const clubs = await myClubs(client);

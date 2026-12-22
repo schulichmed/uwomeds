@@ -1,7 +1,7 @@
 ---
 // A candidate's platform and recorded speech for one nomination (replaces emailing them to
 // the Chief Returning Officer). Word limit by position type; audio up to 25 MB. Open until
-// platforms are due, then read-only. The CRO sees them on /admin/elections/ at any time; the
+// platforms are due, then read-only. The President and CRO see them on /admin/elections/ at any time; the
 // public sees them on /elections/candidates/ once they are due.
 export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
@@ -116,7 +116,7 @@ const doneText: Record<string, string> = { platform: 'Platform saved.', speech: 
         {open
           ? (loaded.election.platforms_due ? `Due ${formatWhen(loaded.election.platforms_due)} (Toronto time). You can change both until then. ` : 'You can change both until the deadline is set and passes. ')
           : 'The deadline has passed, so these can no longer be changed. '}
-        The Chief Returning Officer can read them now; everyone can once they are due.
+        The people running the election can read them now; everyone can once they are due.
       </p>
 
       <section aria-labelledby="platform-h">

@@ -19,7 +19,7 @@ test('nominating needs a sign-in', async ({ page }) => {
   await expect(page).toHaveURL(/\/login\/\?next=%2Felections%2Fnominate%2F/);
 });
 
-test('the elections admin needs the CRO or IT Director', async ({ page }) => {
+test('the elections admin needs the elections role', async ({ page }) => {
   await page.goto('/admin/elections/');
   await expect(page).toHaveURL(/\/login\/\?next=%2Fadmin%2Felections%2F/);
 });

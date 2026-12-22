@@ -18,7 +18,7 @@ export const RECIPIENT_LISTS: readonly { id: RecipientList; label: string; hint:
   { id: 'research', label: 'Research opportunities', hint: 'New research opportunity submissions waiting for approval.' },
   { id: 'proposal', label: 'New club proposals', hint: 'The Community Relations Directors. Gets a link to each new club proposal.' },
   { id: 'transition', label: 'Club transition reports', hint: 'The Community Relations Director Senior. Gets a link when a club sends its transition report.' },
-  { id: 'elections', label: 'Elections', hint: 'The Chief Returning Officer. Gets a link for each new nomination, never its details.' },
+  { id: 'elections', label: 'Elections', hint: 'The President, and the Chief Returning Officer if there is one. Gets a link for each new nomination, never its details.' },
 ];
 
 export const BOOKING_LISTS: readonly RecipientList[] = ['booking_london', 'booking_windsor'];

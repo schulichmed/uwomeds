@@ -1,7 +1,7 @@
 -- Elections (Noor, 2026-12-21): positions, nominations, platforms, speeches.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 create temp table ids (name text primary key, id uuid);
 grant select on ids to anon, authenticated;
@@ -20,7 +20,8 @@ end $$;
 
 select pg_temp.mk('pgtap.student1@meds.uwo.ca', 'student');
 select pg_temp.mk('pgtap.student2@meds.uwo.ca', 'student');
-select pg_temp.mk('pgtap.cro@meds.uwo.ca', 'elections_officer');
+select pg_temp.mk('pgtap.cro@meds.uwo.ca', 'elections_manager');
+select pg_temp.mk('pgtap.admin@uwo.ca', 'site_admin');
 
 -- An open election, a draft, and one whose nominations closed and platforms are due.
 insert into public.elections (id, title, published, nominations_open, nominations_close, platforms_due) values
@@ -76,7 +77,11 @@ select throws_ok($$select public.election_save_platform('b0000000-0000-4000-8000
 reset role;
 
 select pg_temp.act_as('pgtap.cro@meds.uwo.ca');
-select is((select count(*)::int from public.election_nominations), 3, 'the CRO reads every nomination');
+select is((select count(*)::int from public.election_nominations), 3, 'the elections role reads every nomination');
+reset role;
+
+select pg_temp.act_as('pgtap.admin@uwo.ca');
+select is_empty($$select 1 from public.election_nominations$$, 'the IT Director does not (elections are the President''s)');
 reset role;
 select lives_ok($$insert into public.notification_recipients (list, email) values ('elections', 'cro@example.com')$$, 'there is an elections recipient list');
 

@@ -1,8 +1,8 @@
 ---
 // Hippocratic Council elections (Noor, 2026-12-21): positions and terms, the timeline, rules
-// and resources, which the Chief Returning Officer edits on /admin/elections/. Each position
+// and resources, which the President (or the Chief Returning Officer) edits on /admin/elections/. Each position
 // shows how many nominations it has until nominations close, then the candidates' names
-// (Noor's call). Voting itself stays where it is today; the CRO may add its link.
+// (Noor's call). Voting itself stays where it is today; the President or CRO may add its link.
 export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
 import Base from '../../layouts/Base.astro';
@@ -12,7 +12,7 @@ import { createServerClient } from '../../lib/supabase';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const supabase = createServerClient(Astro);
-const canRun = Astro.locals.role === 'elections_officer' || Astro.locals.role === 'site_admin';
+const canRun = Astro.locals.role === 'elections_manager';
 const previewId = Astro.url.searchParams.get('preview');
 const { election, positions, failed } = supabase
   ? await loadElection(supabase, { previewId, canRun })
@@ -47,7 +47,7 @@ const nextUp = dates.find((t) => Date.parse(String(election![t.key])) > now)?.ke
   )}
   {election && p && (
     <>
-      {!election.published && <p class="warning-box" role="status">Preview: this election is not published yet. Only the Chief Returning Officer and the IT Director can see it.</p>}
+      {!election.published && <p class="warning-box" role="status">Preview: this election is not published yet. Only the people running the election can see it.</p>}
       {election.intro_md && <div class="prose"><Fragment set:html={renderMarkdown(election.intro_md)} /></div>}
 
       {election.results_md && (

@@ -55,8 +55,8 @@ _Avoid_: Event submission, post-event form
 
 ## Elections
 
-**Chief Returning Officer (CRO)**:
-The person who runs a council election: sets up its positions, timeline, rules and resources on /admin/elections/ and reads nominations, platforms and speeches. Has the `elections_officer` role.
+**Elections manager**:
+Whoever runs a council election on the site: the President, and the Chief Returning Officer (CRO) if the Elections By-Law names one. Sets up positions, timeline, rules and resources on /admin/elections/ and reads nominations, platforms and speeches. The `elections_manager` role; the IT Director only assigns it.
 _Avoid_: Elections admin, returning officer
 
 **Nomination**:

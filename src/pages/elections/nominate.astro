@@ -156,7 +156,7 @@ const kindOf = new Map(positions.map((x) => [x.id, x.kind]));
             );
           })}
         </ul>
-        {mine.some((n) => n.status === 'removed') && <p class="muted">The Chief Returning Officer removed {mine.filter((n) => n.status === 'removed').length === 1 ? 'one of your nominations' : 'some of your nominations'}. Contact them if you have questions.</p>}
+        {mine.some((n) => n.status === 'removed') && <p class="muted">The people running the election removed {mine.filter((n) => n.status === 'removed').length === 1 ? 'one of your nominations' : 'some of your nominations'}. Contact them if you have questions.</p>}
       </section>
     </>
   )}

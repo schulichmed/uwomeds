@@ -2,7 +2,8 @@
 -- notice, a Google Form and a public Google Sheet. Voting stays where it is today (Noor's
 -- call): the site holds the notice, nominations, platforms and recorded speeches.
 --
--- The Chief Returning Officer (elections_officer) or the IT Director sets up each election:
+-- The President, or the Chief Returning Officer if the by-law names one (elections_manager),
+-- sets up each election (Noor, 2026-12-21: not the IT Director, who only assigns the role):
 -- its positions and terms, timeline, rules and resources. Builder call: these are their own
 -- tables, not content_items, because the dates decide when the forms open and close, and the
 -- CRO should not get page editor rights over every council page.
@@ -11,7 +12,7 @@
 --   before nominations close  the public sees how many nominations each position has;
 --   after nominations close   the public sees the candidates' names;
 --   after platforms are due   the public sees platforms and speeches (the candidates page).
--- The CRO and the IT Director see everything at any time. A candidate sees their own rows.
+-- The elections_manager role sees everything at any time. A candidate sees their own rows.
 -- Word limits: VP positions 500 words and a 3-minute speech, others 300 words and 2 minutes.
 
 create table public.elections (
@@ -75,7 +76,7 @@ create index election_nominations_election on public.election_nominations (elect
 -- Helpers. plpgsql, so the new enum value is only looked up when it runs.
 create function public.can_run_elections() returns boolean
 language plpgsql stable security definer set search_path = ''
-as $$ begin return public.has_role('elections_officer', 'site_admin'); end $$;
+as $$ begin return public.has_role('elections_manager'); end $$;
 
 create function public.election_word_count(t text) returns int
 language sql immutable set search_path = ''
@@ -131,7 +132,7 @@ create policy election_positions_update on public.election_positions for update 
 create policy election_positions_delete on public.election_positions for delete to authenticated
   using (public.can_run_elections());
 
--- Candidates read their own; the CRO reads all and may remove one (with a note).
+-- Candidates read their own; the elections role reads all and may remove one (with a note).
 -- Everything else goes through the functions below.
 create policy election_nominations_select on public.election_nominations for select to authenticated
   using (user_id = (select auth.uid()) or public.can_run_elections());
@@ -297,7 +298,7 @@ begin
 end
 $$;
 
--- May the caller read this object? The CRO and IT Director; the candidate; or anyone once
+-- May the caller read this object? The elections role; the candidate; or anyone once
 -- the candidates page is public and this is the nomination's current speech.
 create function public.election_speech_readable(p_name text) returns boolean
 language plpgsql stable security definer set search_path = ''

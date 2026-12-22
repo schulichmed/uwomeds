@@ -115,7 +115,7 @@ export const formatWhen = (iso: string | null) => (iso ? formatInstant(iso) : 'T
 
 export type Errors = Record<string, string>;
 
-/** The CRO's election form. Dates are typed in Toronto time. */
+/** The election form on /admin/elections/. Dates are typed in Toronto time. */
 export function parseElection(form: FormData): { row: Record<string, unknown>; errors: Errors } {
   const s = (k: string, max: number) => String(form.get(k) ?? '').replace(/\r\n/g, '\n').trim().slice(0, max);
   const errors: Errors = {};
@@ -150,7 +150,7 @@ export function parseElection(form: FormData): { row: Record<string, unknown>; e
   return { row, errors };
 }
 
-/** One position on the CRO's page. */
+/** One position on /admin/elections/. */
 export function parsePosition(form: FormData): { row: { title: string; term: string; kind: PositionKind; details: string; position: number }; errors: Errors } {
   const s = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
   const kind: PositionKind = form.get('kind') === 'vp' ? 'vp' : 'other';
@@ -200,7 +200,7 @@ export function parseNomination(form: FormData, positionIds: ReadonlySet<string>
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s: string | null | undefined): s is string => !!s && UUID.test(s);
 
-/** The election the public pages show: the newest published one. The CRO and IT Director may
+/** The election the public pages show: the newest published one. The elections role may
  *  preview an unpublished one by id. Null when there is none or the read fails. */
 export async function loadElection(
   client: SupabaseClient,
