@@ -50,6 +50,29 @@ test('applying a spreadsheet replaces who can edit', async ({ page, browser }) =
   await former.close();
 });
 
+// Noor, 2026-12-22: the council's sheet failed to apply when a club had a type but no campus
+// (or a campus but no type). Fake data in the sheet's shape: execs one per line or split by
+// ";", campus B/W/L, the primary contact by name or email.
+test("the council's sheet applies with a blank type or campus, and lists the execs", async ({ page }) => {
+  await signIn(page, 'community@meds.uwo.ca');
+  const head =
+    'Club Name,Club Type,"Campus (B for Both, W for Windsor and L for London)","2026/27 Execs (name, email, campus)",Primary Exec Contact for editing webpage\n';
+  await upload(
+    page,
+    head +
+      'Fake Peds Club,Specialty Interest Group,,"Sample Peds Exec, student2@meds.uwo.ca, W\nSample Sheet Exec, sheet.exec1@uwo.ca, W",Sample Peds Exec\n' +
+      'Fake Wellness Club,,B,"Sample Wellness Exec, sheet.exec2@uwo.ca, L; Sample Peds Exec, student2@meds.uwo.ca, B",student2@meds.uwo.ca\n',
+  );
+  await expect(page.getByText('2 clubs, 4 execs listed on club pages')).toBeVisible();
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('status')).toContainText('Roster applied: 2 execs');
+
+  await page.goto('/clubs/fake-peds-club/');
+  await expect(page.locator('.exec-grid')).toContainText('Sample Sheet Exec');
+  await page.goto('/clubs/fake-wellness-club/');
+  await expect(page.locator('.exec-grid')).toContainText('Sample Wellness Exec');
+});
+
 test('a club is added, then archived', async ({ page }) => {
   await signIn(page, 'community@meds.uwo.ca');
   await page.goto('/admin/clubs/');
