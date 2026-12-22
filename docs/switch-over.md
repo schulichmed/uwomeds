@@ -10,24 +10,28 @@ uwomeds.com moves from WordPress on Bluehost to this site, and MedFriend moves f
 
 Checked on 2026-12-22 with `gh` and public web requests, not from notes. Nothing on the day starts until every line is ticked.
 
+**Settled on 2026-12-22 (Noor):**
+- **Council approved the switch-over** (recorded in `docs/log/2026-27.md`).
+- **Firebase:** `public-medfriend` is owned only by schulichmedfriend@gmail.com, part of the Council's own `schulichmed` account. No ownership move. Noor sets the deny-writes rules on the day, signed in as that account.
+- **Private MedFriend repo:** stays under `schulichmed`, the Council's own GitHub account. At the switch-over `schulichmed/preclerkship` is renamed (suggested `schulichmed/medfriend`, to confirm) and made private, which frees the old name for the notice.
+- **Backups and renewals** run from `main` (PR #37).
+
 | # | Item | Owner | State on 2026-12-22 |
 |---|---|---|---|
 | 1 | **Banner PR** schulichmed/preclerkship#764 reviewed and merged, so readers get two weeks' notice | Noor (review as `schulichmed`) | Open. Must merge Dec 22 or 23 |
 | 2 | **Secrets in `schulichmed/uwomeds`**: `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `BREVO_API_KEY`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `CLOUDFLARE_ANALYTICS_TOKEN` | Noor | 7 of 13 in. These 6 missing |
 | 3 | **R2 for MedFriend decks**: switch on R2, create bucket `medfriend-decks`; add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to `schulichmed/preclerkship` | Noor | Not set up. preclerkship has no secrets |
-| 4 | **Backups**: copy `backup.yml`, `backup-check.yml`, `renewals.yml` to `main`, run Backup once, see the file in B2 | Noor (builder opens the PR) | Not on `main` |
+| 4 | **Backups**: once the B2 secrets are in, **Actions, Backup, Run workflow** on `main` and see the file in B2 | Noor | Workflows on `main` since #37; not run yet (no B2 secrets) |
 | 5 | **Sign-in email test**: 5 classmates on @meds.uwo.ca and 1 @uwo.ca address ask for a code on beta.uwomeds.com/login/. Pass = all 6 arrive in the inbox (not junk) within 2 minutes. If not, ask Western IT to allow `noreply@uwomeds.com` | Noor | Not recorded |
-| 6 | **Firebase owner**: find which Google account owns `public-medfriend`. Either move it to `hippoit@uwo.ca`, or that person agrees to set the rules on Jan 5 and delete the project in Jan 2028 | Noor | Unknown |
-| 7 | **Where the private MedFriend repo goes** (fills in `<PRIVATE-HOME>` below) | Noor | Not decided |
-| 8 | **Council's "no objection"** recorded in `docs/log/2026-27.md` | Noor | Log says the demo was shown Nov 11, no outcome recorded |
-| 9 | **Bookings and calendar work for real** (Tasks 10 and 11). Today they still use the demo's sample data in the browser | Builder, after Noor OKs the form wording and Facilities Assistance answers about the Confirm button | Not done |
-| 10 | **Demo banner removed** | Builder: schulichmed/uwomeds#38 | Open |
-| 11 | **Deploy `main` to production**: `ci.yml`, `deploy.yml` and `medfriend-nightly.yml` run on `main`; `pages.yml` stops publishing the old demo; `noindex` only off the beta | Builder | `deploy.yml` deploys only `build` and `redesign` |
-| 12 | **MedFriend from a private repo**: `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`; decks synced to R2; `MEDFRIEND_DECKS` binding; deck links point at `/medfriend/` | Builder (after item 3) | Deck links still point at github.io, which becomes the notice on Jan 5 |
-| 13 | **Old-address redirect** `/clubs_directory/` to `/clubs/` | Builder | 404 on the beta |
-| 14 | **Beta sign-off**: Noor, the booking admin and a Windsor club exec try it and agree it's ready (Task 20 step 12), recorded in `docs/log/` | Noor | Not recorded |
+| 6 | **Private repo name**: confirm `schulichmed/medfriend` (used below) | Noor | Suggested, not confirmed |
+| 7 | **Bookings and calendar work for real** (Tasks 10 and 11). Today they still use the demo's sample data in the browser | Builder, after Noor OKs the form wording and Facilities Assistance answers about the Confirm button | Not done |
+| 8 | **Demo banner removed** | Builder: schulichmed/uwomeds#38 | Open |
+| 9 | **Deploy `main` to production**: `ci.yml`, `deploy.yml` and `medfriend-nightly.yml` run on `main`; `pages.yml` stops publishing the old demo; `noindex` only off the beta | Builder | `deploy.yml` deploys only `build` and `redesign` |
+| 10 | **MedFriend from a private repo**: `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`; decks synced to R2; `MEDFRIEND_DECKS` binding; deck links point at `/medfriend/`; the default repo in `deploy.yml` and `src/lib/medfriend-report.ts` becomes `schulichmed/medfriend`; MedFriend's own links to its repo (`tools/build_hub.py`, `tools/report-worker/`) updated in a PR merged at the switch-over | Builder (after item 3) | Deck links still point at github.io, which becomes the notice on Jan 5 |
+| 11 | **Old-address redirect** `/clubs_directory/` to `/clubs/` | Builder | 404 on the beta |
+| 12 | **Beta sign-off**: Noor, the booking admin and a Windsor club exec try it and agree it's ready (Task 20 step 12), recorded in `docs/log/` | Noor | Not recorded |
 
-**WordPress export: not needed before January 5.** This year's clubs and execs are already loaded from the exec sheet, accounts are made at first sign-in, and no roles come from the old site. The old records only have to be in the admin archive before WordPress is deleted on February 4. Take the export right after step 3 (forms off), so it holds every last entry. The builder writes the importer (Task 19) in January; Noor runs it. If you want old club logos on day one, run the import before instead.
+**WordPress export: not needed before January 5.** This year's clubs and execs are already loaded from the exec sheet, accounts are made at first sign-in, and no roles come from the old site. The old records only have to be in the admin archive before WordPress is deleted on February 4. No export exists yet (none in the repos or on Noor's computer). Take it right after step 3 (forms off), so it holds every last entry; step 3 has the exact Bluehost clicks. The builder writes the importer (Task 19) in January; Noor runs it. The plan put the import before beta sign-off (Task 20 step 8), but nothing on the day depends on it. If you want old club logos on day one, export and import before instead.
 
 ## On the day
 
@@ -48,7 +52,12 @@ The custom domains are added in step 4, after WordPress is closed, because addin
 2. **Settings, General**: untick **Anyone can register**. Save.
 3. **WPForms, All Forms**: for the room booking (#3394), contact (#3101) and club event (#3413) forms, open each, **Settings, General**, and turn the form off (or move each form page to Draft under **Pages**).
 4. Keep every file and the database. They are the rollback.
-5. Take the WordPress export now (Tools, or Bluehost's phpMyAdmin, Export, SQL). Keep it on your own computer only. Never in git or chat.
+5. **Export the WordPress database.** Keep the file on your own computer only. Never in git, a drive shared with others, or chat.
+   1. Find the database name: Bluehost, **Websites**, uwomeds.com, **Settings**, **Advanced**, **cPanel**. In cPanel, **File Manager**, `public_html`, right-click `wp-config.php`, **View**, and read the `DB_NAME` line. (Ignore any database starting `staging_`.)
+   2. cPanel, **phpMyAdmin**. Click that database in the left list. Its tables start with `krr_`.
+   3. **Export** tab, **Quick**, format **SQL**, **Export**. A `.sql` file downloads.
+   4. Open the file's folder and check its size is not tiny (several MB is normal). Rename it `uwomeds-wordpress-2027-01-05.sql`.
+   5. If phpMyAdmin times out: cPanel, **Backup**, **Download a MySQL Database Backup**, click the same database name. You get a `.sql.gz` file instead; that works too.
 
 ### Step 4. Point uwomeds.com at the new site (Noor)
 1. Cloudflare, **Workers & Pages, uwomeds, Custom domains, Set up a custom domain**: `uwomeds.com`. Cloudflare offers to replace the `@` record. Confirm. The record becomes proxied (orange cloud).
@@ -79,10 +88,12 @@ Only after step 5 passes. Keep this order.
 
 1. **Save the current Firestore rules.** Firebase console, project `public-medfriend`, **Firestore Database, Rules**: copy the text into a file on your computer. It is the MedFriend rollback.
 2. **Merge schulichmed/preclerkship#760** (source download, licence, content notice). It is a draft: click **Ready for review**, approve as `schulichmed`, merge.
-3. **Move the repo to its private home.** GitHub, schulichmed/preclerkship, **Settings, General, Danger Zone, Transfer**, new owner `<PRIVATE-HOME>` (**placeholder: not decided yet, see item 7**). Then in the moved repo, **Danger Zone, Change visibility, Private**. History comes along. The github.io copy stops at this moment.
-4. **Let the site read it.** Make a fine-grained token on the account that owns `<PRIVATE-HOME>`: **Settings, Developer settings, Fine-grained tokens, Generate**, repository access only `<PRIVATE-HOME>/preclerkship`, permission **Contents: Read**, expiry 1 year. In schulichmed/uwomeds, **Settings, Secrets and variables, Actions**:
+3. **Rename the repo and make it private.** GitHub, signed in as `schulichmed`, schulichmed/preclerkship, **Settings, General, Repository name**: `medfriend` (the confirmed name), **Rename**. Then **Danger Zone, Change visibility, Private**. History, issues and PRs come along. The github.io copy stops at this moment. GitHub redirects the old name to the new one until a new repo takes the old name in step 5; that is intended, so the old address shows the notice instead.
+4. **Let the site read it.** As `schulichmed`: **Settings, Developer settings, Fine-grained tokens, Generate**, repository access only `schulichmed/medfriend`, permission **Contents: Read**, expiry 1 year. In schulichmed/uwomeds, **Settings, Secrets and variables, Actions**:
    - Secret `MEDFRIEND_READ_TOKEN` = that token.
-   - Variable `MEDFRIEND_REPO` = `<PRIVATE-HOME>/preclerkship`.
+   - Variable `MEDFRIEND_REPO` = `schulichmed/medfriend`.
+   - Builder: merge the uwomeds and MedFriend PRs that change the repo name in code (item 10).
+   - Anyone with a local clone: `git remote set-url origin https://github.com/schulichmed/medfriend.git`.
    - `MEDFRIEND_ISSUES_TOKEN` stays paused. Skip it.
    Then **Actions, Deploy, Run workflow** on `main`, and check uwomeds.com/medfriend/ still opens.
 5. **The notice at the old address.** Builder prepares, Noor runs (signed in to `gh` as `schulichmed`):
@@ -100,7 +111,7 @@ Only after step 5 passes. Keep this order.
    ```
 
    Wait 2 minutes, then open https://schulichmed.github.io/preclerkship/ and an old deep link such as https://schulichmed.github.io/preclerkship/pom2/endo.html. Both show "MedFriend has moved". In a browser that used MedFriend, "Bring my progress to my account" carries the progress over.
-6. **Firestore stops taking writes.** Firebase console, `public-medfriend`, **Firestore Database, Rules**, replace with:
+6. **Firestore stops taking writes.** Firebase console, signed in as schulichmedfriend@gmail.com, `public-medfriend`, **Firestore Database, Rules**, replace with:
 
    ```
    rules_version = '2';
@@ -115,9 +126,9 @@ Only after step 5 passes. Keep this order.
    ```
 
    **Publish.**
-7. **R2 decks** (needs items 3 and 12). Check that the Deploy run on `main` uploaded the decks (its log lists them), then sign in and download one deck from uwomeds.com/medfriend/.
+7. **R2 decks** (needs items 3 and 10). Check that the Deploy run on `main` uploaded the decks (its log lists them), then sign in and download one deck from uwomeds.com/medfriend/.
 8. **Retire the old Workers.** Cloudflare, the personal `schulichmed` account, **Workers & Pages**: delete `preclerkship-report` and `preclerkship-presence`.
-9. **Access.** In `<PRIVATE-HOME>/preclerkship`, **Settings, Collaborators**: give the MedFriend maintainers Write. They get nothing on schulichmed/uwomeds.
+9. **Access.** In `schulichmed/medfriend`, **Settings, Collaborators**: give the MedFriend maintainers Write. They get nothing on schulichmed/uwomeds.
 
 ### Step 7. Tell people (Noor)
 The exec sheet is already uploaded, so club execs have access at first sign-in. Post in the council chat:
@@ -153,7 +164,7 @@ Record the switch-over in `docs/log/2026-27.md` (one line, no names).
 **MedFriend (only if step 6 was done).**
 1. Firestore rules: paste back the text saved in step 6.1 and Publish.
 2. Delete the notice repo: schulichmed/preclerkship, **Settings, Danger Zone, Delete**.
-3. Transfer `<PRIVATE-HOME>/preclerkship` back to `schulichmed`, make it public, then **Settings, Pages**: deploy from `main`, root.
+3. Rename `schulichmed/medfriend` back to `preclerkship`, make it public, then **Settings, Pages**: deploy from `main`, root.
 4. Variable `MEDFRIEND_REPO` back to `schulichmed/preclerkship`.
 
 ## With Claude
