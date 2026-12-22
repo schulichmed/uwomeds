@@ -1,0 +1,353 @@
+---
+// Page editing on the site (plan Task 16). /edit/page/<slug>/ edits a council page;
+// /edit/council/ and /edit/document/ list entries, with Add; /edit/<collection>/<slug>/
+// edits one entry, with Delete on list collections. Every save keeps the earlier version
+// (database trigger), and History restores one. Writes go through the editor's own
+// Supabase client, so row-level security decides who may change what.
+export const prerender = false;
+import Base from '../../../layouts/Base.astro';
+import { requireRole } from '../../../lib/auth';
+import { checkData, mediaUrl, type Collection } from '../../../lib/content';
+import { COLLECTIONS, formToData, isEditable, slugify, uploadPath, type CollectionSpec } from '../../../lib/content-edit';
+import { renderMarkdown } from '../../../lib/markdown';
+import { createServerClient } from '../../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'page_editor', 'site_admin');
+if (denied) return denied;
+
+const collection = Astro.params.collection ?? '';
+const slug = Astro.params.slug ?? '';
+if (!isEditable(collection) || (slug && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug))) {
+  return new Response('Not found', { status: 404 });
+}
+const spec: CollectionSpec = COLLECTIONS[collection];
+
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
+const isAdmin = Astro.locals.role === 'site_admin';
+const base = `/edit/${collection}/`;
+const self = slug ? `${base}${slug}/` : base;
+
+interface Row { id: string; slug: string; position: number; data: Record<string, string>; updated_at: string }
+let problem = '';
+let status = 200;
+
+async function loadItem(): Promise<Row | null> {
+  const { data, error } = await supabase!
+    .from('content_items')
+    .select('id, slug, position, data, updated_at')
+    .eq('collection', collection)
+    .eq('slug', slug)
+    .maybeSingle();
+  if (error) console.error('content edit load', error.code, error.message);
+  return (data as Row | null) ?? null;
+}
+
+/** Upload the chosen file (documents), returning extra data fields or an error. */
+async function takeUpload(form: FormData): Promise<{ extra: Record<string, string> } | { error: string }> {
+  const file = form.get('file');
+  if (!spec.upload || !(file instanceof File) || !file.size) return { extra: {} };
+  const target = uploadPath(file.name, file.size);
+  if ('error' in target) return target;
+  const { error } = await supabase!.storage.from('site-media').upload(target.path, file, { contentType: target.type, upsert: false });
+  if (error) {
+    console.error('content upload', error.message);
+    return { error: "That file couldn't be uploaded. Please try again." };
+  }
+  return { extra: { file_path: target.path, url: '' } };
+}
+
+const positionOf = (form: FormData, fallback: number) => {
+  const n = Number.parseInt(String(form.get('position') ?? ''), 10);
+  return Number.isFinite(n) && n >= 1 && n <= 1000 ? n - 1 : fallback;
+};
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  try {
+    if (action === 'add') {
+      const up = await takeUpload(form);
+      if ('error' in up) problem = up.error;
+      else {
+        const parsed = formToData(spec, form, up.extra);
+        if ('error' in parsed) problem = parsed.error;
+        else {
+          const { data: last } = await supabase.from('content_items').select('position').eq('collection', collection)
+            .order('position', { ascending: false }).limit(1).maybeSingle();
+          const label = String(form.get(spec.fields[0].key) ?? '');
+          const newSlug = collection === 'page'
+            ? slugify(String(form.get('slug') ?? '') || label)
+            : `${collection === 'council' ? 'member' : slugify(label)}-${Date.now().toString(36)}`;
+          const { error } = await supabase.from('content_items').insert({
+            collection, slug: newSlug, data: parsed.data, position: ((last as { position: number } | null)?.position ?? -1) + 1,
+          });
+          if (error?.code === '42501') { problem = `Only the IT Director can add a ${spec.entryLabel} here.`; status = 403; }
+          else if (error?.code === '23505') problem = 'Something with that address already exists.';
+          else if (error) { console.error('content add', error.code, error.message); problem = "That couldn't be added. Please try again."; }
+          else return Astro.redirect(`${base}?done=added`, 303);
+        }
+      }
+    } else if (action === 'save' || action === 'restore' || action === 'delete') {
+      const item = slug ? await loadItem() : null;
+      if (!item) { problem = "That couldn't be found. It may have been deleted."; status = 404; }
+      else if (action === 'save') {
+        const up = await takeUpload(form);
+        if ('error' in up) problem = up.error;
+        else {
+          const extra = { ...up.extra };
+          // Keep an uploaded file unless a new link or file replaces it.
+          if (!extra.file_path && item.data.file_path && !String(form.get('url') ?? '').trim()) extra.file_path = item.data.file_path;
+          const parsed = formToData(spec, form, extra);
+          if ('error' in parsed) problem = parsed.error;
+          else {
+            const { data, error } = await supabase.from('content_items')
+              .update({ data: parsed.data, position: spec.list ? positionOf(form, item.position) : item.position })
+              .eq('id', item.id).select('id');
+            if (error || !data?.length) {
+              if (error) console.error('content save', error.code, error.message);
+              problem = "Your changes couldn't be saved. Please try again."; status = error ? 500 : 403;
+            } else return Astro.redirect(`${self}?done=saved`, 303);
+          }
+        }
+      } else if (action === 'restore') {
+        const versionId = String(form.get('version') ?? '');
+        const { data: hist, error } = await supabase.rpc('content_history', { p_item: item.id });
+        const v = (hist as { version_id: string | null; data: unknown; item_position: number }[] | null)?.find((h) => h.version_id && h.version_id === versionId);
+        if (error || !v || !checkData(collection as Collection, v.data)) problem = "That version couldn't be restored.";
+        else {
+          const { data: up, error: upErr } = await supabase.from('content_items')
+            .update({ data: v.data, position: v.item_position }).eq('id', item.id).select('id');
+          if (upErr || !up?.length) problem = "That version couldn't be restored.";
+          else return Astro.redirect(`${self}?done=restored`, 303);
+        }
+      } else if (action === 'delete') {
+        const typed = String(form.get('confirm') ?? '').trim().toLowerCase();
+        if (!spec.list && !isAdmin) { problem = 'Only the IT Director can delete a page.'; status = 403; }
+        else if (typed !== 'delete') problem = 'Type delete to confirm.';
+        else {
+          const { data, error } = await supabase.from('content_items').delete().eq('id', item.id).select('id');
+          if (error || !data?.length) { problem = "That couldn't be deleted."; status = 403; }
+          else return Astro.redirect(`${base}?done=deleted`, 303);
+        }
+      }
+    } else problem = 'Something went wrong. Please try again.';
+  } catch (err) {
+    console.error(err);
+    problem = 'Something went wrong. Please try again in a minute.';
+  }
+  Astro.response.status = status === 200 ? 400 : status;
+}
+
+// What to show.
+let item: Row | null = null;
+let entries: Row[] = [];
+interface Version { version_id: string | null; saved_at: string; saved_by_email: string | null; data: Record<string, string>; item_position: number }
+let history: Version[] = [];
+if (slug) {
+  item = await loadItem();
+  if (!item) {
+    Astro.response.status = 404;
+  } else {
+    const { data, error } = await supabase.rpc('content_history', { p_item: item.id });
+    if (error) console.error('content history', error.code, error.message);
+    history = (data ?? []) as Version[];
+  }
+} else {
+  const { data, error } = await supabase.from('content_items').select('id, slug, position, data, updated_at')
+    .eq('collection', collection).order('position').order('slug');
+  if (error) { console.error('content list', error.code, error.message); problem ||= "The list couldn't load. Please try again in a minute."; }
+  entries = (data ?? []) as Row[];
+}
+
+const done = Astro.url.searchParams.get('done');
+const doneText: Record<string, string> = {
+  saved: 'Saved. The earlier version is kept in History.',
+  added: 'Added.',
+  deleted: 'Deleted.',
+  restored: 'Restored. The restore is itself a new version, so it can be undone.',
+};
+const fmt = (iso: string) => new Date(iso).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' });
+const entryName = (d: Record<string, string>) => d[spec.fields[0].key] ?? '';
+const fileLink = (d: Record<string, string>) => d.url || mediaUrl(supabaseUrl, d.file_path);
+const values = item?.data ?? {};
+const title = slug ? `Edit ${item ? entryName(item.data) : spec.entryLabel}` : `Edit ${spec.label.toLowerCase()}`;
+---
+<Base title={title}>
+  <p class="muted"><a href="/admin/">Admin</a> / <a href="/edit/">Edit the site</a> / <a href={base}>{spec.label}</a>{slug && item && <> / {entryName(item.data)}</>}</p>
+  <h1>{title}</h1>
+  {done && doneText[done] && <p class="notice" role="status">{doneText[done]} <a href={spec.publicPath(slug)}>View it on the site</a></p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  {slug && !item && <p>There's nothing here. It may have been deleted. Go back to <a href={base}>{spec.label}</a>.</p>}
+
+  {slug && item && (
+    <>
+      <p class="lead">Every save keeps the earlier version, so you can always restore it from History.</p>
+      <form method="post" enctype="multipart/form-data" class="content-form" id="content-form">
+        <input type="hidden" name="action" value="save" />
+        {spec.fields.map((f) => f.kind === 'markdown' ? (
+          <div class="editor-grid">
+            <div class="field">
+              <label for={f.key}>{f.label}</label>
+              <span class="hint" id={`${f.key}-hint`}>## Heading · **bold** · *italic* · - list item · [link text](https://...)</span>
+              <div class="md-toolbar" role="toolbar" aria-label="Formatting" data-for={f.key} hidden>
+                <button type="button" class="button secondary small" data-md="heading">Heading</button>
+                <button type="button" class="button secondary small" data-md="bold">Bold</button>
+                <button type="button" class="button secondary small" data-md="italic">Italic</button>
+                <button type="button" class="button secondary small" data-md="list">List</button>
+                <button type="button" class="button secondary small" data-md="link">Link</button>
+              </div>
+              <textarea id={f.key} name={f.key} rows="20" aria-describedby={`${f.key}-hint`} data-markdown>{values[f.key] ?? ''}</textarea>
+            </div>
+            <div>
+              <span class="label" id="preview-label">Preview</span>
+              <div id="preview" class="preview" aria-labelledby="preview-label" data-preview-for={f.key}><Fragment set:html={renderMarkdown(values[f.key] ?? '')} /></div>
+            </div>
+          </div>
+        ) : (
+          <div class="field">
+            <label for={f.key}>{f.label}</label>
+            {f.hint && <span class="hint" id={`${f.key}-hint`}>{f.hint}</span>}
+            <input type={f.kind === 'link' ? 'url' : 'text'} id={f.key} name={f.key} value={values[f.key] ?? ''} required={f.required} aria-describedby={f.hint ? `${f.key}-hint` : undefined} />
+          </div>
+        ))}
+        {spec.upload && (
+          <div class="field">
+            <label for="file">Upload a file</label>
+            <span class="hint" id="file-hint">{values.file_path ? 'A file is uploaded. Choose another to replace it. ' : ''}PDF, Word, Excel, PowerPoint, PNG or JPG, up to 20 MB. Anyone can open uploaded files.</span>
+            <input type="file" id="file" name="file" aria-describedby="file-hint" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" />
+          </div>
+        )}
+        {spec.list && (
+          <div class="field">
+            <label for="position">Place on the list</label>
+            <input type="number" id="position" name="position" min="1" max="1000" value={item.position + 1} class="narrow" />
+          </div>
+        )}
+        <p class="button-row">
+          <button type="submit" class="button">Save</button>
+          <a href={spec.list ? base : spec.publicPath(slug)}>Cancel</a>
+        </p>
+      </form>
+
+      <section aria-labelledby="history-h">
+        <h2 id="history-h">History</h2>
+        {history.length <= 1 && <p class="muted">No earlier versions yet.</p>}
+        <ul class="history">
+          {history.map((v, i) => (
+            <li>
+              <strong>{i === 0 ? 'Current version' : `Saved ${fmt(v.saved_at)}`}</strong>
+              <br /><span class="muted">{i === 0 ? `Saved ${fmt(v.saved_at)}` : ''}{v.saved_by_email ? ` by ${v.saved_by_email}` : ' by the first load'}</span>
+              <details>
+                <summary>Preview</summary>
+                <div class="version-preview">
+                  {collection === 'page'
+                    ? <><h3>{v.data.title}</h3><Fragment set:html={renderMarkdown(v.data.body_md ?? '')} /></>
+                    : <dl>{spec.fields.map((f) => <><dt>{f.label}</dt><dd>{v.data[f.key] || (f.key === 'url' && v.data.file_path ? 'Uploaded file' : '')}</dd></>)}</dl>}
+                </div>
+              </details>
+              {v.version_id && (
+                <form method="post" class="inline-form">
+                  <input type="hidden" name="action" value="restore" />
+                  <input type="hidden" name="version" value={v.version_id} />
+                  <button type="submit" class="button secondary small" aria-label={`Restore the version saved ${fmt(v.saved_at)}`}>Restore</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {(spec.list || isAdmin) && (
+        <section aria-labelledby="delete-h">
+          <h2 id="delete-h">Delete this {spec.entryLabel}</h2>
+          <p>Deleting removes it from the site and its history. This can't be undone.</p>
+          <form method="post">
+            <input type="hidden" name="action" value="delete" />
+            <div class="field">
+              <label for="confirm">Type <strong>delete</strong> to confirm</label>
+              <input type="text" id="confirm" name="confirm" autocomplete="off" class="narrow" />
+            </div>
+            <button type="submit" class="button danger">Delete {entryName(item.data)}</button>
+          </form>
+        </section>
+      )}
+    </>
+  )}
+
+  {!slug && (
+    <>
+      <p><a href={spec.publicPath('')}>See {spec.label.toLowerCase()} on the site</a></p>
+      {entries.length === 0 ? <p class="muted">Nothing here yet.</p> : (
+        <ol class="content-list">
+          {entries.map((e) => (
+            <li>
+              <a href={`${base}${e.slug}/`}>{entryName(e.data)}</a>
+              {collection === 'council' && <span class="muted"> · {e.data.role}</span>}
+              {collection === 'document' && fileLink(e.data) && <span class="muted"> · <a href={fileLink(e.data)}>open</a></span>}
+            </li>
+          ))}
+        </ol>
+      )}
+      {(spec.list || isAdmin) && <section aria-labelledby="add-h">
+        <h2 id="add-h">Add a {spec.entryLabel}</h2>
+        <form method="post" enctype="multipart/form-data">
+          <input type="hidden" name="action" value="add" />
+          {spec.fields.map((f) => (
+            <div class="field">
+              <label for={`add-${f.key}`}>{f.label}</label>
+              {f.hint && <span class="hint" id={`add-${f.key}-hint`}>{f.hint}</span>}
+              <input type={f.kind === 'link' ? 'url' : 'text'} id={`add-${f.key}`} name={f.key} required={f.required} aria-describedby={f.hint ? `add-${f.key}-hint` : undefined} />
+            </div>
+          ))}
+          {spec.upload && (
+            <div class="field">
+              <label for="add-file">Upload a file</label>
+              <span class="hint" id="add-file-hint">PDF, Word, Excel, PowerPoint, PNG or JPG, up to 20 MB. Anyone can open uploaded files.</span>
+              <input type="file" id="add-file" name="file" aria-describedby="add-file-hint" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" />
+            </div>
+          )}
+          <button type="submit" class="button">Add {spec.entryLabel}</button>
+        </form>
+      </section>}
+    </>
+  )}
+</Base>
+
+<script>
+  import { renderMarkdown } from '../../../lib/markdown';
+
+  // Live preview and a small formatting toolbar. The form works without them.
+  document.querySelectorAll<HTMLTextAreaElement>('textarea[data-markdown]').forEach((ta) => {
+    const preview = document.querySelector<HTMLElement>(`[data-preview-for="${ta.id}"]`);
+    const update = () => { if (preview) preview.innerHTML = renderMarkdown(ta.value); };
+    ta.addEventListener('input', update);
+
+    const bar = document.querySelector<HTMLElement>(`.md-toolbar[data-for="${ta.id}"]`);
+    if (!bar) return;
+    bar.hidden = false;
+    bar.addEventListener('click', (ev) => {
+      const b = (ev.target as HTMLElement).closest<HTMLButtonElement>('[data-md]');
+      if (!b) return;
+      const { selectionStart: s, selectionEnd: e, value } = ta;
+      const sel = value.slice(s, e);
+      const lineStart = value.lastIndexOf('\n', s - 1) + 1;
+      let next = value;
+      let caret = e;
+      switch (b.dataset.md) {
+        case 'bold': next = `${value.slice(0, s)}**${sel || 'bold text'}**${value.slice(e)}`; caret = s + 2 + (sel || 'bold text').length; break;
+        case 'italic': next = `${value.slice(0, s)}*${sel || 'italic text'}*${value.slice(e)}`; caret = s + 1 + (sel || 'italic text').length; break;
+        case 'link': next = `${value.slice(0, s)}[${sel || 'link text'}](https://)${value.slice(e)}`; caret = s + (sel || 'link text').length + 11; break;
+        case 'heading': next = `${value.slice(0, lineStart)}## ${value.slice(lineStart)}`; caret = e + 3; break;
+        case 'list': next = `${value.slice(0, lineStart)}- ${value.slice(lineStart)}`; caret = e + 2; break;
+      }
+      ta.value = next;
+      ta.focus();
+      ta.setSelectionRange(caret, caret);
+      update();
+    });
+  });
+</script>

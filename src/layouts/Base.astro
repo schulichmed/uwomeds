@@ -1,5 +1,4 @@
 ---
-import DemoBanner from '../components/DemoBanner.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { href } from '../lib/paths';
@@ -15,7 +14,7 @@ const { title, description = 'Schulich Hippocratic Council: council, clubs, room
 const section = sectionFor(Astro.url.pathname);
 // Sign-in pages sit beside a photo (layout only, so the sign-in pages themselves stay as on build).
 const authPhoto = /^\/login\//.test(Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '')) ? PHOTOS.picnicTable : undefined;
-const fullTitle = title === 'Home' ? 'Hippocratic Council (demo)' : `${title} | Hippocratic Council (demo)`;
+const fullTitle = title === 'Home' ? 'Hippocratic Council' : `${title} | Hippocratic Council`;
 ---
 <!doctype html>
 <html lang="en-CA">
@@ -23,13 +22,11 @@ const fullTitle = title === 'Home' ? 'Hippocratic Council (demo)' : `${title} | 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="robots" content="noindex" />
     <link rel="icon" type="image/png" href={href('/hippo-icon.png')} />
     <title>{fullTitle}</title>
   </head>
   <body data-section={section}>
     <a class="skip-link" href="#main">Skip to main content</a>
-    <DemoBanner />
     <Header />
     {section && (
       <nav class="thumb-index" aria-label="Sections">

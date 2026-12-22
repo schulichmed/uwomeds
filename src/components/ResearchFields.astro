@@ -1,0 +1,88 @@
+---
+// The research opportunity questions, in the Google Form's order (plan Task 31). Used by the
+// public form, the submitter's manage page and the approval page.
+import { LIMITS, type FieldErrors, type ResearchInput } from '../lib/research';
+
+interface Props { values: Partial<ResearchInput>; errors?: FieldErrors; prefix?: string; contactLocked?: boolean }
+const { values: v, errors = {}, prefix = '', contactLocked = false } = Astro.props;
+const id = (k: string) => `${prefix}${k}`;
+const err = (k: keyof ResearchInput) => errors[k];
+const described = (k: keyof ResearchInput, hint = false) =>
+  [hint ? `${id(k)}-hint` : '', err(k) ? `${id(k)}-error` : ''].filter(Boolean).join(' ') || undefined;
+const campuses = v.campuses ?? [];
+---
+<div class:list={['field', { 'has-error': err('title') }]}>
+  <label for={id('title')}>Study title</label>
+  <input type="text" id={id('title')} name="title" maxlength={LIMITS.title} value={v.title ?? ''} required aria-invalid={err('title') ? 'true' : undefined} aria-describedby={described('title')} />
+  {err('title') && <p class="error" id={`${id('title')}-error`}>{err('title')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('description') }]}>
+  <label for={id('description')}>Description of the study</label>
+  <span class="hint" id={`${id('description')}-hint`}>What participants do, and who can take part.</span>
+  <textarea id={id('description')} name="description" rows="6" maxlength={LIMITS.description} required aria-invalid={err('description') ? 'true' : undefined} aria-describedby={described('description', true)}>{v.description ?? ''}</textarea>
+  {err('description') && <p class="error" id={`${id('description')}-error`}>{err('description')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('time_commitment') }]}>
+  <label for={id('time_commitment')}>Time commitment (optional)</label>
+  <input type="text" id={id('time_commitment')} name="time_commitment" maxlength={LIMITS.time_commitment} value={v.time_commitment ?? ''} aria-describedby={described('time_commitment')} />
+  {err('time_commitment') && <p class="error" id={`${id('time_commitment')}-error`}>{err('time_commitment')}</p>}
+</div>
+<fieldset class:list={[{ 'has-error': err('participation') }]} aria-describedby={err('participation') ? `${id('participation')}-error` : undefined}>
+  <legend>Nature of participation</legend>
+  <div class="choices">
+    {([['in_person', 'In person'], ['online', 'Online'], ['both', 'Either']] as const).map(([val, label]) => (
+      <label><input type="radio" name="participation" value={val} checked={v.participation === val} /> {label}</label>
+    ))}
+  </div>
+  {err('participation') && <p class="error" id={`${id('participation')}-error`}>{err('participation')}</p>}
+</fieldset>
+<fieldset class:list={[{ 'has-error': err('campuses') }]} aria-describedby={[`${id('campuses')}-hint`, err('campuses') ? `${id('campuses')}-error` : ''].filter(Boolean).join(' ')}>
+  <legend>Campus, if in person</legend>
+  <span class="hint" id={`${id('campuses')}-hint`}>Leave both unticked if the study is online only.</span>
+  <div class="choices">
+    <label><input type="checkbox" name="campuses" value="london" checked={campuses.includes('london')} /> London</label>
+    <label><input type="checkbox" name="campuses" value="windsor" checked={campuses.includes('windsor')} /> Windsor</label>
+  </div>
+  {err('campuses') && <p class="error" id={`${id('campuses')}-error`}>{err('campuses')}</p>}
+</fieldset>
+<fieldset>
+  <legend>Are participants paid or compensated?</legend>
+  <div class="choices">
+    <label><input type="radio" name="compensated" value="yes" checked={v.compensated === true} /> Yes</label>
+    <label><input type="radio" name="compensated" value="no" checked={v.compensated !== true} /> No</label>
+  </div>
+</fieldset>
+<div class:list={['field', { 'has-error': err('compensation_details') }]}>
+  <label for={id('compensation_details')}>Compensation details (optional)</label>
+  <span class="hint" id={`${id('compensation_details')}-hint`}>For example, a $20 gift card.</span>
+  <input type="text" id={id('compensation_details')} name="compensation_details" maxlength={LIMITS.compensation_details} value={v.compensation_details ?? ''} aria-describedby={described('compensation_details', true)} />
+  {err('compensation_details') && <p class="error" id={`${id('compensation_details')}-error`}>{err('compensation_details')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('link') }]}>
+  <label for={id('link')}>Link to sign up or learn more (optional)</label>
+  <input type="url" id={id('link')} name="link" maxlength={LIMITS.link} value={v.link ?? ''} aria-invalid={err('link') ? 'true' : undefined} aria-describedby={described('link')} />
+  {err('link') && <p class="error" id={`${id('link')}-error`}>{err('link')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('contact_name') }]}>
+  <label for={id('contact_name')}>Contact name</label>
+  <input type="text" id={id('contact_name')} name="contact_name" maxlength={LIMITS.contact_name} value={v.contact_name ?? ''} required autocomplete="name" aria-invalid={err('contact_name') ? 'true' : undefined} aria-describedby={described('contact_name')} />
+  {err('contact_name') && <p class="error" id={`${id('contact_name')}-error`}>{err('contact_name')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('contact_email') }]}>
+  <label for={id('contact_email')}>Contact email</label>
+  {contactLocked
+    ? <p id={id('contact_email')}>{v.contact_email} <span class="muted">(to change it, withdraw this listing and submit again)</span></p>
+    : <input type="email" id={id('contact_email')} name="contact_email" maxlength="254" value={v.contact_email ?? ''} required autocomplete="email" aria-invalid={err('contact_email') ? 'true' : undefined} aria-describedby={described('contact_email')} />}
+  {err('contact_email') && <p class="error" id={`${id('contact_email')}-error`}>{err('contact_email')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('deadline') }]}>
+  <label for={id('deadline')}>Deadline to take part (optional)</label>
+  <span class="hint" id={`${id('deadline')}-hint`}>The listing comes down the day after.</span>
+  <input type="date" id={id('deadline')} name="deadline" value={v.deadline ?? ''} class="narrow" aria-invalid={err('deadline') ? 'true' : undefined} aria-describedby={described('deadline', true)} />
+  {err('deadline') && <p class="error" id={`${id('deadline')}-error`}>{err('deadline')}</p>}
+</div>
+<div class:list={['field', { 'has-error': err('additional_info') }]}>
+  <label for={id('additional_info')}>Additional information (optional)</label>
+  <textarea id={id('additional_info')} name="additional_info" rows="3" maxlength={LIMITS.additional_info} aria-describedby={described('additional_info')}>{v.additional_info ?? ''}</textarea>
+  {err('additional_info') && <p class="error" id={`${id('additional_info')}-error`}>{err('additional_info')}</p>}
+</div>

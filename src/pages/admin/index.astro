@@ -1,37 +1,89 @@
 ---
+// Admin home (plan Task 7): one tile per area the signed-in role can open.
+export const prerender = false;
 import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import { requireRole } from '../../lib/auth';
+import { EXPORT_ROLES } from '../../lib/export';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'calendar_editor', 'site_admin');
+if (denied) return denied;
+const role = Astro.locals.role;
+const clubs = role === 'community_admin' || role === 'site_admin';
+const bookings = role === 'booking_admin' || role === 'site_admin';
+const pages = role === 'page_editor' || role === 'site_admin';
+const recipients = role === 'site_admin';
+const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
+const elections = role === 'elections_manager';
+const calendar = role === 'calendar_editor' || role === 'page_editor' || role === 'site_admin';
+const budgets = role === 'finance_admin' || role === 'site_admin';
+const exports = !!role && EXPORT_ROLES.includes(role);
 ---
 <Base title="Admin">
-  <div id="admin-root"><p class="muted">Checking who you're signed in as...</p></div>
+  <AdminNav current="home" />
+  <h1>Admin</h1>
+  <p class="muted">Signed in as {Astro.locals.user?.email}.</p>
+  <ul class="tiles">
+    {clubs && (
+      <li class="tile">
+        <h2><a href="/admin/clubs/">Clubs and exec roster</a></h2>
+        <p>Upload this year's exec spreadsheet, which decides who can edit each club's page. Add or archive clubs.</p>
+      </li>
+    )}
+    {bookings && (
+      <li class="tile">
+        <h2><a href="/admin/bookings/">Bookings</a></h2>
+        <p>Room booking requests for each campus. Confirm one after booking the room in Outlook, or decline, move or cancel it. The requester is emailed each time.</p>
+      </li>
+    )}
+    {calendar && (
+      <li class="tile">
+        <h2><a href="/admin/calendar/">Events calendar</a></h2>
+        <p>Confirmed bookings are listed on their own. Add other events, fix any event, or cancel one.</p>
+      </li>
+    )}
+    {recipients && (
+      <li class="tile">
+        <h2><a href="/admin/people/">People</a></h2>
+        <p>Change roles, block an account, approve outside emails, and remove an account when someone asks.</p>
+      </li>
+    )}
+    {recipients && (
+      <li class="tile">
+        <h2><a href="/admin/recipients/">Email recipients</a></h2>
+        <p>Who the site emails about booking requests, contact messages, research opportunities, election nominations and club budgets.</p>
+      </li>
+    )}
+    {pages && (
+      <li class="tile">
+        <h2><a href="/edit/">Edit the site</a></h2>
+        <p>Council pages, council members and documents. Every save keeps the earlier version.</p>
+      </li>
+    )}
+    {research && (
+      <li class="tile">
+        <h2><a href="/admin/research/">Research opportunities</a></h2>
+        <p>Approve research studies submitted for Schulich students before they show on Academic Resources.</p>
+      </li>
+    )}
+    {budgets && (
+      <li class="tile">
+        <h2><a href="/admin/budgets/">Club budgets</a></h2>
+        <p>Each club's budget for the year. Set what each club gets, leave a note, and download a CSV for finance.</p>
+      </li>
+    )}
+    {elections && (
+      <li class="tile">
+        <h2><a href="/admin/elections/">Elections</a></h2>
+        <p>Set up council elections: positions, timeline, rules and resources. Read nominations, platforms and speeches.</p>
+      </li>
+    )}
+    {exports && (
+      <li class="tile">
+        <h2><a href="/admin/export/">Export</a></h2>
+        <p>Download a year's records for the council's Google Drive. The site keeps only recent years.</p>
+      </li>
+    )}
+  </ul>
 </Base>
-
-<script>
-  import { requireSignIn, showForbidden } from '../../lib/gate';
-  import { href } from '../../lib/paths';
-  import { canManageRoster, isAnyAdmin, isBookingAdmin, isPageEditor, listBookings } from '../../lib/store';
-
-  const root = document.getElementById('admin-root') as HTMLElement;
-  const session = requireSignIn();
-  if (session && !isAnyAdmin(session)) {
-    showForbidden(root, 'This area is for booking admins, the Community Relations Director and the IT Director.', `You're signed in as ${session.email}.`);
-  } else if (session) {
-    const pending = listBookings().filter((b) => b.status === 'pending').length;
-    const items: string[] = [];
-    if (isBookingAdmin(session)) {
-      items.push(`<li class="tile"><h2><a href="${href('/admin/bookings/')}">Bookings</a></h2><p>${pending} waiting for a decision.</p></li>`);
-    }
-    if (canManageRoster(session)) {
-      items.push(
-        `<li class="tile"><h2><a href="${href('/admin/roster/')}">Clubs and exec roster</a></h2><p>Upload this year's exec roster. It decides who can edit each club's page.</p></li>`);
-    }
-    if (session.role === 'site_admin') {
-      items.push(
-        `<li class="tile"><h2>People and roles</h2><p class="muted">Assign booking admins and page editors, manage approved outside emails. Not in this demo.</p></li>`,
-      );
-    }
-    if (isPageEditor(session)) {
-      items.push(`<li class="tile"><h2><a href="${href('/wellness/')}">Council pages</a></h2><p>Open any council page and choose Edit.</p></li>`);
-    }
-    root.innerHTML = `<h1>Admin</h1><ul class="tiles">${items.join('')}</ul>`;
-  }
-</script>

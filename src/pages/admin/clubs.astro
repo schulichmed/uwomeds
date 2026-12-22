@@ -1,0 +1,286 @@
+---
+// Clubs and the exec spreadsheet (plan Task 7), for the Community Relations Director and the
+// IT Director. Uploading shows a preview first; Apply replaces the whole roster in one step
+// (apply_roster), so last year's execs lose editing access as soon as it's applied.
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import { CLUB_CATEGORIES, type ClubCategory } from '../../data/club-categories';
+import { requireRole } from '../../lib/auth';
+import { isSheetLayout, parseRoster, parseSheet, rosterDiff, slugify, type RosterClub, type RosterError, type RosterRow, type SheetClub } from '../../lib/roster';
+import { createServerClient } from '../../lib/supabase';
+import type { Campus } from '../../lib/types';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'community_admin', 'site_admin');
+if (denied) return denied;
+
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+const MAX_CSV_BYTES = 1024 * 1024;
+
+interface ClubListRow extends RosterClub {
+  archived: boolean;
+}
+
+async function loadClubs(): Promise<ClubListRow[]> {
+  const { data, error } = await supabase!.from('clubs').select('id, name, slug, archived').order('name');
+  if (error) throw new Error(`clubs: ${error.message}`);
+  return (data ?? []) as ClubListRow[];
+}
+async function loadRoster(): Promise<{ clubId: string; email: string }[]> {
+  const { data, error } = await supabase!.from('club_roster').select('club_id, email');
+  if (error) throw new Error(`roster: ${error.message}`);
+  return ((data ?? []) as { club_id: string; email: string }[]).map((r) => ({ clubId: r.club_id, email: r.email }));
+}
+async function loadAllowed(): Promise<string[]> {
+  // Approved outside emails; only the IT Director can read them, so this may be empty.
+  const { data } = await supabase!.from('allowed_emails').select('email');
+  return ((data ?? []) as { email: string }[]).map((r) => r.email);
+}
+
+let errors: RosterError[] = [];
+let problem = '';
+let preview: {
+  csv: string; rows: RosterRow[]; added: number; removed: number; unchanged: number; fileName: string;
+  sheet: { clubs: number; execs: number; updated: number; noEditor: string[] } | null;
+} | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  try {
+    if (action === 'preview' || action === 'apply') {
+      let csv = '';
+      let fileName = '';
+      if (action === 'preview') {
+        const file = form.get('roster');
+        if (!(file instanceof File) || file.size === 0) problem = 'Choose the exec spreadsheet (a .csv file) first.';
+        else if (file.size > MAX_CSV_BYTES) problem = 'That file is over 1 MB. Export only the club, name, email and role columns as CSV.';
+        else {
+          csv = await file.text();
+          fileName = file.name;
+        }
+      } else {
+        csv = String(form.get('csv') ?? '');
+        fileName = String(form.get('file_name') ?? '');
+      }
+      if (!problem) {
+        const [clubs, current, allowed] = await Promise.all([loadClubs(), loadRoster(), loadAllowed()]);
+        const listed = clubs.filter((c) => !c.archived);
+        if (isSheetLayout(csv)) {
+          // The council's sheet: one row per club; the primary contact edits, all execs are listed.
+          const parsed = parseSheet(csv, listed, CLUB_CATEGORIES, allowed);
+          errors = parsed.errors;
+          const editors: RosterRow[] = parsed.clubs.flatMap((c: SheetClub) =>
+            c.editors.map((e) => ({ clubId: c.clubId, clubName: c.clubName, name: e.name, email: e.email, role: '' })),
+          );
+          if (action === 'apply' && !errors.length) {
+            const { error } = await supabase.rpc('apply_club_sheet', {
+              sheet: parsed.clubs.map((c) => ({ club_id: c.clubId, campuses: c.campuses, categories: c.categories, execs: c.execs, editors: c.editors })),
+            });
+            if (error) {
+              console.error('apply_club_sheet', error.code, error.message);
+              // Admins only: the database's reason (a rule name, never row data) helps fix it.
+              problem = `The spreadsheet couldn't be applied, so nothing changed. Database said: ${error.message} (${error.code}).`;
+            } else {
+              return Astro.redirect(`/admin/clubs/?done=applied&n=${editors.length}`, 303);
+            }
+          }
+          preview = {
+            csv, rows: editors, fileName, ...rosterDiff(current, editors),
+            sheet: {
+              clubs: parsed.clubs.length,
+              execs: parsed.clubs.reduce((k, c) => k + c.execs.length, 0),
+              updated: parsed.clubs.filter((c) => c.campuses || c.categories).length,
+              noEditor: parsed.noEditor,
+            },
+          };
+        } else {
+          const parsed = parseRoster(csv, listed, allowed);
+          errors = parsed.errors;
+          if (action === 'apply' && !errors.length) {
+            const { error } = await supabase.rpc('apply_roster', {
+              roster: parsed.rows.map((r) => ({ club_id: r.clubId, email: r.email, exec_name: r.name, role_title: r.role })),
+            });
+            if (error) {
+              console.error('apply_roster', error.code, error.message);
+              problem = "The roster couldn't be applied, so nothing changed. Please try again.";
+            } else {
+              return Astro.redirect(`/admin/clubs/?done=applied&n=${parsed.rows.length}`, 303);
+            }
+          }
+          preview = { csv, rows: parsed.rows, fileName, sheet: null, ...rosterDiff(current, parsed.rows) };
+        }
+      }
+    } else if (action === 'clear') {
+      if (String(form.get('confirm') ?? '').trim() !== 'CLEAR') problem = 'Type CLEAR to confirm clearing the roster.';
+      else {
+        const { error } = await supabase.rpc('clear_roster');
+        if (error) problem = "The roster couldn't be cleared. Please try again.";
+        else return Astro.redirect('/admin/clubs/?done=cleared', 303);
+      }
+    } else if (action === 'add') {
+      const name = String(form.get('name') ?? '').trim();
+      const slug = slugify(name);
+      const campuses = form.getAll('campus').map(String).filter((c) => c === 'london' || c === 'windsor') as Campus[];
+      const ids = new Set<string>(CLUB_CATEGORIES.map((c) => c.id));
+      const categories = form.getAll('category').map(String).filter((c) => ids.has(c)) as ClubCategory[];
+      if (!name || !slug) problem = 'Give the new club a name.';
+      else if (name.length > 200) problem = 'Keep the club name under 200 characters.';
+      else {
+        const { error } = await supabase.from('clubs').insert({ name, slug, campuses, categories });
+        if (error?.code === '23505') problem = `A club with the address /clubs/${slug}/ already exists. Restore it from the list below, or choose another name.`;
+        else if (error) problem = "The club couldn't be added. Please try again.";
+        else return Astro.redirect(`/admin/clubs/?done=added&club=${encodeURIComponent(slug)}`, 303);
+      }
+    } else if (action === 'archive' || action === 'restore') {
+      const id = String(form.get('club_id') ?? '');
+      const { data, error } = await supabase.from('clubs').update({ archived: action === 'archive' }).eq('id', id).select('slug');
+      if (error || !data?.length) problem = "That club couldn't be changed. Please try again.";
+      else return Astro.redirect(`/admin/clubs/?done=${action === 'archive' ? 'archived' : 'restored'}`, 303);
+    }
+  } catch (err) {
+    console.error(err);
+    problem = 'Something went wrong. Please try again in a minute.';
+  }
+}
+
+let clubs: ClubListRow[] = [];
+let rosterCounts = new Map<string, number>();
+try {
+  const [list, roster] = await Promise.all([loadClubs(), loadRoster()]);
+  clubs = list;
+  roster.forEach((r) => rosterCounts.set(r.clubId, (rosterCounts.get(r.clubId) ?? 0) + 1));
+} catch (err) {
+  console.error(err);
+  problem ||= "The club list couldn't load. Please try again in a minute.";
+}
+const rosterTotal = [...rosterCounts.values()].reduce((a, b) => a + b, 0);
+
+const done = Astro.url.searchParams.get('done');
+const n = Number(Astro.url.searchParams.get('n') ?? 0);
+const doneText: Record<string, string> = {
+  applied: `Roster applied: ${n} ${n === 1 ? 'exec' : 'execs'} can now edit their clubs. Everyone else lost editing access.`,
+  cleared: 'Roster cleared. Nobody can edit a club until the next roster is applied.',
+  added: 'Club added. It shows in the directory now; add its execs with the next roster upload.',
+  archived: 'Club archived. It no longer shows in the directory.',
+  restored: 'Club restored. It shows in the directory again.',
+};
+const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
+---
+<Base title="Clubs and exec roster">
+  <AdminNav current="clubs" />
+  <h1>Clubs and exec roster</h1>
+  {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  <section aria-labelledby="upload-h">
+    <h2 id="upload-h">Upload exec spreadsheet</h2>
+    <p>The spreadsheet decides who can edit each club's page. Applying it <strong>replaces the whole roster</strong>: anyone who isn't an editor in the new file loses editing access straight away. Each club's page then lists its execs' names from the file; their emails stay hidden unless each exec chooses to show theirs.</p>
+    <p>Export the council's club sheet from Excel or Google Sheets as CSV, with the columns <code>Club Name, Club Type, Campus, 2026/27 Execs, Primary Exec Contact for editing webpage</code>. Only the primary contact can edit the club's page. Put each exec on its own line in the execs cell (or separate them with <code>;</code>) as <code>name, email, campus</code>. Club Type and Campus (B, W or L), when filled in, update the club. <a href="/templates/club-sheet-template.csv" download>Download the template</a>.</p>
+    <p class="muted">The older layout, <code>club, name, email, role</code> with one exec per row, still works: everyone on it can edit. <a href="/templates/club-exec-roster-template.csv" download>Older template</a>.</p>
+    <p class="muted">Currently on the roster: {plural(rosterTotal, 'exec')} across {plural(rosterCounts.size, 'club')}.</p>
+
+    {preview ? (
+      <div class="panel" aria-labelledby="preview-h">
+        <h3 id="preview-h">Preview{preview.fileName ? ` of ${preview.fileName}` : ''}</h3>
+        {preview.sheet && (
+          <p>{plural(preview.sheet.clubs, 'club')}, {plural(preview.sheet.execs, 'exec')} listed on club pages, {plural(preview.rows.length, 'primary contact')} who can edit. Type or campus updated for {plural(preview.sheet.updated, 'club')}.</p>
+        )}
+        <p><strong>{preview.added} added, {preview.removed} removed, {preview.unchanged} unchanged{preview.sheet ? ' (people who can edit)' : ''}.</strong> Nothing is saved until you press Apply.</p>
+        {preview.sheet && preview.sheet.noEditor.length > 0 && (
+          <div class="warning-box">
+            <p>No primary contact, so nobody will be able to edit these clubs' pages: {preview.sheet.noEditor.join(', ')}.</p>
+          </div>
+        )}
+        {errors.length > 0 && (
+          <div class="error-summary" role="alert">
+            <h4>Fix {errors.length === 1 ? 'this line' : `these ${errors.length} lines`} in the spreadsheet, then upload it again</h4>
+            <ul>{errors.slice(0, 50).map((e) => <li>{e.message}</li>)}</ul>
+            {errors.length > 50 && <p>And {errors.length - 50} more.</p>}
+          </div>
+        )}
+        <form method="post" class="button-row">
+          <input type="hidden" name="action" value="apply" />
+          <input type="hidden" name="file_name" value={preview.fileName} />
+          <textarea name="csv" hidden aria-hidden="true">{preview.csv}</textarea>
+          <button type="submit" class="button" disabled={errors.length > 0}>Apply</button>
+          <a href="/admin/clubs/">Cancel</a>
+        </form>
+      </div>
+    ) : (
+      <form method="post" enctype="multipart/form-data" class="stack">
+        <input type="hidden" name="action" value="preview" />
+        <div class="field">
+          <label for="roster">Exec spreadsheet (.csv)</label>
+          <input type="file" id="roster" name="roster" accept=".csv,text/csv" required />
+        </div>
+        <p><button type="submit" class="button">Preview</button></p>
+      </form>
+    )}
+  </section>
+
+  <section aria-labelledby="clear-h">
+    <h2 id="clear-h">Clear the roster</h2>
+    <p>For the summer, between exec teams. Nobody can edit any club until the next spreadsheet is applied. Club pages keep their content.</p>
+    <form method="post" class="stack">
+      <input type="hidden" name="action" value="clear" />
+      <div class="field">
+        <label for="confirm">Type CLEAR to confirm</label>
+        <input type="text" id="confirm" name="confirm" autocomplete="off" />
+      </div>
+      <p><button type="submit" class="button danger">Clear roster</button></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="add-h">
+    <h2 id="add-h">Add a club</h2>
+    <form method="post" class="stack">
+      <input type="hidden" name="action" value="add" />
+      <div class="field">
+        <label for="name">Club name</label>
+        <input type="text" id="name" name="name" maxlength="200" required />
+      </div>
+      <fieldset>
+        <legend>Campus</legend>
+        <div class="choices">
+          <label><input type="checkbox" name="campus" value="london" /> London</label>
+          <label><input type="checkbox" name="campus" value="windsor" /> Windsor</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Category</legend>
+        <div class="choices">
+          {CLUB_CATEGORIES.map((c) => <label><input type="checkbox" name="category" value={c.id} /> {c.label}</label>)}
+        </div>
+      </fieldset>
+      <p><button type="submit" class="button">Add club</button></p>
+    </form>
+  </section>
+
+  <section aria-labelledby="list-h">
+    <h2 id="list-h">All clubs</h2>
+    <p class="muted">Archived clubs are hidden from the directory and their execs can't edit them. Restoring brings them back as they were.</p>
+    <table class="admin-table">
+      <thead><tr><th scope="col">Club</th><th scope="col">On the roster</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+      <tbody>
+        {clubs.map((c) => (
+          <tr>
+            <td>{c.archived ? c.name : <a href={`/clubs/${c.slug}/`}>{c.name}</a>}</td>
+            <td>{plural(rosterCounts.get(c.id) ?? 0, 'exec')}</td>
+            <td>{c.archived ? 'Archived' : 'Listed'}</td>
+            <td>
+              <form method="post">
+                <input type="hidden" name="action" value={c.archived ? 'restore' : 'archive'} />
+                <input type="hidden" name="club_id" value={c.id} />
+                <button type="submit" class="button secondary small" aria-label={`${c.archived ? 'Restore' : 'Archive'} ${c.name}`}>{c.archived ? 'Restore' : 'Archive'}</button>
+              </form>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+</Base>

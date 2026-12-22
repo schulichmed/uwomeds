@@ -4,5 +4,8 @@ dist/
 *.log
 .DS_Store
 .wrangler/
+.dev.vars
+test-results/
+playwright-report/
 .impeccable/mocks/
 .impeccable/review/
