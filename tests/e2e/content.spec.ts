@@ -18,11 +18,11 @@ test('council members are listed in order', async ({ page }) => {
   await page.goto('/council/');
   // The first list is the members; the "Council emails" list below it is separate.
   const people = page.locator('.org-row:not([data-testid="council-mailboxes"]) > .person');
-  // The two seed members, then the five the 2026-12-22 council migration adds after them.
-  await expect(people).toHaveCount(7);
+  // The two seed members, then the real members council migrations add after them (7 or more).
   await expect(people.nth(0)).toContainText('Sample President');
   await expect(people.nth(1)).toContainText('Sample VP Internal');
   await expect(people.nth(2)).toContainText('Will Jeong');
+  expect(await people.count()).toBeGreaterThanOrEqual(7);
 });
 
 test('documents link to the copied files', async ({ page, request }) => {

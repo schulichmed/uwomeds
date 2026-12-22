@@ -31,9 +31,9 @@ test('a council card opens its position page, with both texts', async ({ page })
 });
 
 test('a page with no text shows just the people and the email', async ({ page }) => {
-  await page.goto('/council/tachycardia/');
-  await expect(page.getByRole('heading', { level: 1, name: 'Tachycardia' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toBeVisible();
+  await page.goto('/council/oweek/');
+  await expect(page.getByRole('heading', { level: 1, name: 'OWeek Coordinators' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'hippo.oweek@uwo.ca' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'calendar', exact: true })).toHaveCount(0);
   await shoot(page, 'position-empty');
