@@ -57,7 +57,9 @@ insert into public.notification_recipients (list, email) values
   ('booking_windsor', 'windsor.facilities@uwo.ca'),
   ('booking_windsor', 'shared.facilities@uwo.ca');
 
--- Fake council content (plan Task 15).
+-- Fake council content (plan Task 15). Some migrations add the real council's members (for the
+-- live site); local and test databases get the fake members only.
+delete from public.content_items where collection = 'council';
 insert into public.content_items (collection, slug, position, data) values
   ('page', 'fake-edit-page', 1, '{"title": "Fake Edit Page", "body_md": "Original fake text."}'),
   ('page', 'wellness', 0, '{"title": "Wellness Resource Hub", "body_md": "Fake wellness page for local testing.\n\n## Fake section\nSome text."}'),
