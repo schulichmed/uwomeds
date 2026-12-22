@@ -30,7 +30,7 @@ test('documents link to the copied files', async ({ page, request }) => {
 });
 
 test('old WordPress addresses redirect', async ({ request }) => {
-  for (const [from, to] of [['/council-2/', '/documents/'], ['/home/', '/'], ['/register/', '/login/'], ['/room-booking-copy/', '/']]) {
+  for (const [from, to] of [['/council-2/', '/documents/'], ['/home/', '/'], ['/register/', '/login/'], ['/room-booking-copy/', '/'], ['/wp-login.php', '/login/'], ['/hello-world/', '/'], ['/logout/', '/'], ['/clubs_directory/', '/clubs/'], ['/clubs_directory/fake-surgery-club/', '/clubs/fake-surgery-club/'], ['/clubs_directory/no-such-club/', '/clubs/']]) {
     const res = await request.get(from, { maxRedirects: 0 });
     expect(res.status(), from).toBeGreaterThanOrEqual(300);
     expect(res.status(), from).toBeLessThan(400);

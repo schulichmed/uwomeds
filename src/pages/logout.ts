@@ -10,3 +10,6 @@ export const POST: APIRoute = async (ctx) => {
   clearWhoCookie(ctx);
   return ctx.redirect('/', 303);
 };
+
+/** The old site's /logout/ link: go home without signing out (only a POST signs out). */
+export const GET: APIRoute = (ctx) => ctx.redirect('/', 302);
