@@ -21,7 +21,7 @@
 .osm [hidden] { display: none !important; }
 .osm.js .nojs-only { display: none; }
 .osm p, .osm li { max-width: none; }
-.osm h1, .osm h2 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: normal; }
+.osm h1, .osm h2, .osm h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: normal; }
 .osm h1 { font-size: clamp(26px, 4vw, 34px); font-weight: 800; color: var(--indigo); letter-spacing: -0.01em; }
 .osm a { color: var(--indigo); }
 .osm a.button, .osm a.drive { color: #fff; }
@@ -83,7 +83,7 @@
 .osm #listView { display: flex; flex-direction: column; gap: 20px; }
 .osm section.init { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0; }
 .osm .ihead { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-.osm .ihead h2 { font-size: 18px; font-weight: 600; color: var(--fg); }
+.osm .ihead h3 { font-size: 18px; font-weight: 600; color: var(--fg); }
 .osm .tagS { font: 500 11px/1 var(--f-mono); letter-spacing: 0.05em; padding: 4px 6px; border-radius: 4px; text-transform: uppercase; }
 .osm .SW { background: var(--indigo-soft); color: var(--indigo); }
 .osm .HW { background: var(--teal-soft); color: var(--teal); }
@@ -150,10 +150,6 @@
 .osm .tl-dot.done { background: var(--good); opacity: 0.6; }
 .osm .tl-dot.over { background: var(--bad); }
 .osm .tl-note { padding: 10px 14px; font-size: 13px; color: var(--muted); margin: 0; }
-
-/* The club links manager under the board. */
-.osm .cb-links { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 0; }
-.osm .cb-links h2 { font-size: 18px; font-weight: 600; }
 
 /* Undo the site's form-field sizing inside the board, so fields are OSM's compact size. */
 .osm input[type=text], .osm input[type=url], .osm input[type=date], .osm select, .osm textarea { min-height: 0; height: auto; box-shadow: none; line-height: 1.5; font-size: 15px; }

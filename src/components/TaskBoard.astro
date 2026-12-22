@@ -157,7 +157,7 @@ const defaultInit = fInit.startsWith('i:') ? (groups.find((g) => g.key === fInit
           <section class="init" aria-label={g.name} id={`g-${gi}`} data-group={g.key} hidden={!groupShown(g) || undefined}>
             <div class="ihead">
               <span class:list={['tagS', tagOf(g, gi)]}>{g.kind === 'year' ? 'YEAR' : g.kind === 'other' ? 'ALL' : initials(g.name)}</span>
-              <h2>{g.name}</h2>
+              <h3>{g.name}</h3>
               <span class="when">{g.when}</span>
               <span class="prog">{total ? `${nd}/${total} done` : ''}</span>
               {g.initiativeId && (removeInit === g.initiativeId ? (
@@ -214,7 +214,7 @@ const defaultInit = fInit.startsWith('i:') ? (groups.find((g) => g.key === fInit
                       <button type="submit" class="nojs-only small">Set</button>
                     </form>
                     <div class="tt">
-                      <h3 class="title">{t.title}</h3>
+                      <h4 class="title">{t.title}</h4>
                       <div class="meta">
                         <span class="owner">{t.owner || 'Unassigned'}</span>
                         <span class:list={['due', due.state]}>{due.text}</span>
