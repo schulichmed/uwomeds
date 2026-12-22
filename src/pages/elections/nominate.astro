@@ -1,0 +1,163 @@
+---
+// Nominate yourself (replaces the Google Form). Signed-in students, one nomination per
+// position, while nominations are open; a student may run for several positions. Lists the
+// student's own nominations with links to their platform and speech, and lets them withdraw
+// before voting opens. The "elections" list gets a link-only notice for each nomination.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { IT_CONTACT } from '../../data/people';
+import { requireUser } from '../../lib/auth';
+import {
+  LIMITS, NOMINATION_COLUMNS, formatWhen, isUuid, loadElection, parseNomination, phase,
+  type Errors, type Nomination,
+} from '../../lib/elections';
+import { sendMail } from '../../lib/mail';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireUser(Astro);
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+const env = Astro.locals.runtime?.env;
+const me = Astro.locals.user!;
+
+const { election, positions, failed } = await loadElection(supabase);
+const p = election ? phase(election) : null;
+const positionIds = new Set(positions.map((x) => x.id));
+const titleOf = new Map(positions.map((x) => [x.id, x.title]));
+
+let errors: Errors = {};
+let problem = '';
+let values = { position: Astro.url.searchParams.get('position') ?? '', candidate_name: '' };
+
+if (Astro.request.method === 'POST' && election && p) {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  if (action === 'nominate') {
+    const parsed = parseNomination(form, positionIds);
+    values = { position: parsed.position, candidate_name: parsed.name };
+    errors = parsed.errors;
+    if (!Object.keys(errors).length) {
+      const { data, error } = await supabase.rpc('election_nominate', { p_position: parsed.position, p_name: parsed.name });
+      if (error?.code === '23505') problem = `You have already nominated yourself for ${titleOf.get(parsed.position)}.`;
+      else if (error?.hint === 'closed') problem = 'Nominations are not open.';
+      else if (error) {
+        console.error('nominate', error.code, error.message);
+        problem = `Your nomination couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+      } else {
+        const recipients = ((data as { recipients?: string[] } | null)?.recipients ?? []).filter(Boolean);
+        const origin = Astro.url.origin;
+        try {
+          await sendMail(env ?? {}, {
+            to: recipients.length ? recipients : [IT_CONTACT],
+            subject: 'New election nomination',
+            text: `New election nomination: see ${origin}/admin/elections/`,
+          });
+          await sendMail(env ?? {}, {
+            to: [me.email],
+            subject: 'We received your nomination',
+            text: `You nominated yourself for ${titleOf.get(parsed.position)} in ${election.title.replace(/[\r\n]+/g, ' ')}.\n\nSubmit your platform and recorded speech${election.platforms_due ? ` before ${formatWhen(election.platforms_due)} (Toronto time)` : ''}: ${origin}/elections/nominate/\n\nHippocratic Council, uwomeds.com`,
+          });
+        } catch (err) {
+          console.error('nominate mail', err instanceof Error ? err.message : err);
+        }
+        return Astro.redirect('/elections/nominate/?done=nominated', 303);
+      }
+    }
+  } else if (action === 'withdraw') {
+    const id = String(form.get('id') ?? '');
+    const { data, error } = isUuid(id) ? await supabase.rpc('election_withdraw', { p_nomination: id }) : { data: false, error: null };
+    if (error || !data) problem = "That nomination couldn't be withdrawn. Voting may already have opened.";
+    else return Astro.redirect('/elections/nominate/?done=withdrawn', 303);
+  }
+  Astro.response.status = 400;
+}
+
+let mine: Nomination[] = [];
+if (election) {
+  const { data, error } = await supabase.from('election_nominations').select(NOMINATION_COLUMNS)
+    .eq('election_id', election.id).eq('user_id', me.id).order('created_at');
+  if (error) console.error('my nominations', error.code, error.message);
+  mine = (data ?? []) as Nomination[];
+}
+const active = mine.filter((n) => n.status === 'active');
+const done = Astro.url.searchParams.get('done');
+const doneText: Record<string, string> = {
+  nominated: 'Nomination received. You will get an email confirming it. Add your platform and speech below before the deadline.',
+  withdrawn: 'Nomination withdrawn.',
+};
+const kindOf = new Map(positions.map((x) => [x.id, x.kind]));
+---
+<Base title="Nominate yourself">
+  <PageHead title="Nominate yourself" lead={election ? election.title : undefined} />
+  <p class="muted"><a href="/elections/">Elections</a> / Nominate yourself</p>
+  {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+  {failed && <p class="error-summary" role="alert">The election details couldn't load. Please try again in a minute.</p>}
+  {!election && !failed && <p>No election is running right now.</p>}
+
+  {election && p && (
+    <>
+      {p.nominationsOpen ? (
+        <form method="post" class="stack" novalidate>
+          <input type="hidden" name="action" value="nominate" />
+          <p>Nominations close {formatWhen(election.nominations_close)} (Toronto time). Submit one nomination for each position you want to run for.</p>
+          {Object.keys(errors).length > 0 && <p class="error-summary" role="alert">Please fix the highlighted questions.</p>}
+          <div class:list={['field', { 'has-error': errors.position }]}>
+            <label for="position">Position</label>
+            <select id="position" name="position" required aria-invalid={errors.position ? 'true' : undefined} aria-describedby={errors.position ? 'position-error' : undefined}>
+              <option value="">Choose a position</option>
+              {positions.map((x) => <option value={x.id} selected={values.position === x.id}>{x.title}{x.term ? ` (${x.term})` : ''}</option>)}
+            </select>
+            {errors.position && <p class="error" id="position-error">{errors.position}</p>}
+          </div>
+          <div class:list={['field', { 'has-error': errors.candidate_name }]}>
+            <label for="candidate_name">Your name as it should appear to voters</label>
+            <input type="text" id="candidate_name" name="candidate_name" maxlength="200" autocomplete="name" required value={values.candidate_name} aria-invalid={errors.candidate_name ? 'true' : undefined} aria-describedby={errors.candidate_name ? 'candidate_name-error' : undefined} />
+            {errors.candidate_name && <p class="error" id="candidate_name-error">{errors.candidate_name}</p>}
+          </div>
+          <div class:list={['field', 'checkbox', { 'has-error': errors.bylaw }]}>
+            <label><input type="checkbox" name="bylaw" required aria-describedby={errors.bylaw ? 'bylaw-error' : undefined} /> I have read the Elections By-Law and the rules on the <a href="/elections/">Elections page</a>.</label>
+            {errors.bylaw && <p class="error" id="bylaw-error">{errors.bylaw}</p>}
+          </div>
+          <p class="muted">Before nominations close, the Elections page shows only how many nominations each position has. Your name is shown there once nominations close, and your platform and speech once they are due.</p>
+          <button type="submit" class="button">Nominate me</button>
+        </form>
+      ) : (
+        <p class="notice">{p.namesPublic ? 'Nominations are closed.' : election.nominations_open ? `Nominations open ${formatWhen(election.nominations_open)} (Toronto time).` : 'Nomination dates are not set yet.'}</p>
+      )}
+
+      <section aria-labelledby="mine-h">
+        <h2 id="mine-h">Your nominations</h2>
+        {active.length === 0 && <p class="muted">None yet.</p>}
+        {active.length > 0 && election.platforms_due && <p>Platforms and speeches are due {formatWhen(election.platforms_due)} (Toronto time). Late submissions are not accepted.</p>}
+        <ul class="research-cards">
+          {active.map((n) => {
+            const kind = kindOf.get(n.position_id) ?? 'other';
+            return (
+              <li class="research-card">
+                <h3>{titleOf.get(n.position_id) ?? 'Position'}</h3>
+                <p class="muted">Running as {n.candidate_name}</p>
+                <p>Platform: {n.platform_words ? `${n.platform_words} of ${LIMITS[kind].words} words` : 'not yet submitted'}. Speech: {n.speech_path ? 'uploaded' : 'not yet uploaded'}.</p>
+                <div class="button-row">
+                  {p.platformsOpen
+                    ? <a class="button small" href={`/elections/platform/?n=${n.id}`}>Platform and speech</a>
+                    : <a class="button secondary small" href={`/elections/platform/?n=${n.id}`}>View what you submitted</a>}
+                  {p.canWithdraw && (
+                    <form method="post" class="inline-form">
+                      <input type="hidden" name="action" value="withdraw" /><input type="hidden" name="id" value={n.id} />
+                      <button type="submit" class="button secondary small" aria-label={`Withdraw from ${titleOf.get(n.position_id) ?? 'this position'}`}>Withdraw</button>
+                    </form>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {mine.some((n) => n.status === 'removed') && <p class="muted">The Chief Returning Officer removed {mine.filter((n) => n.status === 'removed').length === 1 ? 'one of your nominations' : 'some of your nominations'}. Contact them if you have questions.</p>}
+      </section>
+    </>
+  )}
+</Base>

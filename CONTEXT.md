@@ -53,6 +53,20 @@ _Avoid_: Council calendar, Hippo calendar
 A club's after-the-fact report of an event's attendance and whether Hippo funded it.
 _Avoid_: Event submission, post-event form
 
+## Elections
+
+**Chief Returning Officer (CRO)**:
+The person who runs a council election: sets up its positions, timeline, rules and resources on /admin/elections/ and reads nominations, platforms and speeches. Has the `elections_officer` role.
+_Avoid_: Elections admin, returning officer
+
+**Nomination**:
+A student putting themselves forward for one position in an election; one per position, several positions allowed. The public sees counts until nominations close, then names.
+_Avoid_: Application, candidacy form
+
+**Platform and speech**:
+A candidate's written platform (500 words for VP positions, 300 for others) and recorded speech (3 or 2 minutes), one of each per nomination, published on the candidates page once they are due.
+_Avoid_: Statement, video
+
 ## Site operations
 
 **Site email**:

@@ -1,0 +1,174 @@
+---
+// A candidate's platform and recorded speech for one nomination (replaces emailing them to
+// the Chief Returning Officer). Word limit by position type; audio up to 25 MB. Open until
+// platforms are due, then read-only. The CRO sees them on /admin/elections/ at any time; the
+// public sees them on /elections/candidates/ once they are due.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { requireUser } from '../../lib/auth';
+import {
+  ELECTION_COLUMNS, LIMITS, NOMINATION_COLUMNS, POSITION_COLUMNS, SPEECH_ACCEPT, checkSpeech, formatWhen, isUuid, phase,
+  speechPath, wordCount, type Election, type Nomination, type Position,
+} from '../../lib/elections';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireUser(Astro);
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+const me = Astro.locals.user!;
+const id = Astro.url.searchParams.get('n');
+
+async function load() {
+  if (!isUuid(id)) return null;
+  const { data: n } = await supabase!.from('election_nominations').select(NOMINATION_COLUMNS)
+    .eq('id', id).eq('user_id', me.id).eq('status', 'active').maybeSingle();
+  if (!n) return null;
+  const nom = n as Nomination;
+  const [{ data: e }, { data: pos }] = await Promise.all([
+    supabase!.from('elections').select(ELECTION_COLUMNS).eq('id', nom.election_id).maybeSingle(),
+    supabase!.from('election_positions').select(POSITION_COLUMNS).eq('id', nom.position_id).maybeSingle(),
+  ]);
+  if (!e || !pos) return null;
+  return { nom, election: e as Election, position: pos as Position };
+}
+
+const loaded = await load();
+let problem = '';
+let platformError = '';
+let speechError = '';
+let draft: string | null = null;
+
+if (Astro.request.method === 'POST' && loaded) {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  const { nom, election, position } = loaded;
+  if (!phase(election).platformsOpen) problem = 'Platforms and speeches are closed. Late submissions are not accepted.';
+  else if (action === 'platform') {
+    draft = String(form.get('platform') ?? '').replace(/\r\n/g, '\n');
+    const words = wordCount(draft);
+    const limit = LIMITS[position.kind].words;
+    if (words > limit) platformError = `Your platform is ${words} words. The limit for this position is ${limit}.`;
+    else if (draft.length > 10000) platformError = 'Your platform is too long.';
+    else {
+      const { error } = await supabase.rpc('election_save_platform', { p_nomination: nom.id, p_text: draft });
+      if (error?.hint === 'too_long') platformError = `Your platform is over the ${limit}-word limit.`;
+      else if (error?.hint === 'late') problem = 'Platforms and speeches are closed. Late submissions are not accepted.';
+      else if (error) {
+        console.error('platform save', error.code, error.message);
+        problem = "Your platform couldn't be saved. Please try again.";
+      } else return Astro.redirect(`/elections/platform/?n=${nom.id}&done=platform`, 303);
+    }
+  } else if (action === 'speech') {
+    const f = form.get('speech');
+    const file = f instanceof File && f.size > 0 ? f : null;
+    speechError = checkSpeech(file) ?? '';
+    if (!speechError && file) {
+      const path = speechPath(election.id, nom.id, file.type);
+      const { error: upErr } = await supabase.storage.from('election-speeches').upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr) {
+        console.error('speech upload', upErr.message);
+        speechError = "The speech couldn't be uploaded. Please try again, or try a smaller file.";
+      } else {
+        const { data: old, error } = await supabase.rpc('election_set_speech', { p_nomination: nom.id, p_path: path });
+        if (error) {
+          console.error('speech save', error.code, error.message);
+          await supabase.storage.from('election-speeches').remove([path]);
+          if (error.hint === 'late') problem = 'Platforms and speeches are closed. Late submissions are not accepted.';
+          else speechError = "The speech couldn't be saved. Please try again.";
+        } else {
+          if (typeof old === 'string' && old && old !== path) await supabase.storage.from('election-speeches').remove([old]);
+          return Astro.redirect(`/elections/platform/?n=${nom.id}&done=speech`, 303);
+        }
+      }
+    }
+  }
+  Astro.response.status = 400;
+}
+
+if (!loaded) Astro.response.status = 404;
+let speechUrl: string | null = null;
+if (loaded?.nom.speech_path) {
+  const { data } = await supabase.storage.from('election-speeches').createSignedUrl(loaded.nom.speech_path, 3600);
+  speechUrl = data?.signedUrl ?? null;
+}
+const open = loaded ? phase(loaded.election).platformsOpen : false;
+const limit = loaded ? LIMITS[loaded.position.kind] : LIMITS.other;
+const text = draft ?? loaded?.nom.platform ?? '';
+const done = Astro.url.searchParams.get('done');
+const doneText: Record<string, string> = { platform: 'Platform saved.', speech: 'Speech uploaded.' };
+---
+<Base title="Platform and speech">
+  {!loaded ? (
+    <>
+      <h1>Nomination not found</h1>
+      <p>This isn't one of your active nominations. Go to <a href="/elections/nominate/">your nominations</a>.</p>
+    </>
+  ) : (
+    <>
+      <PageHead title={`Platform and speech: ${loaded.position.title}`} lead={loaded.election.title} />
+      <p class="muted"><a href="/elections/">Elections</a> / <a href="/elections/nominate/">Your nominations</a> / {loaded.position.title}</p>
+      {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
+      {problem && <p class="error-summary" role="alert">{problem}</p>}
+      <p>
+        {open
+          ? (loaded.election.platforms_due ? `Due ${formatWhen(loaded.election.platforms_due)} (Toronto time). You can change both until then. ` : 'You can change both until the deadline is set and passes. ')
+          : 'The deadline has passed, so these can no longer be changed. '}
+        The Chief Returning Officer can read them now; everyone can once they are due.
+      </p>
+
+      <section aria-labelledby="platform-h">
+        <h2 id="platform-h">Platform</h2>
+        <form method="post" class="stack" novalidate>
+          <input type="hidden" name="action" value="platform" />
+          <div class:list={['field', { 'has-error': platformError }]}>
+            <label for="platform">Your platform (up to {limit.words} words)</label>
+            <span class="hint" id="platform-hint">Plain text. Leave a blank line between paragraphs. <span data-word-count-for="platform" aria-live="polite"></span></span>
+            <textarea id="platform" name="platform" rows="16" maxlength="10000" data-word-limit={limit.words} readonly={!open} aria-invalid={platformError ? 'true' : undefined} aria-describedby={['platform-hint', platformError ? 'platform-error' : ''].filter(Boolean).join(' ')}>{text}</textarea>
+            {platformError && <p class="error" id="platform-error">{platformError}</p>}
+          </div>
+          {open && <button type="submit" class="button">Save platform</button>}
+        </form>
+      </section>
+
+      <section aria-labelledby="speech-h">
+        <h2 id="speech-h">Recorded speech</h2>
+        {speechUrl ? (
+          <p><audio controls preload="none" src={speechUrl}></audio><br /><span class="muted">Uploaded {formatWhen(loaded.nom.speech_uploaded_at)}.</span></p>
+        ) : <p class="muted">No speech uploaded yet.</p>}
+        {open && (
+          <form method="post" enctype="multipart/form-data" class="stack" novalidate>
+            <input type="hidden" name="action" value="speech" />
+            <div class:list={['field', { 'has-error': speechError }]}>
+              <label for="speech">{speechUrl ? 'Replace your speech' : 'Upload your speech'}</label>
+              <span class="hint" id="speech-hint">An audio file up to {limit.minutes} minutes long (MP3, M4A, WAV, WebM or OGG, up to 25 MB). Uploading again replaces it.</span>
+              <input type="file" id="speech" name="speech" accept={SPEECH_ACCEPT} required aria-invalid={speechError ? 'true' : undefined} aria-describedby={['speech-hint', speechError ? 'speech-error' : ''].filter(Boolean).join(' ')} />
+              {speechError && <p class="error" id="speech-error">{speechError}</p>}
+            </div>
+            <button type="submit" class="button">Upload speech</button>
+          </form>
+        )}
+      </section>
+    </>
+  )}
+</Base>
+
+<script>
+  import { wordCount } from '../../lib/word-count';
+
+  // A live word count beside the platform box. The server checks the limit either way.
+  document.querySelectorAll<HTMLTextAreaElement>('textarea[data-word-limit]').forEach((ta) => {
+    const out = document.querySelector<HTMLElement>(`[data-word-count-for="${ta.id}"]`);
+    const limit = Number(ta.dataset.wordLimit);
+    if (!out) return;
+    const update = () => {
+      const n = wordCount(ta.value);
+      out.textContent = `${n} of ${limit} words.`;
+      out.classList.toggle('over-limit', n > limit);
+    };
+    ta.addEventListener('input', update);
+    update();
+  });
+</script>

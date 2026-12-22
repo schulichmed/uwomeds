@@ -1,0 +1,316 @@
+---
+// Elections admin, for the Chief Returning Officer (elections_officer) and the IT Director.
+// Set up an election (title, timeline, rules, resources, results, voting link), its positions
+// and terms, publish it, and read every nomination, platform and speech before the deadline.
+// A nomination can be removed with a note (for example a candidate who isn't eligible).
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import AdminNav from '../../components/AdminNav.astro';
+import { DEFAULT_INTRO, DEFAULT_RULES } from '../../data/elections';
+import { requireRole } from '../../lib/auth';
+import {
+  ELECTION_COLUMNS, KIND_LABEL, LIMITS, NOMINATION_COLUMNS, POSITION_COLUMNS, TIMELINE, formatWhen, isUuid, parseElection,
+  parsePosition, phase, utcToTorontoLocal, type Election, type Errors, type Nomination, type Position,
+} from '../../lib/elections';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const denied = requireRole(Astro, 'elections_officer', 'site_admin');
+if (denied) return denied;
+const supabase = createServerClient(Astro);
+if (!supabase) return new Response('Not set up', { status: 503 });
+
+let problem = '';
+let errors: Errors = {};
+let posted: Record<string, unknown> | null = null;
+const selected = Astro.url.searchParams.get('e');
+const back = (id: string, done: string, hash = '') => Astro.redirect(`/admin/elections/?e=${id}&done=${done}${hash}`, 303);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+  const eid = String(form.get('election') ?? '');
+  const id = String(form.get('id') ?? '');
+  try {
+    if (action === 'create') {
+      const title = String(form.get('title') ?? '').trim().slice(0, 200);
+      if (!title) problem = 'Give the new election a title.';
+      else {
+        const { data, error } = await supabase.from('elections')
+          .insert({ title, intro_md: DEFAULT_INTRO, rules_md: DEFAULT_RULES }).select('id').single();
+        if (error || !data) { console.error('election create', error?.code, error?.message); problem = "The election couldn't be created."; }
+        else return back(data.id, 'created');
+      }
+    } else if (action === 'save' && isUuid(eid)) {
+      const parsed = parseElection(form);
+      errors = parsed.errors;
+      posted = parsed.row;
+      if (Object.keys(errors).length) problem = 'Please fix the highlighted fields.';
+      else {
+        const { data, error } = await supabase.from('elections').update(parsed.row).eq('id', eid).select('id');
+        if (error || !data?.length) { console.error('election save', error?.code, error?.message); problem = "The election couldn't be saved. Please try again."; }
+        else return back(eid, 'saved');
+      }
+    } else if (action === 'delete' && isUuid(eid)) {
+      const { data: cur } = await supabase.from('elections').select('title').eq('id', eid).maybeSingle();
+      const { count } = await supabase.from('election_nominations').select('id', { count: 'exact', head: true }).eq('election_id', eid);
+      if (!cur) problem = "That election wasn't found.";
+      else if ((count ?? 0) > 0) problem = 'This election has nominations, so it is kept for the record. Unpublish it instead.';
+      else if (String(form.get('confirm') ?? '').trim() !== cur.title) problem = 'Type the election title exactly to delete it.';
+      else {
+        const { error } = await supabase.from('elections').delete().eq('id', eid);
+        if (error) problem = "The election couldn't be deleted.";
+        else return Astro.redirect('/admin/elections/?done=deleted', 303);
+      }
+    } else if ((action === 'add-position' || action === 'save-position') && isUuid(eid)) {
+      const parsed = parsePosition(form);
+      if (Object.keys(parsed.errors).length) problem = parsed.errors.title;
+      else {
+        const { data, error } = action === 'add-position'
+          ? await supabase.from('election_positions').insert({ ...parsed.row, election_id: eid }).select('id')
+          : await supabase.from('election_positions').update(parsed.row).eq('id', id).eq('election_id', eid).select('id');
+        if (error || !data?.length) { console.error('position save', error?.code, error?.message); problem = "The position couldn't be saved."; }
+        else return back(eid, 'position', '#positions-h');
+      }
+    } else if (action === 'delete-position' && isUuid(eid) && isUuid(id)) {
+      const { count } = await supabase.from('election_nominations').select('id', { count: 'exact', head: true }).eq('position_id', id);
+      if ((count ?? 0) > 0) problem = 'This position has nominations, so it is kept. Rename it or remove the nominations instead.';
+      else {
+        const { error } = await supabase.from('election_positions').delete().eq('id', id).eq('election_id', eid);
+        if (error) problem = "The position couldn't be removed.";
+        else return back(eid, 'position-removed', '#positions-h');
+      }
+    } else if (action === 'remove-nomination' && isUuid(eid) && isUuid(id)) {
+      const note = String(form.get('note') ?? '').trim().slice(0, 1000);
+      const { data, error } = await supabase.from('election_nominations')
+        .update({ status: 'removed', removed_note: note || null }).eq('id', id).eq('status', 'active').select('id');
+      if (error || !data?.length) problem = "That nomination couldn't be removed.";
+      else return back(eid, 'removed', '#nominations-h');
+    }
+  } catch (err) {
+    console.error(err);
+    problem = 'Something went wrong. Please try again in a minute.';
+  }
+  Astro.response.status = 400;
+}
+
+const { data: list, error: listError } = await supabase.from('elections').select(ELECTION_COLUMNS).order('created_at', { ascending: false });
+if (listError) { console.error('elections list', listError.code, listError.message); problem ||= "Elections couldn't load. Please try again in a minute."; }
+const elections = (list ?? []) as Election[];
+const election = elections.find((e) => e.id === selected) ?? elections[0] ?? null;
+
+let positions: Position[] = [];
+let nominations: Nomination[] = [];
+const speechUrls = new Map<string, string>();
+if (election) {
+  const [{ data: pos }, { data: noms }] = await Promise.all([
+    supabase.from('election_positions').select(POSITION_COLUMNS).eq('election_id', election.id).order('position').order('title'),
+    supabase.from('election_nominations').select(NOMINATION_COLUMNS).eq('election_id', election.id).order('created_at'),
+  ]);
+  positions = (pos ?? []) as Position[];
+  nominations = (noms ?? []) as Nomination[];
+  const paths = nominations.filter((n) => n.status === 'active' && n.speech_path).map((n) => n.speech_path!);
+  if (paths.length) {
+    const { data: signed } = await supabase.storage.from('election-speeches').createSignedUrls(paths, 3600);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) speechUrls.set(s.path, s.signedUrl);
+  }
+}
+const p = election ? phase(election) : null;
+const v = (k: keyof Election): string => {
+  if (posted && k in posted) {
+    const x = posted[k];
+    return x == null ? '' : (TIMELINE.some((t) => t.key === k) ? utcToTorontoLocal(String(x)) : String(x));
+  }
+  const x = election?.[k];
+  return x == null ? '' : (TIMELINE.some((t) => t.key === k) ? utcToTorontoLocal(String(x)) : String(x));
+};
+const published = posted ? !!posted.published : !!election?.published;
+const done = Astro.url.searchParams.get('done');
+const doneText: Record<string, string> = {
+  created: 'Election created. Add its dates and positions, then publish it.',
+  saved: 'Saved.',
+  deleted: 'Election deleted.',
+  position: 'Position saved.',
+  'position-removed': 'Position removed.',
+  removed: 'Nomination removed.',
+};
+const err = (k: string) => errors[k];
+const described = (k: string, hint = false) => [hint ? `${k}-hint` : '', err(k) ? `${k}-error` : ''].filter(Boolean).join(' ') || undefined;
+const mdFields = [
+  { key: 'intro_md', label: 'Introduction', hint: 'Shown at the top of the Elections page.', rows: 4 },
+  { key: 'rules_md', label: 'Rules', hint: 'One rule per line, each starting with "- ".', rows: 10 },
+  { key: 'resources_md', label: 'Resources', hint: 'Links, one per line, like: - [Elections By-Law](https://docs.google.com/...)', rows: 5 },
+  { key: 'results_md', label: 'Results', hint: 'Leave empty until the scrutineers approve the results.', rows: 4 },
+] as const;
+---
+<Base title="Elections">
+  <AdminNav current="elections" />
+  <h1>Elections</h1>
+  <p>Set up council elections for the public <a href="/elections/">Elections page</a>. Voting itself stays where it is today; add its link below so students can find it.</p>
+  {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
+  {problem && <p class="error-summary" role="alert">{problem}</p>}
+
+  <section class="panel" aria-labelledby="all-h">
+    <h2 id="all-h">All elections</h2>
+    {elections.length > 0 && (
+      <ul class="content-list">
+        {elections.map((e) => (
+          <li>
+            {e.id === election?.id ? <strong>{e.title}</strong> : <a href={`/admin/elections/?e=${e.id}`}>{e.title}</a>}
+            <span class="muted"> · {e.published ? 'published' : 'not published'}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+    <form method="post" class="inline-form">
+      <input type="hidden" name="action" value="create" />
+      <div class="field">
+        <label for="new-title">New election title</label>
+        <input type="text" id="new-title" name="title" maxlength="200" placeholder="Fall 2027 elections" required />
+      </div>
+      <button type="submit" class="button small">Create election</button>
+    </form>
+  </section>
+
+  {election && p && (
+    <>
+      <section aria-labelledby="details-h">
+        <h2 id="details-h">{election.title}</h2>
+        <p><a href={`/elections/?preview=${election.id}`}>Preview the Elections page</a>{p.candidatesPublic && <> · <a href="/elections/candidates/">Candidates page</a></>}</p>
+        <form method="post" class="stack" novalidate>
+          <input type="hidden" name="action" value="save" />
+          <input type="hidden" name="election" value={election.id} />
+          <div class:list={['field', { 'has-error': err('title') }]}>
+            <label for="title">Title</label>
+            <input type="text" id="title" name="title" maxlength="200" required value={v('title')} aria-invalid={err('title') ? 'true' : undefined} aria-describedby={described('title')} />
+            {err('title') && <p class="error" id="title-error">{err('title')}</p>}
+          </div>
+          <div class="field checkbox">
+            <label><input type="checkbox" name="published" checked={published} /> Published (shown on the Elections page; the newest published election is the one shown)</label>
+          </div>
+          <fieldset>
+            <legend>Timeline (Toronto time)</legend>
+            <p class="hint">Nominations open and close on these times. Candidates' names show once nominations close; platforms and speeches can be changed until they are due, then they are published. Leave a date empty if it doesn't apply.</p>
+            {TIMELINE.map((t) => (
+              <div class:list={['field', { 'has-error': err(t.key) }]}>
+                <label for={t.key}>{t.label}</label>
+                <input type="datetime-local" id={t.key} name={t.key} value={v(t.key)} aria-invalid={err(t.key) ? 'true' : undefined} aria-describedby={described(t.key)} />
+                {err(t.key) && <p class="error" id={`${t.key}-error`}>{err(t.key)}</p>}
+              </div>
+            ))}
+          </fieldset>
+          <div class:list={['field', { 'has-error': err('voting_url') }]}>
+            <label for="voting_url">Voting link (optional)</label>
+            <span class="hint" id="voting_url-hint">Shown as a Vote button while voting is open.</span>
+            <input type="url" id="voting_url" name="voting_url" maxlength="1000" value={v('voting_url')} aria-invalid={err('voting_url') ? 'true' : undefined} aria-describedby={described('voting_url', true)} />
+            {err('voting_url') && <p class="error" id="voting_url-error">{err('voting_url')}</p>}
+          </div>
+          {mdFields.map((f) => (
+            <div class="field">
+              <label for={f.key}>{f.label}</label>
+              <span class="hint" id={`${f.key}-hint`}>{f.hint} Supports **bold**, [links](https://...) and "- " lists.</span>
+              <textarea id={f.key} name={f.key} rows={f.rows} maxlength="20000" aria-describedby={`${f.key}-hint`}>{v(f.key)}</textarea>
+            </div>
+          ))}
+          <button type="submit" class="button">Save election</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="positions-h">
+        <h2 id="positions-h">Positions ({positions.length})</h2>
+        <p class="muted">VP positions get a {LIMITS.vp.words}-word platform and up to a {LIMITS.vp.minutes}-minute speech; others {LIMITS.other.words} words and {LIMITS.other.minutes} minutes.</p>
+        {positions.map((pos) => (
+          <form method="post" class="research-card stack">
+            <input type="hidden" name="election" value={election.id} />
+            <input type="hidden" name="id" value={pos.id} />
+            <div class="field"><label for={`t-${pos.id}`}>Position</label><input type="text" id={`t-${pos.id}`} name="title" maxlength="200" required value={pos.title} /></div>
+            <div class="field"><label for={`term-${pos.id}`}>Term</label><input type="text" id={`term-${pos.id}`} name="term" maxlength="100" value={pos.term} placeholder="2-year term" /></div>
+            <div class="field">
+              <label for={`k-${pos.id}`}>Type</label>
+              <select id={`k-${pos.id}`} name="kind">
+                {(['vp', 'other'] as const).map((k) => <option value={k} selected={pos.kind === k}>{KIND_LABEL[k]} ({LIMITS[k].words} words, {LIMITS[k].minutes} min)</option>)}
+              </select>
+            </div>
+            <div class="field"><label for={`d-${pos.id}`}>Details (optional)</label><textarea id={`d-${pos.id}`} name="details" rows="2" maxlength="2000">{pos.details}</textarea></div>
+            <div class="field"><label for={`o-${pos.id}`}>Order</label><input type="number" id={`o-${pos.id}`} name="position" class="narrow" value={pos.position} /></div>
+            <p class="button-row">
+              <button type="submit" class="button small" name="action" value="save-position">Save position</button>
+              <button type="submit" class="button secondary small" name="action" value="delete-position" aria-label={`Remove ${pos.title}`}>Remove</button>
+            </p>
+          </form>
+        ))}
+        <form method="post" class="panel stack">
+          <h3>Add a position</h3>
+          <input type="hidden" name="action" value="add-position" />
+          <input type="hidden" name="election" value={election.id} />
+          <div class="field"><label for="new-pos">Position</label><input type="text" id="new-pos" name="title" maxlength="200" required placeholder="VP Finance Jr." /></div>
+          <div class="field"><label for="new-term">Term</label><input type="text" id="new-term" name="term" maxlength="100" placeholder="2-year term" /></div>
+          <div class="field">
+            <label for="new-kind">Type</label>
+            <select id="new-kind" name="kind">
+              <option value="other">{KIND_LABEL.other} ({LIMITS.other.words} words, {LIMITS.other.minutes} min)</option>
+              <option value="vp">{KIND_LABEL.vp} ({LIMITS.vp.words} words, {LIMITS.vp.minutes} min)</option>
+            </select>
+          </div>
+          <div class="field"><label for="new-details">Details (optional)</label><textarea id="new-details" name="details" rows="2" maxlength="2000"></textarea></div>
+          <div class="field"><label for="new-order">Order</label><input type="number" id="new-order" name="position" class="narrow" value={positions.length} /></div>
+          <button type="submit" class="button small">Add position</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="nominations-h">
+        <h2 id="nominations-h">Nominations ({nominations.filter((n) => n.status === 'active').length})</h2>
+        <p class="muted">Only you and the IT Director see this list, platforms and speeches before they are due. {p.platformsOpen ? 'Candidates can still change their platform and speech.' : 'Platforms and speeches are closed.'}</p>
+        {positions.map((pos) => {
+          const here = nominations.filter((n) => n.position_id === pos.id);
+          return (
+            <div>
+              <h3>{pos.title} ({here.filter((n) => n.status === 'active').length})</h3>
+              {here.length === 0 && <p class="muted">No nominations.</p>}
+              {here.map((n) => (
+                <article class="research-card">
+                  <h4>{n.candidate_name} <span class="muted">· {n.email}</span></h4>
+                  <p class="muted">Nominated {formatWhen(n.created_at)}{n.status !== 'active' && ` · ${n.status}`}{n.removed_note && `: ${n.removed_note}`}</p>
+                  <details>
+                    <summary>Platform: {n.platform_words ? `${n.platform_words} of ${LIMITS[pos.kind].words} words, saved ${formatWhen(n.platform_updated_at)}` : 'not submitted'}</summary>
+                    {n.platform && <p class="prewrap">{n.platform}</p>}
+                  </details>
+                  {n.speech_path && speechUrls.get(n.speech_path)
+                    ? <p>Speech, uploaded {formatWhen(n.speech_uploaded_at)}:<br /><audio controls preload="none" src={speechUrls.get(n.speech_path)}></audio> <a href={speechUrls.get(n.speech_path)} download>Download</a></p>
+                    : <p class="muted">No speech uploaded.</p>}
+                  {n.status === 'active' && (
+                    <form method="post" class="decline-form">
+                      <input type="hidden" name="action" value="remove-nomination" />
+                      <input type="hidden" name="election" value={election.id} />
+                      <input type="hidden" name="id" value={n.id} />
+                      <div class="field">
+                        <label for={`note-${n.id}`}>Reason for removing (optional, kept for the record)</label>
+                        <input type="text" id={`note-${n.id}`} name="note" maxlength="1000" />
+                      </div>
+                      <button type="submit" class="button secondary small" aria-label={`Remove the nomination of ${n.candidate_name} for ${pos.title}`}>Remove nomination</button>
+                    </form>
+                  )}
+                </article>
+              ))}
+            </div>
+          );
+        })}
+      </section>
+
+      {nominations.length === 0 && (
+        <section class="panel" aria-labelledby="delete-h">
+          <h2 id="delete-h">Delete this election</h2>
+          <form method="post" class="stack">
+            <input type="hidden" name="action" value="delete" />
+            <input type="hidden" name="election" value={election.id} />
+            <div class="field">
+              <label for="confirm">Type the title to confirm</label>
+              <input type="text" id="confirm" name="confirm" maxlength="200" />
+            </div>
+            <button type="submit" class="button secondary small">Delete election</button>
+          </form>
+        </section>
+      )}
+    </>
+  )}
+</Base>
