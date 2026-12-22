@@ -1,0 +1,96 @@
+---
+// "My clubs" (Noor's sketch: same person, several clubs). One card per club the signed-in
+// user is rostered on, with the year's progress and links to its dashboard and task board.
+// Club admins (Community Relations Directors, IT Director) also see every club's progress.
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import { requireUser } from '../../lib/auth';
+import { academicYear, STEPS, stepProgress, type StepKey } from '../../lib/club-board';
+import { myClubs } from '../../lib/clubs';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+
+const supabase = createServerClient(Astro);
+const year = academicYear();
+interface Card { id: string; slug: string; name: string; done: Set<StepKey> }
+let mine: Card[] = [];
+let all: Card[] = [];
+let isAdmin = false;
+let failed = false;
+if (supabase) {
+  try {
+    const [rostered, { data: admin }] = await Promise.all([myClubs(supabase), supabase.rpc('is_club_admin')]);
+    isAdmin = admin === true;
+    const slugs = rostered.map((c) => c.slug);
+    let query = supabase.from('clubs').select('id, slug, name').eq('archived', false);
+    if (!isAdmin) query = query.in('slug', slugs.length ? slugs : ['-']);
+    const { data, error } = await query;
+    if (error) throw new Error(`clubs: ${error.message}`);
+    const rows = ((data ?? []) as { id: string; slug: string; name: string }[]).sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+    const progress = await stepProgress(supabase, rows.map((r) => r.id), year);
+    const cards = rows.map((r) => ({ ...r, done: progress.get(r.id) ?? new Set<StepKey>() }));
+    mine = cards.filter((c) => slugs.includes(c.slug));
+    all = isAdmin ? cards : [];
+  } catch (err) {
+    console.error(err);
+    failed = true;
+    Astro.response.status = 503;
+  }
+}
+const nextStep = (c: Card) => STEPS.find((s) => !c.done.has(s.key));
+---
+<Base title="My clubs">
+  <h1>My clubs</h1>
+  {failed ? (
+    <p role="alert">Your clubs couldn't load. Please try again in a minute.</p>
+  ) : (
+    <>
+      <p class="lead">Each club you're an exec of, with its {year} dashboard and task board.</p>
+      {mine.length === 0 ? (
+        <div class="notice">
+          <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't on any club's exec roster this year.</p>
+          <p>If you're a club exec, ask the Community Relations Director to check that your Western email is on the exec spreadsheet. Looking for a club to join? See the <a href="/clubs/">club directory</a>.</p>
+        </div>
+      ) : (
+        <ul class="cb-club-cards">
+          {mine.map((c) => {
+            const next = nextStep(c);
+            return (
+              <li class="cb-club-card">
+                <h2><a href={`/clubs/${c.slug}/dashboard/`}>{c.name}</a></h2>
+                <p class="cb-progress"><progress max={STEPS.length} value={c.done.size} aria-label={`${c.name}: ${c.done.size} of ${STEPS.length} steps done`}></progress> {c.done.size} of {STEPS.length} steps done</p>
+                <p class="muted">{next ? <>Next: {next.title}</> : 'Every step is done for this year.'}</p>
+                <p class="button-row">
+                  <a class="button small" href={`/clubs/${c.slug}/dashboard/`}>Dashboard</a>
+                  <a class="button small secondary" href={`/clubs/${c.slug}/tasks/`}>Task board</a>
+                  <a class="button small secondary" href={`/clubs/${c.slug}/`}>Club page</a>
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {isAdmin && (
+        <section aria-labelledby="all-h">
+          <h2 id="all-h">Every club, {year}</h2>
+          <p>You're a club admin, so you can open any club's dashboard. Proposals and transition reports are on <a href="/admin/club-forms/">Club forms</a>.</p>
+          <div class="cb-scroll"><table class="admin-table cb-overview">
+            <thead><tr><th scope="col">Club</th><th scope="col">Steps done</th>{STEPS.map((s) => <th scope="col" class="cb-step-col" title={s.title}>{s.title}</th>)}</tr></thead>
+            <tbody>
+              {all.map((c) => (
+                <tr>
+                  <th scope="row"><a href={`/clubs/${c.slug}/dashboard/`}>{c.name}</a></th>
+                  <td>{c.done.size} of {STEPS.length}</td>
+                  {STEPS.map((s) => <td class="cb-step-col">{c.done.has(s.key) ? 'Done' : <span class="muted">Not yet</span>}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+        </section>
+      )}
+    </>
+  )}
+</Base>

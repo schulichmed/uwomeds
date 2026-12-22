@@ -12,6 +12,8 @@ test('an exec edits their club and sees it on the public page', async ({ page })
   await signIn(page, 'student1@meds.uwo.ca');
   await page.goto('/');
   await page.getByRole('link', { name: 'My club: Fake Surgery Club' }).click();
+  await expect(page).toHaveURL(/\/clubs\/mine\/$/);
+  await page.getByRole('link', { name: 'Club page' }).click();
   await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/$/);
   await page.getByRole('link', { name: 'Edit this club' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Fake Surgery Club' })).toBeVisible();
@@ -65,4 +67,55 @@ test('a student on no roster sees no edit button or My club link', async ({ page
 test('signed out, the edit page asks you to sign in', async ({ page }) => {
   await page.goto('/clubs/fake-surgery-club/edit/');
   await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Ffake-surgery-club%2Fedit%2F/);
+});
+
+test('an exec ticks off the club year and uses the task board', async ({ page }) => {
+  await signIn(page, 'student2@meds.uwo.ca');
+  await page.goto('/clubs/mine/');
+  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(/\/clubs\/fake-peds-club\/dashboard\/$/);
+  await expect(page.getByRole('heading', { name: /The club year/ })).toContainText('0 of 7 done');
+  await page.getByRole('button', { name: 'Club budget: mark done' }).click();
+  await expect(page.getByRole('status')).toHaveText('Updated.');
+  await expect(page.getByRole('heading', { name: /The club year/ })).toContainText('1 of 7 done');
+  await expect(page.getByRole('link', { name: 'Edit the club page' })).toHaveAttribute('href', '/clubs/fake-peds-club/edit/');
+
+  await page.getByText('Add your Google Drive folder').click();
+  await page.getByLabel('Link to your Google Drive folder').fill('https://drive.google.com/drive/folders/fake');
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  await expect(page.getByRole('link', { name: 'Google Drive folder' })).toHaveAttribute('href', 'https://drive.google.com/drive/folders/fake');
+
+  await page.getByRole('link', { name: 'Open the task board' }).click();
+  await page.getByText('Add a task').click();
+  await page.getByLabel('What needs doing').fill('Book the suture lab');
+  await page.getByLabel('Owner').first().fill('VP Events');
+  await page.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.getByRole('status')).toHaveText('Task added.');
+  const todo = page.getByRole('region', { name: /^To do/ });
+  await expect(todo.getByRole('heading', { name: 'Book the suture lab' })).toBeVisible();
+  await page.getByRole('button', { name: 'Book the suture lab: Start' }).click();
+  await expect(page.getByRole('region', { name: /^In progress/ }).getByRole('heading', { name: 'Book the suture lab' })).toBeVisible();
+  // The budget step ticked on the dashboard is in the Done column.
+  await expect(page.getByRole('region', { name: /^Done/ }).getByRole('heading', { name: 'Club budget' })).toBeVisible();
+
+  page.once('dialog', (d) => d.accept());
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Book the suture lab' }) });
+  await card.getByText('Edit').click();
+  await card.getByRole('button', { name: 'Remove this task' }).click();
+  await expect(page.getByRole('status')).toHaveText('Task removed.');
+  await expect(page.getByRole('heading', { name: 'Book the suture lab' })).toHaveCount(0);
+});
+
+test("an exec can't open another club's dashboard or board", async ({ page }) => {
+  await signIn(page, 'student1@meds.uwo.ca');
+  expect((await page.goto('/clubs/fake-peds-club/dashboard/'))?.status()).toBe(403);
+  await expect(page.getByRole('heading', { name: "This dashboard is for the club's execs" })).toBeVisible();
+  expect((await page.goto('/clubs/fake-peds-club/tasks/'))?.status()).toBe(403);
+});
+
+test('signed out, the dashboard and My clubs ask you to sign in', async ({ page }) => {
+  await page.goto('/clubs/fake-surgery-club/dashboard/');
+  await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Ffake-surgery-club%2Fdashboard%2F/);
+  await page.goto('/clubs/mine/');
+  await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Fmine%2F/);
 });

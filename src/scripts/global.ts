@@ -50,7 +50,9 @@ if (auth && session) {
   if (session.real) {
     // A real sign-in: the server put the user's clubs and admin flag in a display cookie.
     const nav = realNav();
-    nav.clubs.forEach((c) => parts.push(`<a href="${href(`/clubs/${encodeURIComponent(c.slug)}/`)}">My club: ${esc(c.name)}</a>`));
+    // One link to "My clubs", which lists every club the user is an exec of (one or several).
+    if (nav.clubs.length === 1) parts.push(`<a href="${href('/clubs/mine/')}">My club: ${esc(nav.clubs[0].name)}</a>`);
+    else if (nav.clubs.length > 1) parts.push(`<a href="${href('/clubs/mine/')}">My clubs</a>`);
     if (nav.admin) parts.push(`<a href="${href('/admin/')}">Admin</a>`);
   } else {
     if (session.clubSlug && canEditClub(session, session.clubSlug)) {

@@ -101,7 +101,9 @@ export function clubPageHtml(club: Club & { announcements?: string; logoUrl?: st
     opts.isOwnExec && !club.description.trim()
       ? `<div class="notice"><a href="${editUrl}">Add your club's description</a></div>`
       : '';
-  const edit = opts.isOwnExec ? `<p><a class="button" href="${editUrl}">Edit this club</a></p>` : '';
+  const edit = opts.isOwnExec
+    ? `<p class="button-row"><a class="button" href="${editUrl}">Edit this club</a> <a class="button secondary" href="${href(`/clubs/${club.slug}/dashboard/`)}">Club dashboard</a></p>`
+    : '';
   const logo = club.logoUrl ? `<img class="club-logo" src="${esc(club.logoUrl)}" alt="${esc(club.name)} logo" width="120" height="120">` : '';
   const news = club.announcements?.trim()
     ? `<section class="club-announcements" aria-labelledby="news-h"><h2 id="news-h">Announcements</h2>${paragraphs(club.announcements)}</section>`
