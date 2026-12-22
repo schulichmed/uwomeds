@@ -149,8 +149,9 @@ describe('finance CSV', () => {
 
 describe('dashboard line and year', () => {
   it('says sent or allocated', () => {
-    expect(budgetStatusLine({ status: 'allocated', allocated: 450, submittedAt: null }, '2026-12-21')).toBe('Allocated $450');
-    expect(budgetStatusLine({ status: 'submitted', allocated: null, submittedAt: '2026-10-30T16:00:00Z' }, '2026-12-21')).toBe('Sent Oct 30');
+    expect(budgetStatusLine({ status: 'allocated', requested: 250, allocated: 200, submittedAt: null }, '2026-12-21')).toBe('Requested $250, allocated $200');
+    expect(budgetStatusLine({ status: 'declined', requested: 250, allocated: null, submittedAt: null }, '2026-12-21')).toBe('Requested $250, not funded');
+    expect(budgetStatusLine({ status: 'submitted', requested: 250, allocated: null, submittedAt: '2026-10-30T16:00:00Z' }, '2026-12-21')).toBe('Sent Oct 30, requested $250');
     expect(budgetStatusLine(null, '2026-12-21')).toBeNull();
   });
   it('reads ?year= only when it is a real academic year', () => {
