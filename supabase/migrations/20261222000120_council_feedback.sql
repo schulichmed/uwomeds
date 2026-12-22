@@ -6,7 +6,7 @@ update public.content_items
 set data = data || jsonb_build_object('name', 'Arashprit Sidhu', 'photo_path', '/images/council/arashprit-sidhu.webp')
 where collection = 'council' and lower(btrim(data->>'name')) = 'aarashprit sidhu';
 
--- Noor's own photo (her choice, from the CMWIM team page).
+-- Noor's own photo (her choice).
 update public.content_items
 set data = data || jsonb_build_object('photo_path', '/images/council/noor-simsam.webp')
 where collection = 'council' and lower(btrim(data->>'name')) = 'noor simsam'
