@@ -63,7 +63,7 @@ const doneText: Record<string, string> = { added: 'Address added.', removed: 'Ad
 <Base title="Email recipients">
   <AdminNav current="recipients" />
   <h1>Email recipients</h1>
-  <p>Who the site emails for each kind of notice. Staff notices about bookings hold only a link to the request, never its details. Booking requests go to Western's Facilities Assistance for the campus, never to the IT Director.</p>
+  <p>Who the site emails for each kind of notice. Booking request emails hold every entry and Approve / Decline buttons. Booking requests go to Western's Facilities Assistance for the campus, never to the IT Director.</p>
   {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
   {problem && <p class="error-summary" role="alert">{problem}</p>}
 

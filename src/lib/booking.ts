@@ -220,24 +220,108 @@ export function parseBooking(f: FormData, clubIds?: ReadonlySet<string>): { inpu
   };
 }
 
-/** The student's confirmation email: repeats what they sent. Staff notices never use this. */
-export function confirmationText(f: BookingForm, row: BookingRow): string {
-  const lines = [
-    `Thanks. We received your room booking request. Western's Facilities Assistance will approve or decline it, and you'll get an email either way.`,
-    '',
-    `Request: ${REQUEST_LABEL[row.request_type]}`,
-    `Event: ${row.event_title}`,
-    `When: ${formatLocal(f.starts_at)} to ${formatLocal(f.ends_at)} (Toronto time)`,
-    `Campus: ${CAMPUS_LABEL[row.campus]}`,
-  ];
-  if (row.london_room) lines.push(`London room: ${row.london_room}`);
-  if (row.windsor_room) lines.push(`Windsor room: ${row.windsor_room}`);
-  if (row.original_date) {
-    lines.push(`Original booking: ${row.original_date}${row.original_time ? ` at ${row.original_time}` : ''}${row.original_room ? `, ${row.original_room}` : ''}`);
+/** Everything the student filled in, as label and value, in the form's order (Noor, 2026-12-22:
+ *  both emails carry every entry). Blank optional answers read "Not given". */
+export function bookingFields(
+  f: BookingForm,
+  row: BookingRow,
+  who: { email: string; club: string | null },
+): { label: string; value: string }[] {
+  const none = 'Not given';
+  const yn = (v: boolean) => (v ? 'Yes' : 'No');
+  const out: [string, string][] = [['Request type', REQUEST_LABEL[row.request_type]]];
+  if (row.request_type !== 'new') {
+    out.push(['Original booking date', row.original_date ?? none]);
+    out.push(['Original start time', row.original_time ?? none]);
+    out.push(['Original room', row.original_room ?? none]);
   }
-  lines.push(`Listed on the events calendar: ${row.list_on_calendar ? 'yes, once approved' : 'no'}`);
-  lines.push('', 'Hippocratic Council, uwomeds.com');
-  return lines.map((l) => l.replace(/[\r\n]+/g, ' ')).join('\n');
+  out.push(
+    ['Name', row.requester_name],
+    ['Email', who.email],
+    ['Club', who.club ?? 'None (council or other)'],
+    ['Event title', row.event_title],
+    ['Event details for Facilities Assistance', row.promo_description ?? none],
+    ['Start', `${formatLocal(f.starts_at)} (Toronto time)`],
+    ['End', `${formatLocal(f.ends_at)} (Toronto time)`],
+    ['Years targeted', row.years_targeted.length ? row.years_targeted.map((y) => `Year ${y}`).join(', ') : none],
+    ['Event type', row.event_type === 'zoom_only' ? 'Zoom only' : 'In person'],
+    ['Campus', CAMPUS_LABEL[row.campus]],
+  );
+  if (row.campus === 'both') out.push(['Connect the London and Windsor rooms by video', yn(row.link_campuses)]);
+  out.push(['Zoom link needed for people online', yn(row.online_link)]);
+  if (row.online_link || row.event_type === 'zoom_only') out.push(['Zoom link', row.zoom_link ?? none]);
+  if (row.campus !== 'windsor') {
+    out.push(['London room', row.london_room ?? none]);
+    out.push(['Expected attendees in London', row.attendees_london != null ? String(row.attendees_london) : none]);
+  }
+  if (row.campus !== 'london') {
+    out.push(['Windsor room', row.windsor_room ?? none]);
+    out.push(['Expected attendees in Windsor', row.attendees_windsor != null ? String(row.attendees_windsor) : none]);
+  }
+  out.push(['List on the student events calendar', yn(row.list_on_calendar)]);
+  if (row.list_on_calendar) out.push(['Public calendar description', row.public_description ?? none]);
+  out.push(['Private notes for the booking and calendar managers', row.private_notes ?? none]);
+  return out.map(([label, value]) => ({ label, value: String(value) }));
+}
+
+const escHtml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function fieldsText(fields: { label: string; value: string }[]): string {
+  return fields.map((x) => `${x.label}: ${x.value.replace(/\s*[\r\n]+\s*/g, ' / ')}`).join('\n');
+}
+
+function fieldsHtml(fields: { label: string; value: string }[]): string {
+  const rows = fields
+    .map((x) => `<tr><th style="text-align:left;vertical-align:top;padding:6px 12px 6px 0;color:#555;font-weight:600;width:38%">${escHtml(x.label)}</th><td style="padding:6px 0;vertical-align:top">${escHtml(x.value).replace(/\r?\n/g, '<br>')}</td></tr>`)
+    .join('');
+  return `<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;max-width:640px;font-size:15px;line-height:1.45">${rows}</table>`;
+}
+
+const wrapHtml = (body: string) =>
+  `<!doctype html><html><body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#1a1a2e;background:#fff">${body}<p style="margin-top:28px;color:#666;font-size:13px">Hippocratic Council, uwomeds.com</p></body></html>`;
+
+const button = (href: string, label: string, bg: string) =>
+  `<a href="${escHtml(href)}" style="display:inline-block;padding:12px 22px;margin:0 10px 10px 0;border-radius:8px;background:${bg};color:#fff;font-weight:700;text-decoration:none">${escHtml(label)}</a>`;
+
+/** The email Facilities Assistance gets for a new request: every entry, plus Approve and Decline
+ *  buttons. The buttons open the request's page at that choice; the choice is made there with one
+ *  more press (a POST), because Western's email scanner opens every link in an email. */
+export function staffEmail(f: BookingForm, row: BookingRow, who: { email: string; club: string | null }, link: string) {
+  const fields = bookingFields(f, row, who);
+  const when = formatLocal(f.starts_at);
+  const subject = `[Room booking] New request: ${row.event_title}, ${when} (${CAMPUS_LABEL[row.campus]})`.replace(/[\r\n]+/g, ' ');
+  const text = [
+    `A new room booking request is waiting for you.`,
+    '',
+    fieldsText(fields),
+    '',
+    `Approve: ${link}#confirm-h`,
+    `Decline: ${link}#decline-h`,
+  ].join('\n');
+  const html = wrapHtml(
+    `<h1 style="font-size:20px;margin:0 0 6px">New room booking request</h1>` +
+      `<p style="margin:0 0 18px;color:#444">${escHtml(row.event_title)}, ${escHtml(when)} (Toronto time)</p>` +
+      `<p style="margin:0 0 18px">${button(`${link}#confirm-h`, 'Approve', '#1e7a46')}${button(`${link}#decline-h`, 'Decline', '#b3261e')}</p>` +
+      fieldsHtml(fields) +
+      `<p style="margin-top:18px;color:#555;font-size:13px">Each button opens the request on uwomeds.com, where you confirm your choice with one more press. Book the room in Outlook before approving.</p>`,
+  );
+  return { subject, text, html };
+}
+
+/** The student's confirmation email: everything they sent. */
+export function confirmationEmail(f: BookingForm, row: BookingRow, who: { email: string; club: string | null }) {
+  const intro = `Thanks. We received your room booking request. Western's Facilities Assistance will approve or decline it, and you'll get an email either way.`;
+  const fields = bookingFields(f, row, who);
+  return {
+    subject: `We received your room booking request: ${row.event_title}`.replace(/[\r\n]+/g, ' '),
+    text: [intro, '', fieldsText(fields)].join('\n') + '\n\nHippocratic Council, uwomeds.com',
+    html: wrapHtml(`<p style="margin:0 0 18px">${escHtml(intro)}</p><h2 style="font-size:17px;margin:0 0 8px">Your request</h2>${fieldsHtml(fields)}`),
+  };
+}
+
+/** Plain-text version of the student's confirmation (kept for tests and callers that want text). */
+export function confirmationText(f: BookingForm, row: BookingRow, who: { email: string; club: string | null } = { email: '', club: null }): string {
+  return confirmationEmail(f, row, who).text;
 }
 
 export const CAMPUS_LABEL: Record<BookingCampus, string> = { london: 'London', windsor: 'Windsor', both: 'Both campuses' };
