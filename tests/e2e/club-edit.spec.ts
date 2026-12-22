@@ -153,12 +153,12 @@ test('every exec uses the board, and execs add and remove helpers', async ({ pag
   const people = page.getByRole('region', { name: 'Who can see this board' });
   await expect(people.getByRole('listitem').filter({ hasText: 'Sample President' })).toContainText('Edits the club page');
   await expect(people.getByText('Sample Treasurer')).toBeVisible();
-  await people.getByLabel(/Add a helper/).fill('someone@example.com');
-  await people.getByRole('button', { name: 'Add helper' }).click();
+  await people.getByLabel(/Add a member/).fill('someone@example.com');
+  await people.getByRole('button', { name: 'Add member' }).click();
   await expect(page.getByRole('alert')).toContainText('Use your Western email');
-  await page.getByRole('region', { name: 'Who can see this board' }).getByLabel(/Add a helper/).fill('Staff1@UWO.ca');
-  await page.getByRole('button', { name: 'Add helper' }).click();
-  await expect(page.getByRole('status')).toHaveText("Helper added. They'll find the board under My clubs when they sign in with that email.");
+  await page.getByRole('region', { name: 'Who can see this board' }).getByLabel(/Add a member/).fill('Staff1@UWO.ca');
+  await page.getByRole('button', { name: 'Add member' }).click();
+  await expect(page.getByRole('status')).toHaveText("Member added. They'll find the board under My clubs when they sign in with that email.");
   await expect(page.getByRole('region', { name: 'Who can see this board' }).getByText('staff1@uwo.ca')).toBeVisible();
   expect((await page.goto('/clubs/fake-surgery-club/edit/'))?.status()).toBe(403);
 
@@ -177,8 +177,8 @@ test('every exec uses the board, and execs add and remove helpers', async ({ pag
   await helper.goto('/clubs/fake-surgery-club/dashboard/');
   const helperPeople = helper.getByRole('region', { name: 'Who can see this board' });
   await expect(helperPeople.getByText('staff1@uwo.ca')).toBeVisible();
-  await expect(helperPeople.getByLabel(/Add a helper/)).toHaveCount(0);
-  await expect(helperPeople.getByRole('button', { name: /Remove the helper/ })).toHaveCount(0);
+  await expect(helperPeople.getByLabel(/Add a member/)).toHaveCount(0);
+  await expect(helperPeople.getByRole('button', { name: /Remove the member/ })).toHaveCount(0);
   expect((await helper.goto('/clubs/fake-surgery-club/edit/'))?.status()).toBe(403);
   expect((await helper.goto('/clubs/fake-peds-club/dashboard/'))?.status()).toBe(403);
 

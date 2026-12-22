@@ -8,7 +8,7 @@ Roles and role addresses only. Personal names, emails and phone numbers never go
 |---|---|---|
 | Council pages (home, members, documents, updates, sponsors) | Anyone | Page editors: usually the President and the Communications Director |
 | Club directory | Anyone | Each club's page: its primary contacts on the exec sheet. The club list: the Community Relations Director |
-| Club dashboard and task board | That club's execs, plus helpers they add | That club's execs |
+| Club dashboard and task board | That club's execs, plus members they add | That club's execs |
 | Club budgets | That club's execs | VP Finance |
 | New club proposals and transition reports | Students (proposals), club execs (reports) | Community Relations Director |
 | Room booking | Students | Western's Facilities Assistance, per campus |
