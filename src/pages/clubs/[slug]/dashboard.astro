@@ -1,0 +1,146 @@
+---
+// A club's year on one page (Noor's sketch, 2026-12-21): the timeline from the proposal form
+// in September to the transition report in May, each step with its owner, status and link.
+// Only the club's rostered execs and club admins get it; RLS checks again on every write.
+export const prerender = false;
+import Base from '../../../layouts/Base.astro';
+import BoardLinks from '../../../components/BoardLinks.astro';
+import {
+  DONE_MESSAGE,
+  dueState,
+  formatDue,
+  loadBoard,
+  reimbursementFormUrl,
+  STEPS,
+  stepLink,
+  todayISO,
+  transitionSentAt,
+  type Task,
+} from '../../../lib/club-board';
+import { openBoardPage } from '../../../lib/club-board-page';
+
+const page = await openBoardPage(Astro);
+if (page.state === 'response') return page.response;
+
+let board: Awaited<ReturnType<typeof loadBoard>> | null = null;
+let reimbursementUrl: string | null = null;
+let transitionAt: string | null = null;
+let loadFailed = false;
+if (page.state === 'ok') {
+  try {
+    [board, reimbursementUrl, transitionAt] = await Promise.all([
+      loadBoard(page.supabase, page.club.id, page.year),
+      reimbursementFormUrl(page.supabase),
+      transitionSentAt(page.supabase, page.club.id, page.year),
+    ]);
+  } catch (err) {
+    console.error(err);
+    loadFailed = true;
+    Astro.response.status = 503;
+  }
+}
+
+const today = todayISO();
+const stepTasks = new Map<string, Task>((board?.tasks ?? []).filter((t) => t.step).map((t) => [t.step as string, t]));
+const doneCount = STEPS.filter((s) => stepTasks.get(s.key)?.status === 'done').length;
+const open = (board?.tasks ?? []).filter((t) => t.status !== 'done');
+const overdue = open.filter((t) => dueState(t.due, t.status, today) === 'over').length;
+const soon = open.filter((t) => dueState(t.due, t.status, today) === 'soon').length;
+const ok = DONE_MESSAGE[Astro.url.searchParams.get('ok') ?? ''];
+const sentOn = transitionAt ? formatDue(transitionAt.slice(0, 10), today) : null;
+const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug : '';
+---
+{page.state === 'failed' || loadFailed ? (
+<Base title="Club dashboard unavailable">
+  <h1>This page couldn't load</h1>
+  <p role="alert">Please try again in a minute.</p>
+</Base>
+) : page.state === 'missing' ? (
+<Base title="Club not found">
+  <h1>Club not found</h1>
+  <p>There's no club at this address. Try the <a href="/clubs/">club directory</a>.</p>
+</Base>
+) : page.state === 'forbidden' ? (
+<Base title="Not your club">
+  <h1>This dashboard is for the club's execs</h1>
+  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't on {page.club.name}'s exec roster.</p>
+  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the exec spreadsheet.</p>
+  <p><a href={`/clubs/${slug}/`}>Back to {page.club.name}</a></p>
+</Base>
+) : page.state === 'ok' && board ? (
+<Base title={`${page.club.name} dashboard`}>
+  <p class="muted"><a href="/clubs/mine/">My clubs</a> / <a href={`/clubs/${slug}/`}>{page.club.name}</a> / Dashboard</p>
+  <h1>{page.club.name}</h1>
+  <p class="lead">Your club's {page.year} year, September to May. Tick each step off when it's done.</p>
+  {ok && <p class="flash" role="status">{ok}</p>}
+  {page.errors.length > 0 && (
+    <div id="form-errors" class="error-summary" role="alert" tabindex="-1">
+      <h2>That didn't save</h2>
+      <ul>{page.errors.map((e) => <li>{e}</li>)}</ul>
+    </div>
+  )}
+
+  <section aria-labelledby="timeline-h">
+    <h2 id="timeline-h">The club year <span class="cb-count">{doneCount} of {STEPS.length} done</span></h2>
+    <ol class="cb-timeline">
+      {STEPS.map((s) => {
+        const task = stepTasks.get(s.key);
+        const done = task?.status === 'done';
+        const link = stepLink(s.key, slug, reimbursementUrl);
+        const state = task ? dueState(task.due, task.status, today) : 'none';
+        return (
+          <li class:list={['cb-step', { done }]} id={`step-${s.key}`}>
+            <span class="cb-when">{s.when}</span>
+            <span class="cb-dot" aria-hidden="true"></span>
+            <div class="cb-step-body">
+              <h3>{s.title}</h3>
+              <p class="cb-meta">
+                <span>{task?.owner || s.owner}</span>
+                {task?.due && <span class:list={['cb-due', state]}>{state === 'over' ? 'Overdue, was due ' : 'Due '}{formatDue(task.due, today)}</span>}
+                {done ? <span class="cb-status done">Done</span> : task?.status === 'doing' ? <span class="cb-status doing">In progress</span> : null}
+              </p>
+              <p class="cb-about">{s.about}</p>
+              {s.key === 'transition' && sentOn && <p class="cb-about"><strong>Sent {sentOn}.</strong></p>}
+              {s.key === 'reimbursement' && !link && <p class="cb-about muted">The finance team's form link is coming soon.</p>}
+              <div class="cb-actions">
+                {link && (link.external
+                  ? <a class="button small secondary" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
+                  : <a class="button small secondary" href={link.href}>{link.label}</a>)}
+                {task?.linkUrl && <a class="button small secondary" href={task.linkUrl} target="_blank" rel="noopener noreferrer">Your link</a>}
+                {task && (
+                  <form method="post" class="inline-form">
+                    <input type="hidden" name="action" value="status" />
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="return" value={`step-${s.key}`} />
+                    <input type="hidden" name="status" value={done ? 'todo' : 'done'} />
+                    <button type="submit" class:list={['cb-tick', { done }]} aria-pressed={done ? 'true' : 'false'} aria-label={done ? `${s.title}: mark not done` : `${s.title}: mark done`}>
+                      <span class="cb-box" aria-hidden="true"></span>{done ? 'Done' : 'Mark done'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  </section>
+
+  <section class="cb-board-card panel" aria-labelledby="board-h">
+    <h2 id="board-h">Task board</h2>
+    <p>{open.length} open {open.length === 1 ? 'task' : 'tasks'}{overdue > 0 && <>, <strong class="cb-due over">{overdue} overdue</strong></>}{soon > 0 && <>, {soon} due this week</>}. Add your own tasks, owners and due dates, like the OSM board.</p>
+    <p><a class="button" href={`/clubs/${slug}/tasks/`}>Open the task board</a></p>
+  </section>
+
+  <BoardLinks links={board.links} />
+
+  <section class="panel" aria-labelledby="questions-h">
+    <h2 id="questions-h">Questions?</h2>
+    <p>Ask the Community Relations Directors, your council point of contact for {page.year}. They're listed on the <a href="/council/">council page</a>.</p>
+  </section>
+</Base>
+) : null}
+
+<script>
+  document.getElementById('form-errors')?.focus();
+</script>

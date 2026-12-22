@@ -1,0 +1,56 @@
+---
+// A club's own shortcuts (Google Drive folder and so on) with "Add" buttons for the empty
+// slots, on the club dashboard and task board. Forms post back to the page they're on.
+import { LINK_SLOTS, MAX_BOARD_LINKS, type BoardLink } from '../lib/club-board';
+
+interface Props {
+  links: BoardLink[];
+}
+const { links } = Astro.props;
+const taken = new Set(links.map((l) => l.label.toLowerCase()));
+const empty = LINK_SLOTS.filter((s) => !taken.has(s.label.toLowerCase()));
+const full = links.length >= MAX_BOARD_LINKS;
+---
+<section class="cb-links" aria-labelledby="cb-links-h">
+  <h2 id="cb-links-h">Club links</h2>
+  {links.length > 0 ? (
+    <ul class="cb-link-list">
+      {links.map((l) => (
+        <li>
+          <a class="button small" href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a>
+          <form method="post" class="inline-form">
+            <input type="hidden" name="action" value="link-remove" />
+            <input type="hidden" name="id" value={l.id} />
+            <button type="submit" class="cb-remove" aria-label={`Remove the link ${l.label}`} title="Remove">Remove</button>
+          </form>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="muted">Keep your club's shared folders and documents one click away. Only your execs and the Community Relations Directors see these.</p>
+  )}
+  {!full && (
+    <div class="cb-slots">
+      {empty.map((slot) => (
+        <details class="cb-slot">
+          <summary>Add your {slot.phrase}</summary>
+          <form method="post" class="cb-link-form">
+            <input type="hidden" name="action" value="link-add" />
+            <input type="hidden" name="label" value={slot.label} />
+            <label>Link to your {slot.phrase}<input type="url" name="url" required placeholder="https://" /></label>
+            <button type="submit" class="button small">Add</button>
+          </form>
+        </details>
+      ))}
+      <details class="cb-slot">
+        <summary>Add another link</summary>
+        <form method="post" class="cb-link-form">
+          <input type="hidden" name="action" value="link-add" />
+          <label>Name<input type="text" name="label" required maxlength="80" placeholder="Sponsorship tracker" /></label>
+          <label>Link<input type="url" name="url" required placeholder="https://" /></label>
+          <button type="submit" class="button small">Add</button>
+        </form>
+      </details>
+    </div>
+  )}
+</section>
