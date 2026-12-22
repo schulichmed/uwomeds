@@ -18,6 +18,26 @@ async function mails(to: string, subject: string): Promise<Found> {
   return { count: list.messages_count ?? 0, texts };
 }
 
+/** Staff emails to `to` about one booking: they link to /admin/bookings/<id>/, so other tests'
+ *  requests to the same shared address, sent in parallel, are not counted. */
+async function aboutBooking(to: string, id: string): Promise<Found> {
+  const q = `to:"${to}" subject:"${STAFF_SUBJECT}" "${id}"`;
+  const list = (await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(q)}`)).json()) as { messages?: { ID: string }[] };
+  const texts: string[] = [];
+  for (const m of list.messages ?? []) texts.push(((await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string }).Text);
+  const mine = texts.filter((t) => t.includes(`/admin/bookings/${id}/`));
+  return { count: mine.length, texts: mine };
+}
+
+async function waitForBooking(to: string, id: string): Promise<Found> {
+  for (let i = 0; i < 40; i++) {
+    const found = await aboutBooking(to, id);
+    if (found.count >= 1) return found;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`expected an email to ${to} about booking ${id}`);
+}
+
 async function waitFor(to: string, subject: string, count: number): Promise<Found> {
   for (let i = 0; i < 40; i++) {
     const found = await mails(to, subject);
@@ -79,11 +99,6 @@ test('a London booking emails Facilities Assistance a link and the student their
 test('a both-campus reschedule emails each address once', async ({ page }) => {
   const student = fresh();
   const title = `Fake moved talk ${Date.now()}`;
-  const before = {
-    london: (await mails('london.facilities@uwo.ca', STAFF_SUBJECT)).count,
-    windsor: (await mails('windsor.facilities@uwo.ca', STAFF_SUBJECT)).count,
-    shared: (await mails('shared.facilities@uwo.ca', STAFF_SUBJECT)).count,
-  };
   await signInAs(page, student);
   await page.goto('/room-booking/');
   await page.getByLabel('Reschedule', { exact: true }).check();
@@ -99,13 +114,18 @@ test('a both-campus reschedule emails each address once', async ({ page }) => {
   await page.getByLabel('Original booking date').fill('2027-03-07');
   await page.getByRole('button', { name: 'Send booking request' }).click();
   await expect(page).toHaveURL(/\/room-booking\/thanks\/\?id=/);
+  const id = new URL(page.url()).searchParams.get('id')!;
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
 
-  const shared = await waitFor('shared.facilities@uwo.ca', STAFF_SUBJECT, before.shared + 1);
+  // Each address gets exactly one email about this booking, the shared one included.
+  const shared = await waitForBooking('shared.facilities@uwo.ca', id);
   expect(shared.texts[0]).not.toContain(title);
-  await waitFor('london.facilities@uwo.ca', STAFF_SUBJECT, before.london + 1);
-  await waitFor('windsor.facilities@uwo.ca', STAFF_SUBJECT, before.windsor + 1);
+  await waitForBooking('london.facilities@uwo.ca', id);
+  await waitForBooking('windsor.facilities@uwo.ca', id);
   await new Promise((r) => setTimeout(r, 1000));
-  expect((await mails('shared.facilities@uwo.ca', STAFF_SUBJECT)).count).toBe(before.shared + 1);
+  for (const to of ['shared.facilities@uwo.ca', 'london.facilities@uwo.ca', 'windsor.facilities@uwo.ca']) {
+    expect((await aboutBooking(to, id)).count, to).toBe(1);
+  }
 
   const mine = await waitFor(student, 'We received your room booking request', 1);
   expect(mine.texts[0]).toContain('Original booking: 2027-03-07');
