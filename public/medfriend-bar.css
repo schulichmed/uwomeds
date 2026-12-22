@@ -1,18 +1,143 @@
-/* The uwomeds.com bar added to the top of every MedFriend page (scripts/prepare-medfriend.mjs). */
+/*
+ * The uwomeds.com bar added to the top of every MedFriend page (scripts/prepare-medfriend.mjs).
+ * It copies the site header (src/components/Header.astro, src/styles/global.css): white, logo
+ * left, the section menus with their swatches, Links, Contact and the search icon. Every rule
+ * is scoped to .uwomeds-bar and sets its own values, so MedFriend's styles cannot reach in and
+ * these cannot reach out.
+ */
 .uwomeds-bar {
+  --ub-n1: #f7f5fb;
+  --ub-n3: #dcd6e6;
+  --ub-n4: #8a8199;
+  --ub-n6: #453e52;
+  --ub-n7: #241d31;
+  --ub-purple: #582c83;
+  --ub-sec: #582c83;
+  --ub-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  z-index: 1000;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 20px;
-  padding: 8px 16px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 14px max(24px, calc((100% - 1200px) / 2));
   background: #fff;
-  border-bottom: 3px solid #582c83;
-  font: 500 15px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  position: relative;
-  z-index: 1000;
+  color: var(--ub-n6);
+  border-bottom: 1px solid var(--ub-n3);
+  font: 400 1.0625rem/1.55 'Archivo', 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-stretch: 100%;
+  letter-spacing: normal;
+  text-align: left;
 }
-.uwomeds-bar-home img { display: block; height: 32px; width: auto; }
-.uwomeds-bar ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
-.uwomeds-bar a { color: #2b2135; text-decoration: none; }
-.uwomeds-bar a:hover, .uwomeds-bar a:focus-visible { color: #582c83; text-decoration: underline; }
-.uwomeds-bar a[aria-current='page'] { color: #582c83; font-weight: 700; }
+.uwomeds-bar *,
+.uwomeds-bar *::before,
+.uwomeds-bar *::after { box-sizing: border-box; }
+.uwomeds-bar [data-section='council'] { --ub-sec: #582c83; }
+.uwomeds-bar [data-section='resources'] { --ub-sec: #0f6b5c; }
+.uwomeds-bar [data-section='involvement'] { --ub-sec: #e2a72e; }
+.uwomeds-bar [data-section='medfriend'] { --ub-sec: #c2412d; }
+
+.uwomeds-bar-home { display: flex; align-items: center; margin-right: auto; border-radius: 4px; }
+.uwomeds-bar-home img { display: block; width: 148px; height: auto; }
+
+.uwomeds-bar-toggle {
+  display: none;
+  min-height: 44px;
+  padding: 9px 16px;
+  font: inherit;
+  font-weight: 650;
+  color: var(--ub-n7);
+  background: #fff;
+  border: 1.5px solid var(--ub-n4);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.uwomeds-bar-toggle:hover { color: var(--ub-purple); border-color: var(--ub-purple); }
+
+.uwomeds-bar-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; flex: 1 1 0; min-width: 0; gap: 4px 8px; }
+.uwomeds-bar-menu { list-style: none; display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; }
+.uwomeds-bar-menu > li { position: relative; margin: 0; padding: 0; max-width: none; }
+.uwomeds-bar-menu details { margin: 0; padding: 0; border: 0; }
+.uwomeds-bar-menu summary,
+.uwomeds-bar-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 550;
+  color: var(--ub-n7);
+  text-decoration: none;
+  background: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.uwomeds-bar-menu summary { list-style: none; }
+.uwomeds-bar-menu summary::-webkit-details-marker { display: none; }
+.uwomeds-bar-menu summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.6;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.25s var(--ub-ease);
+}
+.uwomeds-bar-menu details[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+.uwomeds-bar-menu summary:hover,
+.uwomeds-bar-top:hover,
+.uwomeds-bar-menu details[open] > summary { background: var(--ub-n1); color: var(--ub-purple); }
+.uwomeds-bar-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--ub-sec); }
+.uwomeds-bar-menu > li[data-current] > .uwomeds-bar-top { box-shadow: inset 0 -3px 0 var(--ub-sec); border-radius: 8px 8px 0 0; }
+
+.uwomeds-bar-sub {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  min-width: 260px;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: #fff;
+  border: 1px solid var(--ub-n3);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(36, 29, 49, 0.06), 0 8px 24px -14px rgba(46, 23, 71, 0.35);
+}
+.uwomeds-bar-sub li { margin: 0; padding: 0; }
+.uwomeds-bar-sub a { display: block; padding: 9px 12px; border-radius: 6px; color: var(--ub-n7); text-decoration: none; font-weight: 400; }
+.uwomeds-bar-sub a:hover { background: var(--ub-n1); color: var(--ub-purple); }
+
+.uwomeds-bar-search { display: grid; place-items: center; width: 44px; height: 44px; color: var(--ub-n6); border-radius: 8px; }
+.uwomeds-bar-search:hover { color: var(--ub-purple); background: var(--ub-n1); }
+
+.uwomeds-bar a:focus-visible,
+.uwomeds-bar summary:focus-visible,
+.uwomeds-bar button:focus-visible { outline: 3px solid var(--ub-purple); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .uwomeds-bar { padding-left: 16px; padding-right: 16px; }
+}
+
+/* Phones and narrow tablets: a Menu button opens the list, as on the site. */
+@media (max-width: 900px) {
+  .uwomeds-bar-nav { flex: none; flex-direction: column; align-items: stretch; width: 100%; padding-top: 8px; border-top: 1px solid #efecf5; }
+  .uwomeds-bar.js .uwomeds-bar-toggle { display: inline-block; }
+  .uwomeds-bar.js .uwomeds-bar-nav { display: none; }
+  .uwomeds-bar.js .uwomeds-bar-nav.open { display: flex; }
+  .uwomeds-bar-menu { flex-direction: column; }
+  .uwomeds-bar-menu > li[data-current] > .uwomeds-bar-top { box-shadow: inset 4px 0 0 var(--ub-sec); border-radius: 0 8px 8px 0; }
+  .uwomeds-bar-sub { position: static; margin: 0 0 6px 30px; padding: 4px; background: var(--ub-n1); border: 0; border-radius: 0; box-shadow: none; }
+  .uwomeds-bar-search { width: auto; justify-content: start; padding: 0 12px; }
+}
+
+@media print {
+  .uwomeds-bar { display: none; }
+}
