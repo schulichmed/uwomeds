@@ -64,11 +64,13 @@ if (Astro.request.method === 'POST' && ready) {
   }
   Astro.response.status = 400;
 }
+const ACADEMIC_CONTACT = 'hippo.academic@uwo.ca';
 ---
-<Base title="Submit a research opportunity">
-  <PageHead title="Submit a research opportunity" lead="Looking for Schulich medical students to take part in a study? Tell us about it." />
+<Base title="Request for Research Participants Form">
+  <PageHead title="Request for Research Participants Form" lead="Recruiting Schulich medical students for your study? Fill out this form. Active requests are listed on the council website, so students find every study in one place instead of in separate emails." />
+  <p>Questions? Email the VP Academic at <a href={`mailto:${ACADEMIC_CONTACT}`}>{ACADEMIC_CONTACT}</a>.</p>
   {!ready ? (
-    <p class="notice">The form isn't switched on yet. Email the council at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+    <p class="notice">The form isn't switched on yet. Email your request to the VP Academic at <a href={`mailto:${ACADEMIC_CONTACT}`}>{ACADEMIC_CONTACT}</a>.</p>
   ) : (
     <form method="post" class="stack" novalidate>
       <p class="notice">Once the VP Academic approves it, your study is listed publicly on <a href="/academic/">Academic Resources</a>, <strong>including the contact name and email you give</strong>, until the day after its deadline.</p>
