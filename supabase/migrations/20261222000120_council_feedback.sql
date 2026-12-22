@@ -6,6 +6,12 @@ update public.content_items
 set data = data || jsonb_build_object('name', 'Arashprit Sidhu', 'photo_path', '/images/council/arashprit-sidhu.webp')
 where collection = 'council' and lower(btrim(data->>'name')) = 'aarashprit sidhu';
 
+-- Noor's own photo (her choice, from the CMWIM team page).
+update public.content_items
+set data = data || jsonb_build_object('photo_path', '/images/council/noor-simsam.webp')
+where collection = 'council' and lower(btrim(data->>'name')) = 'noor simsam'
+  and coalesce(data->>'photo_path', '') = '';
+
 insert into public.content_items (collection, slug, data, position)
 select 'council', n.slug, jsonb_build_object('name', n.name, 'role', n.role),
        coalesce((select max(position) from public.content_items where collection = 'council'), 0) + n.ord
