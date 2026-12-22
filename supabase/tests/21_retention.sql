@@ -21,10 +21,12 @@ end $$;
 create function pg_temp.booking(ends timestamptz, original uuid default null) returns uuid language plpgsql as $$
 declare i uuid := gen_random_uuid();
 begin
-  insert into public.bookings (id, user_id, requester_name, requester_email, request_type, original_booking_id, event_title,
+  insert into public.bookings (id, user_id, requester_name, requester_email, request_type, original_booking_id, original_date, event_title,
     starts_at, ends_at, event_type, campus, status)
   values (i, (select id from ids where name = 'pgtap.keepbooker@meds.uwo.ca'), 'Sample Booker', 'pgtap.keepbooker@meds.uwo.ca',
-    case when original is null then 'new' else 'reschedule' end, original, 'Fake event', ends - interval '1 hour', ends, 'in_person', 'london', 'confirmed');
+    case when original is null then 'new' else 'reschedule' end, original,
+    case when original is null then null else (ends - interval '7 days')::date end,
+    'Fake event', ends - interval '1 hour', ends, 'in_person', 'london', 'confirmed');
   return i;
 end $$;
 
