@@ -18,6 +18,7 @@ import {
   type Task,
 } from '../../../lib/club-board';
 import { openBoardPage } from '../../../lib/club-board-page';
+import { budgetStatusLine, clubBudgetStatus } from '../../../lib/budget-admin';
 
 const page = await openBoardPage(Astro);
 if (page.state === 'response') return page.response;
@@ -25,13 +26,15 @@ if (page.state === 'response') return page.response;
 let board: Awaited<ReturnType<typeof loadBoard>> | null = null;
 let reimbursementUrl: string | null = null;
 let transitionAt: string | null = null;
+let budget: Awaited<ReturnType<typeof clubBudgetStatus>> = null;
 let loadFailed = false;
 if (page.state === 'ok') {
   try {
-    [board, reimbursementUrl, transitionAt] = await Promise.all([
+    [board, reimbursementUrl, transitionAt, budget] = await Promise.all([
       loadBoard(page.supabase, page.club.id, page.year),
       reimbursementFormUrl(page.supabase),
       transitionSentAt(page.supabase, page.club.id, page.year),
+      clubBudgetStatus(page.supabase, page.club.id, page.year),
     ]);
   } catch (err) {
     console.error(err);
@@ -48,6 +51,7 @@ const overdue = open.filter((t) => dueState(t.due, t.status, today) === 'over').
 const soon = open.filter((t) => dueState(t.due, t.status, today) === 'soon').length;
 const ok = DONE_MESSAGE[Astro.url.searchParams.get('ok') ?? ''];
 const sentOn = transitionAt ? formatDue(transitionAt.slice(0, 10), today) : null;
+const budgetLine = budgetStatusLine(budget, today);
 const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug : '';
 ---
 {page.state === 'failed' || loadFailed ? (
@@ -100,6 +104,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
                 {done ? <span class="cb-status done">Done</span> : task?.status === 'doing' ? <span class="cb-status doing">In progress</span> : null}
               </p>
               <p class="cb-about">{s.about}</p>
+              {s.key === 'budget' && budgetLine && <p class="cb-about" data-testid="budget-status"><strong>{budgetLine}.</strong></p>}
               {s.key === 'transition' && sentOn && <p class="cb-about"><strong>Sent {sentOn}.</strong></p>}
               {s.key === 'reimbursement' && !link && <p class="cb-about muted">The finance team's form link is coming soon.</p>}
               <div class="cb-actions">
