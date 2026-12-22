@@ -10,7 +10,7 @@ Do this with the outgoing IT Director in April or May, before exams.
 
 **3. Reset the clubs.** Get the new year's exec spreadsheet from the Community Relations Director and upload it ([onboard club execs](onboard-club-execs.md)). Uploading replaces last year's editors.
 
-**4. Review roles.** On `/admin/people/`, admin and page editor roles end at handover. Give them to the new council members who need them (page editors: usually the President and the Communications Director; booking admin as needed). Remove outside approved emails nobody needs.
+**4. Review roles.** On `/admin/people/`, every role ends at handover. Take them off last year's council and give them to the new holders: page editor (usually the President and the Communications Director), community admin (Community Relations Director), research editor (VP Academic), finance (VP Finance), elections (the President, and the CRO if there is one), and booking admin for Facilities Assistance as needed. Then update the lists on `/admin/recipients/` to match. [People and roles](../contacts/people-and-roles.md) shows who manages what. Remove outside approved emails nobody needs.
 
 **5. Check the reminders.** Read `docs/overview/renewals.yml`; add anything new.
 

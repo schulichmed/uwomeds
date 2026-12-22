@@ -9,7 +9,7 @@ This is the handbook for uwomeds.com, the Schulich Hippocratic Council website. 
 
 ## Your first week
 1. Read [the annual handover](runbooks/annual-handover.md) with the outgoing IT Director, and move every account in [accounts](overview/accounts.md) to you.
-2. Check who has admin and page editor roles on `/admin/people/`.
+2. Check who has each role on `/admin/people/`. [People and roles](contacts/people-and-roles.md) shows who manages each part of the site.
 3. Upload this year's club exec spreadsheet: [onboard club execs](runbooks/onboard-club-execs.md).
 4. Read [the stack, service by service](overview/stack.md): what each service is for and what you do with it at handover.
 5. Skim [how the site fits together](overview/architecture.md).
@@ -28,7 +28,7 @@ This is the handbook for uwomeds.com, the Schulich Hippocratic Council website. 
 ## Where things are
 - **Code:** this repository. `build` is the working branch; `main` is the live site once the switch-over is done.
 - **Decisions:** [decision log](log/decisions/2026-10-25-wayfinder-map.md) and the [2026-27 log](log/2026-27.md).
-- **People:** [roles and role emails](contacts/people-and-roles.md). Personal details never go in this repository.
+- **People:** [who manages what, site roles and role emails](contacts/people-and-roles.md). Personal details never go in this repository.
 - **The old WordPress site:** [archive notes](archive/wordpress-era.md).
 
 ## Claude is optional
