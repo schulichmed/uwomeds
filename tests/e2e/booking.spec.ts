@@ -86,7 +86,8 @@ test('a London booking emails Facilities Assistance a link and the student their
   const staff = await waitFor('london.facilities@uwo.ca', STAFF_SUBJECT, londonBefore + 1);
   expect(staff.count).toBe(londonBefore + 1);
   expect(staff.texts[0]).toContain('/admin/bookings/');
-  expect(staff.texts[0]).not.toContain(title);
+  expect(staff.texts[0]).toContain(title);
+  expect(staff.texts[0]).toContain('Approve: ');
   expect((await mails('windsor.facilities@uwo.ca', STAFF_SUBJECT)).count).toBe(windsorBefore);
 
   const mine = await waitFor('student1@meds.uwo.ca', 'We received your room booking request', 1);
@@ -119,7 +120,7 @@ test('a both-campus reschedule emails each address once', async ({ page }) => {
 
   // Each address gets exactly one email about this booking, the shared one included.
   const shared = await waitForBooking('shared.facilities@uwo.ca', id);
-  expect(shared.texts[0]).not.toContain(title);
+  expect(shared.texts[0]).toContain(title);
   await waitForBooking('london.facilities@uwo.ca', id);
   await waitForBooking('windsor.facilities@uwo.ca', id);
   await new Promise((r) => setTimeout(r, 1000));
@@ -128,5 +129,5 @@ test('a both-campus reschedule emails each address once', async ({ page }) => {
   }
 
   const mine = await waitFor(student, 'We received your room booking request', 1);
-  expect(mine.texts[0]).toContain('Original booking: 2027-03-07');
+  expect(mine.texts[0]).toContain('Original booking date: 2027-03-07');
 });

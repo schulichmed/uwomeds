@@ -646,3 +646,4 @@ audio { max-width: 100%; }
 .export-list .tile .button { margin-top: 4px; }
 label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 450; }
 label.check input { margin-top: 3px; flex: none; }
+h2:target { background: #fff4c2; border-radius: 6px; padding: 4px 8px; scroll-margin-top: 80px; }

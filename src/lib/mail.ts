@@ -1,5 +1,5 @@
 /** Site emails (plan Task 8), sent through Brevo's API from noreply@uwomeds.com, the only
- *  domain authenticated in Brevo. Staff notices are link-only; callers decide the text.
+ *  domain authenticated in Brevo. Most staff notices are link-only; booking requests carry every entry (Noor, 2026-12-22).
  *
  *  MAIL_MODE:
  *  - unset: Brevo, when BREVO_API_KEY is set; without the key, log and send nothing.
