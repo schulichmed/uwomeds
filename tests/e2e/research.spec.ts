@@ -64,7 +64,18 @@ test('the research editor approves; the card shows in full; the private link wit
   await expect(card(visitor)).toContainText(`End ${stamp}.`);
   await expect(card(visitor)).toContainText('A $20 gift card');
   await visitor.goto('/academic/?campus=windsor');
-  await expect(card(visitor)).toHaveCount(0);
+  await expect(card(visitor)).toBeHidden();
+
+  // Search: ?q= on the server (contact name, any case), and instantly as you type.
+  await visitor.goto('/academic/?q=SAMPLE%20researcher');
+  await expect(card(visitor)).toBeVisible();
+  await visitor.goto(`/academic/?q=nothing-${stamp}`);
+  await expect(card(visitor)).toBeHidden();
+  await expect(visitor.getByText('No studies match these filters.')).toBeVisible();
+  await visitor.getByLabel('Search studies').fill(`end ${stamp}`);
+  await expect(card(visitor)).toBeVisible();
+  await visitor.getByLabel('Search studies').fill(`nothing-${stamp}`);
+  await expect(card(visitor)).toBeHidden();
 
   await waitFor(async () => (await mailCount(CONTACT)) > 1);
   const link = /https?:\/\/\S+\/research\/manage\/\?t=[A-Za-z0-9_-]+/.exec(await latestText(CONTACT))?.[0] ?? '';
@@ -73,6 +84,18 @@ test('the research editor approves; the card shows in full; the private link wit
   await expect(visitor.getByText('Listed on Academic Resources')).toBeVisible();
   await visitor.getByRole('button', { name: 'Withdraw this listing' }).click();
   await expect(visitor.getByRole('status')).toContainText('Withdrawn');
+  await visitor.goto('/academic/');
+  await expect(card(visitor)).toHaveCount(0);
+
+  // The research editor puts it back up from "Taken down or withdrawn", then takes it down.
+  await page.goto('/admin/research/');
+  await page.getByRole('button', { name: `Put back up ${TITLE}` }).click();
+  await expect(page.getByRole('status')).toContainText('Put back up');
+  await visitor.goto('/academic/');
+  await expect(card(visitor)).toBeVisible();
+  await page.getByRole('button', { name: `Take down ${TITLE}` }).click();
+  await expect(page.getByRole('status')).toContainText('Taken down');
+  await expect(page.getByRole('button', { name: `Put back up ${TITLE}` })).toBeVisible();
   await visitor.goto('/academic/');
   await expect(card(visitor)).toHaveCount(0);
   await visitor.close();

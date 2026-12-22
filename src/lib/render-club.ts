@@ -50,8 +50,21 @@ export interface ClubPageOptions {
   instagramEmbed: boolean;
 }
 
-/** One icon link per club link, and an Instagram profile card. Nothing loads from Instagram
- *  until "Show recent Instagram posts" is pressed (src/pages/clubs/[slug]/index.astro). */
+/** An Instagram profile card. With `embed` (site_settings.instagram_embed_enabled), the
+ *  account's recent posts load with the page (Noor, 2026-12-22), full width so they are
+ *  readable. Used on club pages and the home page. */
+export function instagramCardHtml(handle: string, embed: boolean): string {
+  const panel = embed
+    ? `<div id="ig-panel" class="ig-panel"><iframe src="https://www.instagram.com/${esc(handle)}/embed/" title="${esc(`Recent Instagram posts from @${handle}`)}" loading="lazy"></iframe></div>`
+    : '';
+  return `<div class="ig-card${panel ? ' ig-card-wide' : ''}">
+  <div class="ig-head">${networkIcon('instagram')}<div><strong>@${esc(handle)}</strong><br><a href="https://www.instagram.com/${esc(handle)}/" rel="noopener">Open on Instagram</a></div></div>
+  ${panel}
+</div>`;
+}
+
+/** One icon link per club link, and an Instagram profile card that shows recent posts when
+ *  the embed is switched on. */
 function socialsHtml(club: Club, opts: ClubPageOptions): string {
   const links = club.links.filter(Boolean);
   if (!links.length) {
@@ -66,16 +79,7 @@ function socialsHtml(club: Club, opts: ClubPageOptions): string {
     })
     .join('');
   const handle = links.map(instagramHandle).find((h): h is string => !!h);
-  // Recent posts load with the page (Noor, 2026-12-22), wide enough to read them.
-  const embed = opts.instagramEmbed && handle
-    ? `<div id="ig-panel" class="ig-panel"><iframe src="https://www.instagram.com/${esc(handle)}/embed/" title="${esc(`Recent Instagram posts from @${handle}`)}" loading="lazy"></iframe></div>`
-    : '';
-  const card = handle
-    ? `<div class="ig-card${embed ? ' ig-card-wide' : ''}">
-  <div class="ig-head">${networkIcon('instagram')}<div><strong>@${esc(handle)}</strong><br><a href="https://www.instagram.com/${esc(handle)}/" rel="noopener">Open on Instagram</a></div></div>
-  ${embed}
-</div>`
-    : '';
+  const card = handle ? instagramCardHtml(handle, opts.instagramEmbed) : '';
   return `<section class="club-socials" aria-labelledby="socials-h"><h2 id="socials-h">Find us online</h2><ul class="social-list">${icons}</ul>${card}</section>`;
 }
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test('headers on static and server pages', async ({ request }) => {
-  for (const path of ['/', '/login/']) {
+  for (const path of ['/documents/', '/', '/login/']) {
     const res = await request.get(path);
     const h = res.headers();
     expect(h['content-security-policy'], path).toContain("frame-ancestors 'none'");
@@ -44,13 +44,14 @@ test('no CSP violations', async ({ page }) => {
   page.on('console', (msg) => {
     if (/Content Security Policy|Content-Security-Policy/i.test(msg.text())) violations.push(`${page.url()}: ${msg.text()}`);
   });
+  // Instagram itself is stubbed (the home page and club pages embed it): the test is about
+  // this site's policy, not Instagram's page.
+  await page.route('https://www.instagram.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
   for (const path of PAGES) {
     await page.goto(path);
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => page.waitForTimeout(2_000));
   }
   // A club page showing its recent Instagram posts.
-  // Instagram itself is stubbed: the test is about this site's policy, not Instagram's page.
-  await page.route('https://www.instagram.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>stub</p>' }));
   await page.goto('/clubs/');
   const clubLinks = await page.locator('.club-card h2 a').evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).getAttribute('href')));
   for (const href of clubLinks) {

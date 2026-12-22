@@ -33,12 +33,12 @@ describe('parseResearch', () => {
 });
 
 describe('visibleStudies', () => {
-  const s = (title: string, o: Partial<{ status: string; deadline: string | null; participation: string; campuses: string[]; compensated: boolean }>) =>
-    ({ title, status: 'approved', deadline: null, participation: 'online', campuses: [], compensated: false, ...o }) as never;
+  const s = (title: string, o: Partial<{ status: string; deadline: string | null; participation: string; campuses: string[]; compensated: boolean; description: string; contact_name: string; additional_info: string | null }>) =>
+    ({ title, status: 'approved', deadline: null, participation: 'online', campuses: [], compensated: false, description: 'A study.', contact_name: 'Sample Researcher', additional_info: null, ...o }) as never;
   const rows = [
-    s('No deadline', {}),
-    s('Later', { deadline: '2027-03-01', participation: 'in_person', campuses: ['london'], compensated: true }),
-    s('Soon', { deadline: '2027-01-20', participation: 'both', campuses: ['windsor'] }),
+    s('No deadline', { additional_info: 'Parking is validated at University Hospital.' }),
+    s('Later', { deadline: '2027-03-01', participation: 'in_person', campuses: ['london'], compensated: true, description: 'An MRI study of SLEEP and memory.' }),
+    s('Soon', { deadline: '2027-01-20', participation: 'both', campuses: ['windsor'], contact_name: 'Dr. Fake Cardiologist' }),
     s('Expired', { deadline: '2027-01-14' }),
     s('Pending', { status: 'pending' }),
   ];
@@ -51,9 +51,21 @@ describe('visibleStudies', () => {
     expect(titles(visibleStudies(rows, { mode: 'online' }, TODAY))).toEqual(['Soon', 'No deadline']);
     expect(titles(visibleStudies(rows, { paid: true }, TODAY))).toEqual(['Later']);
   });
+  it('searches title, description, contact name and additional info, ignoring case', () => {
+    expect(titles(visibleStudies(rows, { q: 'later' }, TODAY))).toEqual(['Later']);
+    expect(titles(visibleStudies(rows, { q: 'sleep' }, TODAY))).toEqual(['Later']);
+    expect(titles(visibleStudies(rows, { q: 'cardiologist' }, TODAY))).toEqual(['Soon']);
+    expect(titles(visibleStudies(rows, { q: 'parking' }, TODAY))).toEqual(['No deadline']);
+    expect(titles(visibleStudies(rows, { q: 'a study' }, TODAY))).toEqual(['Soon', 'No deadline']);
+    expect(titles(visibleStudies(rows, { q: 'nothing like this' }, TODAY))).toEqual([]);
+    expect(titles(visibleStudies(rows, { q: 'sleep', campus: 'windsor' }, TODAY))).toEqual([]);
+  });
   it('reads filters from the address', () => {
-    expect(readFilters(new URLSearchParams('campus=london&mode=online&paid=1'))).toEqual({ campus: 'london', mode: 'online', paid: true });
-    expect(readFilters(new URLSearchParams('campus=mars'))).toEqual({ campus: undefined, mode: undefined, paid: undefined });
+    expect(readFilters(new URLSearchParams('campus=london&mode=online&paid=1'))).toStrictEqual({ campus: 'london', mode: 'online', paid: true, q: undefined });
+    expect(readFilters(new URLSearchParams('campus=mars'))).toStrictEqual({ campus: undefined, mode: undefined, paid: undefined, q: undefined });
+    expect(readFilters(new URLSearchParams('q=%20%20MRI%20Study%20')).q).toBe('mri study');
+    expect(readFilters(new URLSearchParams('q=%20%20')).q).toBeUndefined();
+    expect(readFilters(new URLSearchParams(`q=${'x'.repeat(300)}`)).q).toHaveLength(100);
   });
 });
 
