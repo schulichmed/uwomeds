@@ -43,7 +43,7 @@ select set_config('request.jwt.claims', '{"role":"anon"}', true);
 select is_empty($$select 1 from public.elections where title = 'Draft election'$$, 'a draft election is not public');
 select is_empty($$select 1 from public.election_positions where title = 'Draft role'$$, 'a draft election''s positions are not public');
 select isnt_empty($$select 1 from public.elections where title = 'Open election'$$, 'a published election is public');
-select is_empty($$select 1 from public.election_nominations$$, 'nominations are not readable directly');
+select throws_ok($$select 1 from public.election_nominations$$, '42501', null, 'signed out, nominations are not readable directly');
 select throws_ok($$select public.election_nominate('a0000000-0000-4000-8000-000000000002', 'Anon')$$, '42501', null, 'signed out, nobody nominates');
 select is((select count(*)::int from public.election_candidates('e0000000-0000-4000-8000-000000000003')), 1, 'after the deadline, candidates are public');
 select is((select platform from public.election_candidates('e0000000-0000-4000-8000-000000000003')), 'My platform.', 'with their platform');
