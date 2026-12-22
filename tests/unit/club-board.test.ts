@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   academicYear,
   checkBoardLink,
+  checkHelperEmail,
+  MAX_HELPERS,
   checkTask,
   dueState,
   formatDue,
@@ -88,5 +90,26 @@ describe('sortTasks', () => {
   it('orders by due date, undated last, then timeline order', () => {
     const sorted = sortTasks([t('Undated', null), t('Booking', null, 'booking'), t('Later', '2027-02-01'), t('Budget', '2026-10-31', 'budget'), t('Page', '2026-10-31', 'page')]);
     expect(sorted.map((x) => x.title)).toEqual(['Budget', 'Page', 'Later', 'Booking', 'Undated']);
+  });
+});
+
+describe('checkHelperEmail', () => {
+  const none = { helpers: [] };
+  it('accepts a Western email and normalises it', () => {
+    expect(checkHelperEmail('  Sample.Helper@MEDS.uwo.ca ', none)).toEqual({ ok: true, value: 'sample.helper@meds.uwo.ca' });
+    expect(checkHelperEmail('helper@uwo.ca', none)).toEqual({ ok: true, value: 'helper@uwo.ca' });
+  });
+  it('refuses a blank or non-Western email', () => {
+    expect(checkHelperEmail('   ', none).ok).toBe(false);
+    expect(checkHelperEmail('someone@gmail.com', none).ok).toBe(false);
+    expect(checkHelperEmail('someone@fake.uwo.ca', none).ok).toBe(false);
+  });
+  it('refuses someone already a helper', () => {
+    const r = checkHelperEmail('Helper@uwo.ca', { helpers: [{ email: 'helper@uwo.ca', addedAt: '' }] });
+    expect(r).toEqual({ ok: false, errors: ['That person is already a helper.'] });
+  });
+  it('stops at the cap', () => {
+    const helpers = Array.from({ length: MAX_HELPERS }, (_, i) => ({ email: `helper${i}@uwo.ca`, addedAt: '' }));
+    expect(checkHelperEmail('one.more@uwo.ca', { helpers }).ok).toBe(false);
   });
 });

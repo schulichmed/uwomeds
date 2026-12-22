@@ -529,6 +529,16 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .cb-link-form label { flex: 1 1 16rem; }
 .cb-link-form input, .cb-task-form input, .cb-task-form select, .cb-task-form textarea { font: inherit; font-weight: 400; padding: 8px 10px; border: 1.5px solid var(--n4); border-radius: 6px; width: 100%; background: #fff; }
 
+/* Who can see this board (club dashboard). */
+.cb-people h3 { margin: 18px 0 6px; font-size: 1.02rem; }
+.cb-people-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.cb-people-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--border); max-width: none; }
+.cb-people-list li:last-child { border-bottom: 0; }
+.cb-person { font-weight: 600; overflow-wrap: anywhere; }
+.cb-badge { font-size: 0.8rem; font-weight: 650; color: var(--purple); background: var(--purple-tint); border: 1px solid var(--purple-line); border-radius: 999px; padding: 1px 8px; }
+.cb-helper-form { padding: 8px 0 0; }
+.cb-helper-form .hint { font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+
 .cb-stats { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 16px 0; }
 .cb-stats li { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-direction: column; max-width: none; }
 .cb-stats b { font-size: 1.6rem; line-height: 1.1; color: var(--n7); }
