@@ -1,6 +1,6 @@
 # Accounts
 
-Every account is owned by the council's role address, **hippoit@uwo.ca**, never a personal account. Passwords and recovery codes go in the council's password manager, never in this repository. At each handover, move ownership and change passwords ([annual handover](../runbooks/annual-handover.md)).
+Every account is owned by the council's role address, **hippoit@uwo.ca**, never a personal account. Passwords and recovery codes go in the council's password manager, never in this repository. At each handover, move ownership and change passwords ([annual handover](../runbooks/annual-handover.md)). What each service does for the site: [the stack](stack.md).
 
 | Account | What it's for | Notes |
 |---|---|---|
