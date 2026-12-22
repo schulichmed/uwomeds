@@ -125,26 +125,28 @@ export function yearParam(value: string | null, fallback: string): string {
 }
 
 /** A club's budget for the year in one line, for its dashboard and transition report:
- *  "Sent Oct 30", "Allocated $450", "Not funded", "Draft saved", or null when not started.
+ *  "Sent Oct 30, requested $250", "Requested $250, allocated $200", "Requested $250, not
+ *  funded", "Draft saved", or null when not started.
  *  Null too when the reader can't see it (RLS). */
 export async function clubBudgetStatus(
   client: SupabaseClient, clubId: string, year: string,
-): Promise<{ status: BudgetStatus; allocated: number | null; submittedAt: string | null } | null> {
+): Promise<{ status: BudgetStatus; requested: number; allocated: number | null; submittedAt: string | null } | null> {
   const { data, error } = await client
-    .from('club_budgets').select('status, allocated, submitted_at').eq('club_id', clubId).eq('academic_year', year).maybeSingle();
+    .from('club_budgets').select('status, total_requested, allocated, submitted_at').eq('club_id', clubId).eq('academic_year', year).maybeSingle();
   if (error || !data) return null;
-  const r = data as { status: BudgetStatus; allocated: number | string | null; submitted_at: string | null };
-  return { status: r.status, allocated: r.allocated === null ? null : Number(r.allocated), submittedAt: r.submitted_at };
+  const r = data as { status: BudgetStatus; total_requested: number | string; allocated: number | string | null; submitted_at: string | null };
+  return { status: r.status, requested: Number(r.total_requested ?? 0), allocated: r.allocated === null ? null : Number(r.allocated), submittedAt: r.submitted_at };
 }
 
 export function budgetStatusLine(b: Awaited<ReturnType<typeof clubBudgetStatus>>, today: string): string | null {
   if (!b) return null;
-  if (b.status === 'allocated' && b.allocated !== null) return `Allocated ${formatMoney(b.allocated)}`;
-  if (b.status === 'declined') return 'Not funded';
+  const asked = `Requested ${formatMoney(b.requested)}`;
+  if (b.status === 'allocated' && b.allocated !== null) return `${asked}, allocated ${formatMoney(b.allocated)}`;
+  if (b.status === 'declined') return `${asked}, not funded`;
   if (b.status === 'submitted' && b.submittedAt) {
     const d = new Date(b.submittedAt);
     const sameYear = today.slice(0, 4) === String(d.getFullYear());
-    return `Sent ${d.toLocaleDateString('en-CA', { timeZone: 'America/Toronto', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })}`;
+    return `Sent ${d.toLocaleDateString('en-CA', { timeZone: 'America/Toronto', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })}, requested ${formatMoney(b.requested)}`;
   }
   return b.status === 'draft' ? 'Draft saved, not sent yet' : null;
 }
