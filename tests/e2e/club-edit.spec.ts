@@ -1,6 +1,7 @@
 /** Execs edit their club (plan Task 6). Runs after the main e2e project (playwright.config),
  *  because it changes the Fake Surgery Club that clubs.spec.ts reads. Seed: student1 is on
- *  the Fake Surgery Club roster, student2 on the Fake Peds Club roster. */
+ *  the Fake Surgery Club roster, student2 on the Fake Peds Club roster and in the Fake Surgery
+ *  Club's exec list (board access only). */
 import { expect, test } from '@playwright/test';
 import { fresh, signInAs } from './helpers';
 
@@ -13,7 +14,7 @@ test('an exec edits their club and sees it on the public page', async ({ page })
   await page.goto('/');
   await page.getByRole('link', { name: 'My club: Fake Surgery Club' }).click();
   await expect(page).toHaveURL(/\/clubs\/mine\/$/);
-  await page.getByRole('link', { name: 'Club page' }).click();
+  await page.getByRole('link', { name: 'Club page', exact: true }).click();
   await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/$/);
   await page.getByRole('link', { name: 'Edit this club' }).click();
   await expect(page.getByRole('heading', { name: 'Edit Fake Surgery Club' })).toBeVisible();
@@ -72,7 +73,7 @@ test('signed out, the edit page asks you to sign in', async ({ page }) => {
 test('an exec ticks off the club year and uses the task board', async ({ page }) => {
   await signIn(page, 'student2@meds.uwo.ca');
   await page.goto('/clubs/mine/');
-  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Fake Peds Club' }) }).getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL(/\/clubs\/fake-peds-club\/dashboard\/$/);
   await expect(page.getByRole('heading', { name: /The club year/ })).toContainText('0 of 7 done');
   await page.getByRole('button', { name: 'Club budget: mark done' }).click();
@@ -118,4 +119,57 @@ test('signed out, the dashboard and My clubs ask you to sign in', async ({ page 
   await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Ffake-surgery-club%2Fdashboard%2F/);
   await page.goto('/clubs/mine/');
   await expect(page).toHaveURL(/\/login\/\?next=%2Fclubs%2Fmine%2F/);
+});
+
+test('every exec uses the board, and execs add and remove helpers', async ({ page, browser }) => {
+  // student2 is in the Fake Surgery Club's exec list but isn't its primary contact.
+  await signIn(page, 'student2@meds.uwo.ca');
+  await page.goto('/clubs/mine/');
+  const surgery = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Fake Surgery Club' }) });
+  await expect(surgery.getByText('You use the dashboard and task board.')).toBeVisible();
+  await expect(surgery.getByRole('link', { name: 'Edit the club page' })).toHaveCount(0);
+  await surgery.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(/\/clubs\/fake-surgery-club\/dashboard\/$/);
+  await expect(page.getByText("Your club's primary contact edits the club page.")).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit the club page' })).toHaveCount(0);
+
+  const people = page.getByRole('region', { name: 'Who can see this board' });
+  await expect(people.getByRole('listitem').filter({ hasText: 'Sample President' })).toContainText('Edits the club page');
+  await expect(people.getByText('Sample Treasurer')).toBeVisible();
+  await people.getByLabel(/Add a helper/).fill('someone@example.com');
+  await people.getByRole('button', { name: 'Add helper' }).click();
+  await expect(page.getByRole('alert')).toContainText('Use your Western email');
+  await page.getByRole('region', { name: 'Who can see this board' }).getByLabel(/Add a helper/).fill('Staff1@UWO.ca');
+  await page.getByRole('button', { name: 'Add helper' }).click();
+  await expect(page.getByRole('status')).toHaveText("Helper added. They'll find the board under My clubs when they sign in with that email.");
+  await expect(page.getByRole('region', { name: 'Who can see this board' }).getByText('staff1@uwo.ca')).toBeVisible();
+  expect((await page.goto('/clubs/fake-surgery-club/edit/'))?.status()).toBe(403);
+
+  // The helper uses the board in their own browser, but can't edit the page or add helpers.
+  const helperContext = await browser.newContext();
+  const helper = await helperContext.newPage();
+  await signIn(helper, 'staff1@uwo.ca');
+  await helper.goto('/clubs/mine/');
+  await expect(helper.getByRole('heading', { name: 'Fake Surgery Club' })).toBeVisible();
+  await helper.goto('/clubs/fake-surgery-club/tasks/');
+  await helper.getByText('Add a task').click();
+  await helper.getByLabel('What needs doing').fill('Print the sign-up sheet');
+  await helper.getByRole('button', { name: 'Add task' }).click();
+  await expect(helper.getByRole('status')).toHaveText('Task added.');
+  await helper.goto('/clubs/fake-surgery-club/dashboard/');
+  const helperPeople = helper.getByRole('region', { name: 'Who can see this board' });
+  await expect(helperPeople.getByText('staff1@uwo.ca')).toBeVisible();
+  await expect(helperPeople.getByLabel(/Add a helper/)).toHaveCount(0);
+  await expect(helperPeople.getByRole('button', { name: /Remove the helper/ })).toHaveCount(0);
+  expect((await helper.goto('/clubs/fake-surgery-club/edit/'))?.status()).toBe(403);
+  expect((await helper.goto('/clubs/fake-peds-club/tasks/'))?.status()).toBe(403);
+
+  // The exec removes the helper, and the helper's access ends at once.
+  await page.goto('/clubs/fake-surgery-club/dashboard/');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Remove the helper staff1@uwo.ca' }).click();
+  await expect(page.getByRole('status')).toHaveText('Helper removed.');
+  await expect(page.getByRole('region', { name: 'Who can see this board' }).getByText('staff1@uwo.ca')).toHaveCount(0);
+  expect((await helper.goto('/clubs/fake-surgery-club/tasks/'))?.status()).toBe(403);
+  await helperContext.close();
 });

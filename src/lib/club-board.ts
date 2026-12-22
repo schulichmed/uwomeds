@@ -1,11 +1,12 @@
 /**
  * The club dashboard and task board (Noor, 2026-12-21). One board per club and academic year,
  * modelled on the OSM task board. The club-year timeline steps are tasks with a `step` key,
- * added the first time the dashboard opens that year. RLS (club_tasks, club_board_links)
- * limits both tables to the club's rostered execs and club admins; the checks here are for
- * the form's messages.
+ * added the first time the dashboard opens that year. RLS (club_tasks, club_board_links,
+ * club_board_members) limits the tables to the club's board members: every exec in the club
+ * sheet, helpers the execs add, and club admins. The checks here are for the form's messages.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DOMAIN_ERROR, isAllowedEmail, normaliseEmail } from './email-domain';
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export type StepKey = 'proposal' | 'training' | 'budget' | 'page' | 'reimbursement' | 'booking' | 'transition';
@@ -17,6 +18,8 @@ export const MAX_TITLE = 200;
 export const MAX_OWNER = 100;
 export const MAX_NOTES = 2000;
 export const MAX_BOARD_LINKS = 12;
+/** Helpers per club (club_board_members_limit). */
+export const MAX_HELPERS = 15;
 
 /** Owner suggestions for the board's owner field. */
 export const OWNER_SUGGESTIONS = ['Club execs', 'President', 'VP Finance', 'Community Relations Director'] as const;
@@ -312,6 +315,8 @@ export const DONE_MESSAGE: Record<string, string> = {
   delete: 'Task removed.',
   'link-add': 'Link added.',
   'link-remove': 'Link removed.',
+  'helper-add': "Helper added. They'll find the board under My clubs when they sign in with that email.",
+  'helper-remove': 'Helper removed.',
 };
 
 function taskInput(form: FormData): TaskInput {
@@ -377,5 +382,58 @@ export async function applyBoardAction(client: SupabaseClient, clubId: string, y
     return { errors: [] };
   }
 
+  if (action === 'helper-add') {
+    const people = await loadBoardPeople(client, clubId);
+    const checked = checkHelperEmail(String(form.get('email') ?? ''), people);
+    if (!checked.ok) return { errors: checked.errors };
+    const { error } = await client.from('club_board_members').insert({ club_id: clubId, email: checked.value });
+    if (!error) return { errors: [] };
+    if (error.code === '23505') return { errors: ['That person is already a helper.'] };
+    if (error.code === '23514') return { errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
+    if (error.code === '42501') return { errors: ["Only the club's execs can add helpers."] };
+    return failed('club helper add', error);
+  }
+
+  if (action === 'helper-remove') {
+    const email = normaliseEmail(String(form.get('email') ?? ''));
+    if (!isAllowedEmail(email)) return { errors: ['That helper is no longer there. Reload the page.'] };
+    const { data, error } = await client.from('club_board_members').delete().eq('club_id', clubId).eq('email', email).select('email');
+    if (error) return failed('club helper remove', error);
+    if (!data?.length) return { errors: ["That helper is no longer there, or only the club's execs can remove helpers."] };
+    return { errors: [] };
+  }
+
   return { errors: ['Something went wrong with that button. Reload the page and try again.'] };
+}
+
+// ---------------------------------------------------------------------------------------
+// Who can see a club's board: execs from the club sheet and helpers the execs add.
+
+export interface BoardPeople {
+  execs: { name: string; role: string; editsPage: boolean }[];
+  helpers: { email: string; addedAt: string }[];
+}
+
+/** Everyone on the club's board (empty unless the reader is on it; club_board_people). */
+export async function loadBoardPeople(client: SupabaseClient, clubId: string): Promise<BoardPeople> {
+  const { data, error } = await client.rpc('club_board_people', { club: clubId });
+  if (error) throw new Error(`club board people: ${error.message}`);
+  const rows = (data ?? []) as { kind: string; name: string; role_title: string; email: string | null; edits_page: boolean; added_at: string | null }[];
+  return {
+    execs: rows.filter((r) => r.kind === 'exec').map((r) => ({ name: r.name, role: r.role_title, editsPage: r.edits_page })),
+    helpers: rows
+      .filter((r) => r.kind === 'helper' && r.email)
+      .map((r) => ({ email: r.email as string, addedAt: r.added_at ?? '' }))
+      .sort((a, b) => a.email.localeCompare(b.email)),
+  };
+}
+
+/** A helper's email as typed: a Western address, not already a helper, room for one more. */
+export function checkHelperEmail(raw: string, people: Pick<BoardPeople, 'helpers'>): Checked<string> {
+  const email = normaliseEmail(raw);
+  if (!email) return { ok: false, errors: ["Enter the helper's Western email."] };
+  if (!isAllowedEmail(email)) return { ok: false, errors: [DOMAIN_ERROR + '.'] };
+  if (people.helpers.some((h) => h.email === email)) return { ok: false, errors: ['That person is already a helper.'] };
+  if (people.helpers.length >= MAX_HELPERS) return { ok: false, errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
+  return { ok: true, value: email };
 }

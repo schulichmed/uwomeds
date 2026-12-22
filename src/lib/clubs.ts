@@ -112,7 +112,8 @@ export async function getClub(client: SupabaseClient | null, slug: string, supab
   };
 }
 
-/** Is the signed-in user one of this club's editors (on its roster) or a club admin? */
+/** Is the signed-in user one of this club's editors (on its roster) or a club admin?
+ *  Editing the public club page only; the dashboard and task board use boardAccess. */
 export async function canEditClub(client: SupabaseClient | null, clubId: string | null): Promise<boolean> {
   if (!client || !clubId) return false;
   const [{ data: editor }, { data: admin }] = await Promise.all([
@@ -120,6 +121,26 @@ export async function canEditClub(client: SupabaseClient | null, clubId: string 
     client.rpc('is_club_admin'),
   ]);
   return editor === true || admin === true;
+}
+
+/** What the signed-in user may do on a club's dashboard and task board: use it at all (any
+ *  exec in the club sheet, a helper, or a club admin), add and remove helpers (execs and club
+ *  admins), and edit the public club page (roster editors and club admins). RLS decides again. */
+export async function boardAccess(
+  client: SupabaseClient | null,
+  clubId: string | null,
+): Promise<{ member: boolean; manageHelpers: boolean; editPage: boolean }> {
+  const none = { member: false, manageHelpers: false, editPage: false };
+  if (!client || !clubId) return none;
+  const [{ data: member }, { data: exec }, { data: editor }, { data: admin }] = await Promise.all([
+    client.rpc('is_club_member', { club: clubId }),
+    client.rpc('is_club_exec', { club: clubId }),
+    client.rpc('is_club_editor', { club: clubId }),
+    client.rpc('is_club_admin'),
+  ]);
+  const isAdmin = admin === true;
+  if (member !== true) return none;
+  return { member: true, manageHelpers: exec === true || isAdmin, editPage: editor === true || isAdmin };
 }
 
 /** The Instagram embed switch in site_settings (on unless a site admin turned it off). */
@@ -310,9 +331,16 @@ export async function saveClub(
   return { ok: false, error: "Couldn't save. Please try again in a minute." };
 }
 
-/** The clubs the signed-in user is rostered on, for the "My club" link. */
-export async function myClubs(client: SupabaseClient): Promise<{ slug: string; name: string }[]> {
+export interface MyClub {
+  slug: string;
+  name: string;
+  /** On the club's roster, so they edit its public page too. */
+  canEdit: boolean;
+}
+
+/** The clubs the signed-in user is an exec of or helps with, for "My clubs". */
+export async function myClubs(client: SupabaseClient): Promise<MyClub[]> {
   const { data, error } = await client.rpc('my_clubs');
   if (error) return [];
-  return (data ?? []) as { slug: string; name: string }[];
+  return ((data ?? []) as { slug: string; name: string; can_edit?: boolean }[]).map((c) => ({ slug: c.slug, name: c.name, canEdit: c.can_edit === true }));
 }

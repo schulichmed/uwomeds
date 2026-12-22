@@ -1,15 +1,18 @@
 ---
 // A club's year on one page (Noor's sketch, 2026-12-21): the timeline from the proposal form
 // in September to the transition report in May, each step with its owner, status and link.
-// Only the club's rostered execs and club admins get it; RLS checks again on every write.
+// Every exec in the club sheet, the helpers they add and club admins get it; RLS checks again
+// on every write. Only roster editors and club admins get the link to edit the club page.
 export const prerender = false;
 import Base from '../../../layouts/Base.astro';
 import BoardLinks from '../../../components/BoardLinks.astro';
+import BoardPeople from '../../../components/BoardPeople.astro';
 import {
   DONE_MESSAGE,
   dueState,
   formatDue,
   loadBoard,
+  loadBoardPeople,
   reimbursementFormUrl,
   STEPS,
   stepLink,
@@ -24,16 +27,18 @@ const page = await openBoardPage(Astro);
 if (page.state === 'response') return page.response;
 
 let board: Awaited<ReturnType<typeof loadBoard>> | null = null;
+let people: Awaited<ReturnType<typeof loadBoardPeople>> | null = null;
 let reimbursementUrl: string | null = null;
 let transitionAt: string | null = null;
 let budget: Awaited<ReturnType<typeof clubBudgetStatus>> = null;
 let loadFailed = false;
 if (page.state === 'ok') {
   try {
-    [board, reimbursementUrl, transitionAt, budget] = await Promise.all([
+    [board, reimbursementUrl, transitionAt, people, budget] = await Promise.all([
       loadBoard(page.supabase, page.club.id, page.year),
       reimbursementFormUrl(page.supabase),
       transitionSentAt(page.supabase, page.club.id, page.year),
+      loadBoardPeople(page.supabase, page.club.id),
       clubBudgetStatus(page.supabase, page.club.id, page.year),
     ]);
   } catch (err) {
@@ -67,8 +72,8 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 ) : page.state === 'forbidden' ? (
 <Base title="Not your club">
   <h1>This dashboard is for the club's execs</h1>
-  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't on {page.club.name}'s exec roster.</p>
-  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the exec spreadsheet.</p>
+  <p>You're signed in as <strong>{Astro.locals.user?.email}</strong>, who isn't one of {page.club.name}'s execs or helpers.</p>
+  <p>If you're on this year's exec team, ask the Community Relations Director to check that your Western email is on the club sheet. Helping out without an exec role? Ask one of the club's execs to add you as a helper on the dashboard.</p>
   <p><a href={`/clubs/${slug}/`}>Back to {page.club.name}</a></p>
 </Base>
 ) : page.state === 'ok' && board ? (
@@ -86,11 +91,15 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 
   <section aria-labelledby="timeline-h">
     <h2 id="timeline-h">The club year <span class="cb-count">{doneCount} of {STEPS.length} done</span></h2>
+    <div class="cb-track" tabindex="0" role="region" aria-label="Club year steps, September to May">
     <ol class="cb-timeline">
       {STEPS.map((s) => {
         const task = stepTasks.get(s.key);
         const done = task?.status === 'done';
-        const link = stepLink(s.key, slug, reimbursementUrl);
+        const fullLink = stepLink(s.key, slug, reimbursementUrl);
+        // The club page and the budget are the primary contact's (RLS: is_club_editor or a club admin).
+        const editorsOnly = s.key === 'page' || s.key === 'budget';
+        const link = editorsOnly && !page.editPage ? null : fullLink;
         const state = task ? dueState(task.due, task.status, today) : 'none';
         return (
           <li class:list={['cb-step', { done }]} id={`step-${s.key}`}>
@@ -107,6 +116,8 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
               {s.key === 'budget' && budgetLine && <p class="cb-about" data-testid="budget-status"><strong>{budgetLine}.</strong></p>}
               {s.key === 'transition' && sentOn && <p class="cb-about"><strong>Sent {sentOn}.</strong></p>}
               {s.key === 'reimbursement' && !link && <p class="cb-about muted">The finance team's form link is coming soon.</p>}
+              {s.key === 'page' && !page.editPage && <p class="cb-about muted">Your club's primary contact edits the club page.</p>}
+              {s.key === 'budget' && !page.editPage && <p class="cb-about muted">Your club's primary contact sends the budget.</p>}
               <div class="cb-actions">
                 {link && (link.external
                   ? <a class="button small secondary" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
@@ -129,6 +140,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
         );
       })}
     </ol>
+    </div>
   </section>
 
   <section class="cb-board-card panel" aria-labelledby="board-h">
@@ -139,6 +151,8 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 
   <BoardLinks links={board.links} />
 
+  {people && <BoardPeople people={people} manageHelpers={page.manageHelpers} />}
+
   <section class="panel" aria-labelledby="questions-h">
     <h2 id="questions-h">Questions?</h2>
     <p>Ask the Community Relations Directors, your council point of contact for {page.year}. They're listed on the <a href="/council/">council page</a>.</p>
@@ -148,4 +162,9 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 
 <script>
   document.getElementById('form-errors')?.focus();
+  document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (ev) => {
+      if (!window.confirm(form.dataset.confirm ?? 'Are you sure?')) ev.preventDefault();
+    });
+  });
 </script>

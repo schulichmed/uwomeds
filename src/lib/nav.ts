@@ -16,5 +16,5 @@ export const ADMIN_ROLES: readonly AppRole[] = ['page_editor', 'booking_admin', 
 
 export async function refreshNav(ctx: Ctx, client: SupabaseClient, role: AppRole | null): Promise<void> {
   const clubs = await myClubs(client);
-  setNavCookie(ctx, { clubs: clubs.slice(0, 5), admin: !!role && ADMIN_ROLES.includes(role) });
+  setNavCookie(ctx, { clubs: clubs.slice(0, 5).map(({ slug, name }) => ({ slug, name })), admin: !!role && ADMIN_ROLES.includes(role) });
 }
