@@ -83,19 +83,13 @@ function socialsHtml(club: Club, opts: ClubPageOptions): string {
   return `<section class="club-socials" aria-labelledby="socials-h"><h2 id="socials-h">Find us online</h2><ul class="social-list">${icons}</ul>${card}</section>`;
 }
 
+/** The exec team as a short list, "Name, Role" (Noor, 2026-12-21: no emails here). */
 function execsHtml(club: Club): string {
   if (!club.execs.length) return '';
   const items = club.execs
-    .map(
-      (e) => `<li class="exec">
-  <span class="avatar" aria-hidden="true">${esc(e.name.trim().charAt(0) || '?')}</span>
-  <div><strong>${esc(e.name)}</strong><br><span class="muted">${esc(e.role)}</span>${
-    e.showEmail && e.email ? `<br><a href="mailto:${esc(e.email)}">${esc(e.email)}</a>` : ''
-  }</div>
-</li>`,
-    )
+    .map((e) => `<li class="exec-line"><strong>${esc(e.name)}</strong>${e.role.trim() ? `, ${esc(e.role.trim())}` : ''}</li>`)
     .join('');
-  return `<section aria-labelledby="execs-h"><h2 id="execs-h">Executive team</h2><ul class="exec-grid">${items}</ul></section>`;
+  return `<section aria-labelledby="execs-h"><h2 id="execs-h">Executive team</h2><ul class="exec-grid exec-list">${items}</ul></section>`;
 }
 
 /** The body of a club page: logo, description, socials, execs, announcements. */
@@ -112,10 +106,15 @@ export function clubPageHtml(club: Club & { announcements?: string; logoUrl?: st
   const news = club.announcements?.trim()
     ? `<section class="club-announcements" aria-labelledby="news-h"><h2 id="news-h">Announcements</h2>${paragraphs(club.announcements)}</section>`
     : '';
+  // Description and announcements on the left, the exec team beside them on the right
+  // (stacked on phones); socials, with the wide Instagram card, run full width below.
+  const execs = execsHtml(club);
+  const main = `${club.description.trim() ? `<section class="club-description">${paragraphs(club.description)}</section>` : ''}${news}`;
+  const body = execs
+    ? `<div class="club-layout"><div class="club-main">${main}</div><aside class="club-aside">${execs}</aside></div>`
+    : main;
   return `${logo}<p class="badges">${campusBadges(club)} ${categoryBadge(club)}</p>
 ${edit}${nudge}
-${club.description.trim() ? `<section class="club-description">${paragraphs(club.description)}</section>` : ''}
-${socialsHtml(club, opts)}
-${execsHtml(club)}
-${news}`;
+${body}
+${socialsHtml(club, opts)}`;
 }
