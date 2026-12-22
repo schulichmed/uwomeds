@@ -119,6 +119,8 @@ body[data-section] main { border-top: 6px solid var(--sec); }
 .menu summary::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); margin-left: 2px; opacity: 0.6; transition: transform 0.25s var(--ease); }
 .menu details[open] > summary::after { transform: translateY(1px) rotate(225deg); }
 .menu summary:hover, .menu .top-link:hover, .menu details[open] > summary { background: var(--n1); color: var(--purple); }
+.nav-icon { flex: none; display: inline-flex; color: var(--sec-ink, var(--n6)); margin-right: 6px; vertical-align: -3px; }
+.submenu a { display: flex; align-items: center; }
 .swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--sec); }
 .menu > li[data-current] > details > summary, .menu > li[data-current] > .top-link { box-shadow: inset 0 -3px 0 var(--sec); border-radius: var(--radius) var(--radius) 0 0; }
 .submenu { list-style: none; margin: 0; padding: 8px; position: absolute; top: calc(100% + 6px); left: 0; min-width: 260px; background: #fff; border: 1px solid var(--n3); border-radius: 12px; box-shadow: var(--shadow); z-index: 20; }
@@ -236,6 +238,8 @@ input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; accen
 .task p { margin: 0; color: var(--n5); font-size: 0.98rem; }
 @media (max-width: 860px) { .tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .home-calendar { margin: 40px 0 28px; }
+.home-calendar .cal-head { display: flex; justify-content: space-between; }
+.home-calendar .cal-head h2 { text-align: left; }
 .home-instagram { margin: 40px 0 28px; }
 /* Photos are tipped in as real prints: white border, caption, a little tape, never quite straight. */
 .print { position: relative; margin: 0; background: #fff; padding: 10px; border-radius: 3px; box-shadow: 0 2px 3px rgba(36, 29, 49, 0.18), 0 22px 34px -18px rgba(36, 29, 49, 0.6); transition: transform 0.45s var(--ease); }

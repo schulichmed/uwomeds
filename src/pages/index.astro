@@ -3,10 +3,9 @@
 // the same switch as the club pages.
 export const prerender = false;
 import Base from '../layouts/Base.astro';
-import { EVENT_COLUMNS, campusLabel, torontoDate, torontoTime, type CalEvent } from '../lib/calendar';
+import { EVENT_COLUMNS, campusLabel, monthGrid, monthRange, torontoDate, torontoTime, type CalEvent } from '../lib/calendar';
 import { href } from '../lib/paths';
 import { PHOTOS } from '../components/photos';
-import { icon } from '../components/icons';
 import Print from '../components/Print.astro';
 import { instagramEmbedEnabled, setClubPageCache } from '../lib/clubs';
 import { instagramCardHtml } from '../lib/render-club';
@@ -30,6 +29,23 @@ try {
 } catch (err) {
   console.error('home events', err);
 }
+// This month's calendar grid, the same view as /calendar/ (Noor, 2026-12-22: the calendar on the home page).
+const today = torontoDate(new Date().toISOString());
+const [cy, cm] = today.split('-').map(Number);
+let monthEvents: CalEvent[] = [];
+try {
+  const sb = createServerClient(Astro);
+  const range = monthRange(cy, cm);
+  const { data } = sb
+    ? await sb.from('events').select(EVENT_COLUMNS).eq('status', 'scheduled').gte('starts_at', range.from).lt('starts_at', range.to).order('starts_at').limit(500)
+    : { data: null };
+  monthEvents = (data ?? []) as CalEvent[];
+} catch (err) {
+  console.error('home month', err);
+}
+const weeks = monthGrid(cy, cm, monthEvents);
+const monthName = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(cy, cm - 1, 1)));
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayName = (iso: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${torontoDate(iso)}T12:00:00Z`));
 // Same caching as a club page: public for 5 minutes, never stored when signed in.
 setClubPageCache(Astro.response.headers, !!Astro.locals.user);
@@ -49,41 +65,22 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
     </div>
   </section>
 
-  <ul class="tasks" aria-label="Start here">
-    <li class="task" data-section="involvement">
-      <span class="task-icon" set:html={icon('users', 26)} />
-      <h2><a href={href('/clubs/')}>Club directory</a></h2>
-      <p>Every club on both campuses. Club execs keep their own page up to date.</p>
-    </li>
-    <li class="task" data-section="involvement">
-      <span class="task-icon" set:html={icon('door', 26)} />
-      <h2><a href={href('/room-booking/')}>Event &amp; room booking</a></h2>
-      <p>Sign in with your Western email and request a room. Approved bookings go on the events calendar automatically.</p>
-    </li>
-    <li class="task" data-section="medfriend">
-      <span class="task-icon" set:html={icon('book', 26)} />
-      <h2><a href={href('/medfriend/')}>MedFriend</a></h2>
-      <p>Preclerkship notes, questions and Anki decks, for Western students.</p>
-    </li>
-    <li class="task" data-section="involvement">
-      <span class="task-icon" set:html={icon('calendar', 26)} />
-      <h2><a href={href('/calendar/')}>Events calendar</a></h2>
-      <p>Council and club events for London and Windsor.</p>
-    </li>
-    <li class="task" data-section="council">
-      <span class="task-icon" set:html={icon('landmark', 26)} />
-      <h2><a href={href('/council/')}>Your council</a></h2>
-      <p>Who's on council and how it's organised.</p>
-    </li>
-    <li class="task" data-section="resources">
-      <span class="task-icon" set:html={icon('heartPulse', 26)} />
-      <h2><a href={href('/wellness/')}>Wellness</a></h2>
-      <p>Supports and wellness events.</p>
-    </li>
-  </ul>
 
-  <section class="home-calendar" aria-label="Events calendar">
-    <h2>Coming up</h2>
+  <section class="home-calendar" aria-labelledby="home-cal-h">
+    <div class="cal-head">
+      <h2 id="home-cal-h">{monthName}</h2>
+      <a class="button secondary small" href={href('/calendar/')}>Full calendar</a>
+    </div>
+    <div class="cal-grid" aria-hidden="true">
+      {DOW.map((d) => <div class="dow">{d}</div>)}
+      {weeks.flat().map((d) => (
+        <div class:list={['cal-day', { other: !d.inMonth, today: d.date === today }]}>
+          <span class="num">{d.day}</span>
+          {d.inMonth && d.events.map((e) => <span class="cal-event">{torontoTime(e.starts_at)} {e.title}</span>)}
+        </div>
+      ))}
+    </div>
+    <h3>Coming up</h3>
     {upcoming.length === 0
       ? <p class="muted">No events on the calendar yet.</p>
       : (
