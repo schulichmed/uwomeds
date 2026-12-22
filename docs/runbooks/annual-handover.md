@@ -16,7 +16,9 @@ Do this with the outgoing IT Director in April or May, before exams.
 
 **6. Name the technical fallback.** For the year after handover, the fallback is the previous IT Director, plus an exec of the Open-Source Medicine or AI in Medicine club. Write the roles (not names) in [people and roles](../contacts/people-and-roles.md).
 
-**7. Write a log entry** in `docs/log/` for the new year.
+**7. Save and clear old records.** The site keeps only recent years ([the decision](../log/decisions/2026-12-22-keep-recent-records.md)). Ask each area to open `/admin/export/` and save its older years to the council's Google Drive: the VP Finance (budgets), the Community Relations Directors (club forms and transition documents), the booking admins (bookings) and the President or CRO (elections and speeches). Then, signed in as the IT Director, open the cleanup at the bottom of that page, check what's listed, and clear it.
+
+**8. Write a log entry** in `docs/log/` for the new year.
 
 ### If the site is down
 1. Post a notice on the council's usual channels.
