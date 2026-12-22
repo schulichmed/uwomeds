@@ -24,7 +24,7 @@ Allow 2 to 3 hours. Tick as you go. The details for each line are in "Tonight in
 **Known gaps tonight** (decide before step 6):
 - **Bookings:** confirming a booking and the calendar feed come with Task 11, which another session is building now. Until it lands, Facilities Assistance handles requests from the email alone.
 - **Secrets:** `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` and `BREVO_API_KEY` are not in yet, so the contact and booking forms can't check for spam or send their emails. Sign-in codes are fine (they use Supabase's own Brevo settings). Add them before step 0 if you can (**Settings, Secrets and variables, Actions, New repository secret**).
-- **Backups:** `B2_KEY_ID` and `B2_APPLICATION_KEY` are not in, so there is no nightly backup yet. Add them this week and run **Actions, Backup** once.
+- **Backups** (Cloudflare R2, Noor's choice instead of Backblaze; PRs #45 and #46): until the bucket and keys are in, there is no nightly backup. Noor: Cloudflare, **R2**, create the bucket `uwomeds-backups` with a 30-day lifecycle rule (bucket **Settings, Object lifecycle rules**: delete objects after 30 days); **R2, Manage API tokens**, an Object Read & Write token for that bucket only; add `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` as Actions secrets (`CLOUDFLARE_ACCOUNT_ID` is already there). Then **Actions, Backup, Run workflow** on `main` and check the file appears in the bucket.
 - **Beta sign-off** by the booking admin and a Windsor club exec (Task 20 step 12) has not happened.
 
 **Settled on 2026-12-22 (Noor):**
@@ -113,11 +113,11 @@ Record the switch-over in `docs/log/2026-27.md` (one line, no names).
 
 ## The MedFriend move: separate, date to be set
 
-MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day, likely once R2 is set up. Noor is deciding the date.
+MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day, likely once the decks bucket is set up. Noor is deciding the date.
 
 **Before the MedFriend move:**
 - **Banner two weeks before.** schulichmed/preclerkship#764 is back to draft: its text still says January 5. Put the new date in `move-notice.js` (`WHEN`), rebuild, then merge at least two weeks ahead (builder, then Noor reviews as `schulichmed`).
-- **R2:** switch on R2, create bucket `medfriend-decks`; add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to the MedFriend repo (Noor).
+- **R2** is already active (it holds the backups). What remains: create the bucket `medfriend-decks`, and add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to the MedFriend repo's Actions secrets (Noor).
 - **Builder:** `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`; decks synced to R2 with the `MEDFRIEND_DECKS` binding; deck links point at `/medfriend/`; the default repo in `deploy.yml` and `src/lib/medfriend-report.ts` becomes `schulichmed/medfriend`; MedFriend's links to its repo (`tools/build_hub.py`, `tools/report-worker/`) updated.
 
 **On the MedFriend day** (Noor, unless marked builder). Keep this order.
@@ -162,7 +162,7 @@ MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from t
    ```
 
    **Publish.**
-7. **R2 decks** (needs R2 and the builder work above). Check that the Deploy run on `main` uploaded the decks (its log lists them), then sign in and download one deck from uwomeds.com/medfriend/.
+7. **R2 decks** (needs the `medfriend-decks` bucket and the builder work above). Check that the Deploy run on `main` uploaded the decks (its log lists them), then sign in and download one deck from uwomeds.com/medfriend/.
 8. **Retire the old Workers.** Cloudflare, the personal `schulichmed` account, **Workers & Pages**: delete `preclerkship-report` and `preclerkship-presence`.
 9. **Access.** In `schulichmed/medfriend`, **Settings, Collaborators**: give the MedFriend maintainers Write. They get nothing on schulichmed/uwomeds.
 
