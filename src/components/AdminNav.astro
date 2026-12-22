@@ -7,7 +7,7 @@ import { can, type AppRole } from '../lib/auth';
 import { EXPORT_ROLES } from '../lib/export';
 import { emptyBookingLists, RECIPIENT_LISTS, type RecipientRow } from '../lib/recipients';
 
-interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'calendar' | 'recipients' | 'people' | 'elections' | 'budgets' | 'export' }
+interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'calendar' | 'recipients' | 'people' | 'elections' | 'budgets' | 'export' | 'guide' }
 const { current } = Astro.props;
 const has = (...r: AppRole[]) => can(Astro.locals, ...r);
 const items = [
@@ -23,6 +23,7 @@ const items = [
   { id: 'budgets', label: 'Budgets', url: '/admin/budgets/', show: has('finance_admin', 'site_admin') },
   { id: 'elections', label: 'Elections', url: '/admin/elections/', show: has('elections_manager') },
   { id: 'export', label: 'Export', url: '/admin/export/', show: has(...EXPORT_ROLES) },
+  { id: 'guide', label: 'Guide', url: '/guide/', show: true },
 ].filter((i) => i.show);
 
 let empty: string[] = [];

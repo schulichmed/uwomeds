@@ -24,6 +24,7 @@ const exports = has(...EXPORT_ROLES);
   <AdminNav current="home" />
   <h1>Admin</h1>
   <p class="muted">Signed in as {Astro.locals.user?.email}.</p>
+  <p class="notice">New here? The <a href="/guide/">guide</a> shows the steps for each of your areas.</p>
   <ul class="tiles">
     {clubs && (
       <li class="tile">
