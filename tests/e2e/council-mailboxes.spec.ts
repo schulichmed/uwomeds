@@ -5,14 +5,16 @@ import { signInAs } from './helpers';
 
 test.setTimeout(180_000);
 
-test('the council page lists every position mailbox with a Copy button', async ({ page }) => {
+test("the council page shows each member's mailbox on their card, and lists only the rest below", async ({ page }) => {
   await page.goto('/council/');
+  // Seed members: President and VP Internal, so 14 of the 16 mailboxes are listed below.
   const list = page.getByTestId('council-mailboxes');
-  await expect(list.getByRole('listitem')).toHaveCount(16);
-  const president = list.getByRole('listitem').filter({ hasText: 'President' }).first();
+  await expect(list.getByRole('listitem')).toHaveCount(14);
+  await expect(list.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveCount(0);
+  await expect(list.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toBeVisible();
+  const president = page.locator('.org-row:not([data-testid="council-mailboxes"]) > .person').filter({ hasText: 'Sample President' });
   await expect(president.getByRole('link', { name: 'hippo.president@uwo.ca' })).toHaveAttribute('href', 'mailto:hippo.president@uwo.ca');
   await expect(president.getByRole('button', { name: 'Copy hippo.president@uwo.ca' })).toBeVisible();
-  await expect(list.getByRole('link', { name: 'hippo.tachy@uwo.ca' })).toBeVisible();
 });
 
 test('the President mailbox gets the elections and editing links on sign-in', async ({ page }) => {
