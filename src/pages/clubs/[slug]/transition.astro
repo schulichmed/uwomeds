@@ -1,0 +1,146 @@
+---
+// The yearly club transition report (Noor, 2026-12-21): the council's "Hippo Clubs Transition
+// Form" as a form on the site. Each spring an outgoing exec sends it with the club's
+// transition document. Any signed-in student may send it (as with the Google Form); the
+// club's own execs, community admins and the IT Director see what was sent. The document goes
+// to a private bucket; the "transition" list gets a link only.
+export const prerender = false;
+import FormChoice from '../../../components/FormChoice.astro';
+import FormText from '../../../components/FormText.astro';
+import PageHead from '../../../components/PageHead.astro';
+import PrivacyNotice from '../../../components/PrivacyNotice.astro';
+import Base from '../../../layouts/Base.astro';
+import { IT_CONTACT } from '../../../data/people';
+import { requireUser } from '../../../lib/auth';
+import {
+  FORM_CAMPUS_LABEL, TRANSITION_DOC_TYPES, academicYear, checkTransitionDoc, execLinesText, parseTransition, type Errors,
+} from '../../../lib/club-forms';
+import { sendMail } from '../../../lib/mail';
+import { createServerClient } from '../../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+const supabase = createServerClient(Astro);
+const env = Astro.locals.runtime?.env;
+const slug = Astro.params.slug ?? '';
+const year = academicYear();
+
+const { data: clubRow } = supabase
+  ? await supabase.from('clubs').select('id, slug, name, campuses, archived').eq('slug', slug).maybeSingle()
+  : { data: null };
+const club = clubRow as { id: string; slug: string; name: string; campuses: string[]; archived: boolean } | null;
+if (!club || club.archived) return new Response('Club not found', { status: 404 });
+
+const { data: deadlineRow } = await supabase!.from('site_settings').select('value').eq('key', 'transition_deadline').maybeSingle();
+const deadline = typeof (deadlineRow as { value?: unknown } | null)?.value === 'string' ? String((deadlineRow as { value: string }).value) : '';
+const deadlineText = /^\d{4}-\d{2}-\d{2}$/.test(deadline)
+  ? new Date(`${deadline}T12:00:00Z`).toLocaleDateString('en-CA', { dateStyle: 'long', timeZone: 'UTC' })
+  : '';
+
+// Start the form with the club's shown execs as this year's execs.
+const { data: execRows } = await supabase!.from('club_execs').select('name, email').eq('club_id', club.id).order('position');
+let raw: Record<string, string> = {
+  current_execs: execLinesText(((execRows ?? []) as { name: string; email: string | null }[]).filter((e) => e.email).map((e) => ({ name: e.name, email: e.email!, campus: null }))),
+};
+let choice: Record<string, string> = {
+  campus: club.campuses.length === 2 ? 'both' : club.campuses[0] ?? '',
+};
+let errors: Errors = {};
+let problem = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const parsed = parseTransition(form);
+  raw = parsed.raw;
+  errors = parsed.errors;
+  choice = Object.fromEntries(['continuing', 'campus', 'has_advisor', 'events_held'].map((k) => [k, String(form.get(k) ?? '')]));
+  const doc = form.get('document');
+  const file = doc instanceof File && doc.size > 0 ? doc : null;
+  const docProblem = checkTransitionDoc(file);
+  if (docProblem) errors.document = docProblem;
+  if (!Object.keys(errors).length && file) {
+    const path = `transition/${year}/${club.id}/${Date.now()}.${TRANSITION_DOC_TYPES[file.type]}`;
+    const { error: upErr } = await supabase!.storage.from('transition-reports').upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) {
+      console.error('transition upload', upErr.message);
+      problem = "The document couldn't be uploaded. Please try again.";
+    } else {
+      const t = parsed.input;
+      const { error } = await supabase!.from('club_transition_reports').insert({
+        club_id: club.id, academic_year: year, continuing: t.continuing, campus: t.campus,
+        current_execs: t.current_execs, incoming_execs: t.incoming_execs,
+        maintainer_name: t.maintainer_name, maintainer_email: t.maintainer_email,
+        members: t.members, has_advisor: t.has_advisor, advisor: t.advisor || null, events_held: t.events_held,
+        first_event: t.first_event, second_event: t.second_event, allocated_budget: t.allocated_budget, money_spent: t.money_spent,
+        document_path: path, submitted_by: Astro.locals.user?.id, submitter_email: Astro.locals.user?.email ?? '',
+      });
+      if (error) {
+        console.error('transition save', error.code, error.message);
+        problem = `The report couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+      } else {
+        const { data: to } = await supabase!.rpc('transition_recipients');
+        try {
+          await sendMail(env ?? {}, {
+            to: ((to ?? []) as string[]).length ? (to as string[]) : [IT_CONTACT],
+            subject: `Transition report: ${club.name.replace(/[\r\n]+/g, ' ')}`,
+            text: `A club transition report was sent: ${Astro.url.origin}/admin/club-forms/`,
+          });
+        } catch (err) {
+          console.error('transition mail', err instanceof Error ? err.message : err);
+        }
+        return Astro.redirect(`/clubs/${club.slug}/transition/?sent=1`, 303);
+      }
+    }
+  }
+  if (!problem && Object.keys(errors).length) problem = 'Please fix the highlighted questions.';
+  Astro.response.status = 400;
+}
+
+// What this club has already sent this year (visible to its execs, the sender and admins).
+const { data: sentRows } = await supabase!.from('club_transition_reports')
+  .select('submitted_at, submitter_email, late').eq('club_id', club.id).eq('academic_year', year).order('submitted_at', { ascending: false });
+const already = (sentRows ?? []) as { submitted_at: string; submitter_email: string; late: boolean }[];
+const sent = Astro.url.searchParams.get('sent') === '1';
+const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium' });
+const EVENTS = Array.from({ length: 11 }, (_, i) => [String(i), i === 10 ? '10 or more' : String(i)] as const);
+---
+<Base title={`Transition report: ${club.name}`}>
+  <p class="muted"><a href={`/clubs/${club.slug}/`}>{club.name}</a> / Transition report</p>
+  <PageHead title="Club transition report" lead={`${club.name}, ${year}. Every club sends this once a year so the council knows which clubs continue and who the incoming execs are.`} />
+  {sent && <p class="notice" role="status">Thanks. Your transition report was sent.</p>}
+  {already.length > 0 && !sent && (
+    <p class="notice">This club already sent a report this year ({already.map((a) => `${fmt(a.submitted_at)}${a.late ? ', late' : ''}`).join('; ')}). Sending another one keeps both; the council reads the latest.</p>
+  )}
+  {deadlineText && <p>Due by <strong>{deadlineText}</strong>.</p>}
+  <form method="post" enctype="multipart/form-data" class="stack" novalidate>
+    {problem && <p class="error-summary" role="alert">{problem}</p>}
+    <FormChoice name="continuing" legend="Is your club continuing next year?" options={[['yes', 'Yes'], ['no', 'No']]} value={choice.continuing} error={errors.continuing} />
+    <FormChoice name="campus" legend="Which campus is the club active on?" options={Object.entries(FORM_CAMPUS_LABEL)} value={choice.campus} error={errors.campus} />
+    <FormText name="current_execs" label={`Current execs (${year})`} rows={5} value={raw.current_execs} error={errors.current_execs}
+      hint={'One per line: name, @meds.uwo.ca email, campus.\nWe filled in the execs shown on your club page. Fix it if anything changed.'} />
+    <FormText name="incoming_execs" label="Incoming execs for next year" rows={5} value={raw.incoming_execs} error={errors.incoming_execs}
+      hint="Same format. Leave empty if the club is not continuing." />
+    <FormText name="maintainer" label="Incoming webpage manager" value={raw.maintainer} error={errors.maintainer}
+      hint={'One incoming exec who keeps your club page up to date: name, @meds.uwo.ca email.\nThey need to sign in at uwomeds.com with that email to get editing access. We recommend updating your club page before the summer.'} />
+    <FormText name="members" label="How many members does the club have?" hint="Execs included. An estimate is fine." value={raw.members} error={errors.members} inputmode="numeric" maxlength={6} />
+    <FormChoice name="has_advisor" legend="Do you have a faculty advisor?" options={[['yes', 'Yes'], ['no', 'No']]} value={choice.has_advisor} error={errors.has_advisor} />
+    <FormText name="advisor" label="If yes, who is your faculty advisor?" value={raw.advisor} error={errors.advisor} maxlength={300} />
+    <FormChoice name="events_held" legend="How many events did you hold this year?" options={EVENTS} value={choice.events_held} error={errors.events_held}
+      hint={'One-off and recurring events both count. Clubs need at least 2 events a school year to stay active (1 if the club started after January).'} />
+    <FormText name="first_event" label="Name and date of your first event" value={raw.first_event} error={errors.first_event} maxlength={500} />
+    <FormText name="second_event" label="Name and date of your second event" hint="Write N/A if the club started after January." value={raw.second_event} error={errors.second_event} maxlength={500} />
+    <FormText name="allocated_budget" label="Your club's allocated budget this year" maxlength={200} value={raw.allocated_budget} error={errors.allocated_budget}
+      hint={'If you applied but weren\'t given a budget, write $0. If you didn\'t apply, write N/A.'} />
+    <FormText name="money_spent" label="Total spent on club expenses" maxlength={200} value={raw.money_spent} error={errors.money_spent}
+      hint={'Allocated budget and out-of-pocket spending together. For example: given $100, spent all of it plus $50 of your own: write $150. Given $50, spent nothing: write $0. No budget needed for any event: write "no expenses".'} />
+    <div class:list={['field', { 'has-error': errors.document }]}>
+      <label for="document">Your club's transition document</label>
+      <span class="hint" id="document-hint">One PDF or Word file, up to 10 MB.</span>
+      <input type="file" id="document" name="document" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" aria-describedby={errors.document ? 'document-hint document-error' : 'document-hint'} />
+      {errors.document && <p class="error" id="document-error">{errors.document}</p>}
+    </div>
+    <PrivacyNotice contact={IT_CONTACT} />
+    <button class="button" type="submit">Send the transition report</button>
+  </form>
+</Base>

@@ -1,0 +1,133 @@
+---
+// Propose a new club (Noor, 2026-12-21): the council's "New Club Proposal Form" as a form on
+// the site. Any signed-in student. It saves the proposal as pending and emails the "proposal"
+// list a link only. The Community Relations Directors decide on /admin/club-forms/;
+// approving creates the club page and gives the webpage managers editing rights.
+export const prerender = false;
+import FormChoice from '../../components/FormChoice.astro';
+import FormText from '../../components/FormText.astro';
+import PageHead from '../../components/PageHead.astro';
+import PrivacyNotice from '../../components/PrivacyNotice.astro';
+import Base from '../../layouts/Base.astro';
+import { IT_CONTACT } from '../../data/people';
+import { requireUser } from '../../lib/auth';
+import { FORM_CAMPUS_LABEL, parseProposal, type Errors } from '../../lib/club-forms';
+import { sendMail } from '../../lib/mail';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+const supabase = createServerClient(Astro);
+const env = Astro.locals.runtime?.env;
+const CLUBS_POLICY_URL = 'https://docs.google.com/document/d/1DT_-EsK1ytPKZ9vrDma4hKFkA_KqwtqS/edit';
+
+let raw: Record<string, string> = {};
+let choice: Record<string, string> = {};
+let errors: Errors = {};
+let problem = '';
+
+if (Astro.request.method === 'POST' && supabase) {
+  const form = await Astro.request.formData();
+  const parsed = parseProposal(form);
+  raw = parsed.raw;
+  errors = parsed.errors;
+  choice = { campus: String(form.get('campus') ?? ''), collects_fees: String(form.get('collects_fees') ?? ''), policy_read: String(form.get('policy_read') ?? '') };
+  if (!Object.keys(errors).length) {
+    const p = parsed.input;
+    const { error } = await supabase.from('club_proposals').insert({
+      name: p.name, campus: p.campus, execs: p.execs, mandate: p.mandate, planned_events: p.planned_events, edid: p.edid,
+      collects_fees: p.collects_fees, fee_details: p.fee_details || null, short_description: p.short_description,
+      mission: p.mission, managers: p.managers.map(({ name, email }) => ({ name, email })),
+    });
+    if (error?.hint === 'rate_limit') problem = "You've sent 3 proposals today. Please try again tomorrow.";
+    else if (error) {
+      console.error('club proposal', error.code, error.message);
+      problem = `Your proposal couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+    } else {
+      const { data: to } = await supabase.rpc('proposal_recipients');
+      try {
+        await sendMail(env ?? {}, {
+          to: ((to ?? []) as string[]).length ? (to as string[]) : [IT_CONTACT],
+          subject: 'A new club proposal is waiting',
+          text: `A new club proposal is waiting: ${Astro.url.origin}/admin/club-forms/`,
+        });
+      } catch (err) {
+        console.error('proposal mail', err instanceof Error ? err.message : err);
+      }
+      return Astro.redirect('/clubs/propose/?sent=1', 303);
+    }
+  }
+  Astro.response.status = 400;
+}
+
+// The signed-in student's own proposals and what was decided.
+const { data: mine } = supabase
+  ? await supabase.from('club_proposals').select('id, name, status, decision_note, submitted_at, club_id')
+      .eq('submitted_by', Astro.locals.user?.id ?? '').order('submitted_at', { ascending: false })
+  : { data: null };
+const { data: clubSlugs } = supabase && (mine ?? []).some((m: { club_id: string | null }) => m.club_id)
+  ? await supabase.from('clubs').select('id, slug').in('id', (mine ?? []).map((m: { club_id: string | null }) => m.club_id).filter(Boolean))
+  : { data: null };
+const slugOf = new Map(((clubSlugs ?? []) as { id: string; slug: string }[]).map((c) => [c.id, c.slug]));
+const sent = Astro.url.searchParams.get('sent') === '1';
+const STATUS = { pending: 'Waiting for a decision', approved: 'Approved', declined: 'Not approved' } as const;
+---
+<Base title="Propose a new club">
+  <PageHead title="Propose a new club" lead="Start a new Schulich Meds club. The Community Relations Directors and council review every proposal." />
+  {sent && <p class="notice" role="status">Thanks. Your proposal was sent. You'll see the decision here, and the Community Relations Directors may contact you with questions.</p>}
+  {(mine ?? []).length > 0 && (
+    <section aria-labelledby="mine-h">
+      <h2 id="mine-h">Your proposals</h2>
+      <ul class="plain-list">
+        {(mine as { id: string; name: string; status: keyof typeof STATUS; decision_note: string | null; club_id: string | null }[]).map((m) => (
+          <li>
+            <strong>{m.name}</strong>: {STATUS[m.status]}
+            {m.status === 'approved' && m.club_id && slugOf.get(m.club_id) && <>. <a href={`/clubs/${slugOf.get(m.club_id)}/`}>Open your club page</a></>}
+            {m.decision_note && <p class="muted prewrap">{m.decision_note}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+  {!supabase ? (
+    <p class="notice">The form isn't switched on yet. Email <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+  ) : (
+    <form method="post" class="stack" novalidate>
+      <p>Before you start, read the <a href={CLUBS_POLICY_URL} rel="noopener">Clubs Policy</a>. Every club must be open to all Schulich medical students, have at least 5 members (execs included) by the September or January budget review, and hold at least 2 events a school year (1 if founded in the second semester).</p>
+      {problem && <p class="error-summary" role="alert">{problem}</p>}
+      {Object.keys(errors).length > 0 && !problem && <p class="error-summary" role="alert">Please fix the highlighted questions.</p>}
+
+      <h2>Part 1: Club details</h2>
+      <FormText name="name" label="Club name" hint="Full name, with any abbreviation in brackets." value={raw.name} error={errors.name} maxlength={200} />
+      <FormChoice name="campus" legend="Which campus?" options={Object.entries(FORM_CAMPUS_LABEL)} value={choice.campus} error={errors.campus} />
+      <FormText name="execs" label="Club executives (at least 2)" rows={4} value={raw.execs} error={errors.execs}
+        hint={'One per line: name, @meds.uwo.ca email, campus.\nFor example: Jordan Lee, jlee2029@meds.uwo.ca, London'} />
+      <FormText name="mandate" label="Club mandate" rows={6} maxlength={5000} value={raw.mandate} error={errors.mandate}
+        hint={"Describe the club's purpose and how it benefits its members, in the spirit of the University Code of Student Conduct. It must not overlap with an existing club: if it might, talk to that club about joining as a new section first."} />
+      <FormText name="planned_events" label="Planned events" rows={5} maxlength={5000} value={raw.planned_events} error={errors.planned_events}
+        hint="The meetings and events the club plans to offer." />
+      <FormText name="edid" label="Equity, diversity, inclusion and decolonization (EDID) statement" rows={5} maxlength={5000} value={raw.edid} error={errors.edid}
+        hint="How your events will teach, promote or uphold EDID principles. For example: diverse speakers, accessible events, food for different dietary needs." />
+      <FormChoice name="collects_fees" legend="Will the club collect fees?" options={[['yes', 'Yes'], ['no', 'No']]} value={choice.collects_fees} error={errors.collects_fees} />
+      <FormText name="fee_details" label="If yes: fee amount and what the money is for" rows={3} maxlength={2000} value={raw.fee_details} error={errors.fee_details}
+        hint="See section 4.1.vi of the Clubs Policy." />
+
+      <h2>Part 2: Your club page on uwomeds.com</h2>
+      <FormText name="short_description" label="Short description" maxlength={150} value={raw.short_description} error={errors.short_description}
+        hint="A one-line tagline for the club directory. Up to 150 characters." />
+      <FormText name="mission" label="Mission statement or welcome message" rows={6} maxlength={1500} value={raw.mission} error={errors.mission}
+        hint="Shown on your club page. Up to 1500 characters." />
+      <FormText name="managers" label="Webpage managers" rows={2} value={raw.managers} error={errors.managers}
+        hint={'One or more execs who will keep the club page up to date. One per line: name, @meds.uwo.ca email.\nThey can edit the page as soon as the club is approved, once they sign in at uwomeds.com with that email.'} />
+
+      <div class:list={['field', { 'has-error': errors.policy_read }]}>
+        <label><input type="checkbox" name="policy_read" checked={choice.policy_read === 'on'} aria-describedby={errors.policy_read ? 'policy_read-error' : undefined} /> I have read the Clubs Policy</label>
+        {errors.policy_read && <p class="error" id="policy_read-error">{errors.policy_read}</p>}
+      </div>
+      <p class="muted">New clubs are approved at the discretion of the Community Relations Directors and the Hippocratic Council.</p>
+      <PrivacyNotice contact={IT_CONTACT} />
+      <button class="button" type="submit">Send the proposal</button>
+    </form>
+  )}
+</Base>
