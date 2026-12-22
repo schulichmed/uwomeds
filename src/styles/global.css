@@ -585,3 +585,29 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .election-timeline { margin-bottom: 4px; }
 .over-limit { color: var(--bad); font-weight: 650; }
 audio { max-width: 100%; }
+
+/* Club budgets (Noor, 2026-12-21) */
+.budget-form { max-width: 860px; }
+.budget-form [hidden], .budget-form tr[hidden] { display: none !important; }
+.budget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 14px; }
+.budget-grid .wide { grid-column: 1 / -1; }
+.budget-scroll { overflow-x: auto; }
+.budget-lines { width: 100%; border-collapse: collapse; min-width: 480px; }
+.budget-lines caption { text-align: left; }
+.budget-lines th { text-align: left; font-weight: 650; color: var(--muted); font-size: 0.92rem; padding: 0 6px 4px 0; }
+.budget-lines td { padding: 0 6px 6px 0; }
+.budget-lines td:first-child { width: 50%; }
+.budget-lines td:last-child { width: 9rem; }
+.budget-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+.budget-subtotal { margin: 0; font-weight: 650; }
+.budget-grand p:first-child { font-size: 1.25rem; font-weight: 750; margin: 0 0 4px; }
+.budget-dl { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: 6px 16px; margin: 0 0 16px; }
+.budget-dl dt { font-weight: 650; color: var(--muted); }
+.budget-dl dd { margin: 0; }
+.budget-dl ul.plain { list-style: none; padding: 0; margin: 0; }
+.budget-table .num, .budget-admin .num { text-align: right; font-variant-numeric: tabular-nums; }
+.budget-admin input[type=text] { min-height: 40px; padding: 6px 10px; }
+.budget-table { width: 100%; border-collapse: collapse; font-size: 0.96rem; }
+.budget-table th, .budget-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.budget-table thead th { font-weight: 650; color: var(--muted); border-bottom-color: var(--border); }
+.budget-table tfoot th, .budget-table tfoot td { font-weight: 700; border-bottom: 0; }
