@@ -4,3 +4,10 @@ name = "uwomeds"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
+
+# MedFriend's Anki decks (and source.zip). Read by the gate in src/lib/medfriend.ts; filled by
+# scripts/sync-medfriend-decks.mjs and MedFriend's own source-zip workflow. The bucket must exist
+# before a deploy, or `wrangler pages deploy` fails (docs/switch-over.md, "The MedFriend move").
+[[r2_buckets]]
+binding = "MEDFRIEND_DECKS"
+bucket_name = "medfriend-decks"

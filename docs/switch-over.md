@@ -1,6 +1,6 @@
 # Switch-over: tonight, Tuesday, December 22, 2026
 
-uwomeds.com moves from WordPress on Bluehost to this site tonight. Noor moved it up from January 5 on 2026-12-22. **The MedFriend move** (the old schulichmed.github.io/preclerkship address becomes a notice) **is separate, date to be set**; see its section below. Plan Task 21, steps 2 to 16.
+uwomeds.com moves from WordPress on Bluehost to this site tonight. Noor moved it up from January 5 on 2026-12-22. **The MedFriend move** (the old schulichmed.github.io/preclerkship address becomes a notice) **is separate, on Monday 2027-01-04**; see its section below. Plan Task 21, steps 2 to 16.
 
 **Who does what.** **Noor** = the IT Director (Cloudflare, Supabase, GitHub settings, Bluehost, anything signed in as `schulichmed` or `hippoit@uwo.ca`). **Builder** = whoever writes the code (Claude or a volunteer), working only through pull requests. The builder never signs in to a dashboard and never holds a secret.
 
@@ -111,14 +111,14 @@ Record the switch-over in `docs/log/2026-27.md` (one line, no names).
 | 15 | At handover | Delete Noor's `CLAUDE_CODE_OAUTH_TOKEN`; the next IT Director chooses Claude or manual (`using-claude.md`) | Noor |
 | 16 | May 2029 | Bluehost hosting lapses: remove its MX, `mail` and DKIM records and drop `a mx include:websitewelcome.com` from SPF | IT Director then |
 
-## The MedFriend move: separate, date to be set
+## The MedFriend move: separate, Monday 2027-01-04
 
-MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day, likely once the decks bucket is set up. Noor is deciding the date.
+MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from tonight, copied nightly from the public repo. The move itself (the old address becomes a notice, the repo goes private, Firebase stops) happens on its own day, Monday 2027-01-04 (set by Noor), once the decks bucket is set up.
 
 **Before the MedFriend move:**
 - **Banner two weeks before.** schulichmed/preclerkship#764 is back to draft: its text still says January 5. Put the new date in `move-notice.js` (`WHEN`), rebuild, then merge at least two weeks ahead (builder, then Noor reviews as `schulichmed`).
-- **R2** is already active (it holds the backups). What remains: create the bucket `medfriend-decks`, and add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to the MedFriend repo's Actions secrets (Noor).
-- **Builder:** `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`; decks synced to R2 with the `MEDFRIEND_DECKS` binding; deck links point at `/medfriend/`; the default repo in `deploy.yml` and `src/lib/medfriend-report.ts` becomes `schulichmed/medfriend`; MedFriend's links to its repo (`tools/build_hub.py`, `tools/report-worker/`) updated.
+- **R2** is already active (it holds the backups). What remains (Noor, before merging the uwomeds PR below): create the bucket `medfriend-decks` (the `MEDFRIEND_DECKS` binding in `wrangler.toml` makes every deploy fail until it exists); add `CLOUDFLARE_API_TOKEN` (R2 Edit only) and `CLOUDFLARE_ACCOUNT_ID` to the MedFriend repo's Actions secrets (for `source.zip`); and make sure the uwomeds repo's own `CLOUDFLARE_API_TOKEN` can also edit R2 (for the decks), or the deck sync warns and skips.
+- **Builder** (draft PRs, merged by Noor on the day): in uwomeds, `deploy.yml` checks out `vars.MEDFRIEND_REPO` with `MEDFRIEND_READ_TOKEN`, the default repo in `deploy.yml` and `src/lib/medfriend-report.ts` becomes `schulichmed/medfriend`, decks are synced to R2 by `scripts/sync-medfriend-decks.mjs` (read through the `MEDFRIEND_DECKS` binding) and deck links point at `/medfriend/`; in MedFriend, its links to its own repo (`tools/build_hub.py`, `tools/report-worker/`, the pages that name it) say `medfriend`.
 
 **On the MedFriend day** (Noor, unless marked builder). Keep this order.
 
@@ -128,7 +128,7 @@ MedFriend is already readable at uwomeds.com/medfriend behind the sign-in from t
 4. **Let the site read it.** As `schulichmed`: **Settings, Developer settings, Fine-grained tokens, Generate**, repository access only `schulichmed/medfriend`, permission **Contents: Read**, expiry 1 year. In schulichmed/uwomeds, **Settings, Secrets and variables, Actions**:
    - Secret `MEDFRIEND_READ_TOKEN` = that token.
    - Variable `MEDFRIEND_REPO` = `schulichmed/medfriend`.
-   - Builder: merge the uwomeds and MedFriend PRs that change the repo name in code.
+   - Merge the two draft PRs that change the repo name in code: the MedFriend one (in `schulichmed/medfriend`, after the rename) and the uwomeds one into `build`. Then merge `build` into `main` for the live site.
    - Anyone with a local clone: `git remote set-url origin https://github.com/schulichmed/medfriend.git`.
    - `MEDFRIEND_ISSUES_TOKEN` stays paused. Skip it.
    Then **Actions, Deploy, Run workflow** on `main`, and check uwomeds.com/medfriend/ still opens.

@@ -4,7 +4,7 @@ Every account is owned by the council's role address, **hippoit@uwo.ca**, never 
 
 | Account | What it's for | Notes |
 |---|---|---|
-| GitHub organization `schulichmed` | Code, deploys, scheduled jobs | Repositories `uwomeds` (site) and `preclerkship` (MedFriend). Actions secrets hold every key the site needs. |
+| GitHub organization `schulichmed` | Code, deploys, scheduled jobs | Repositories `uwomeds` (site) and `medfriend` (MedFriend, private). Actions secrets hold every key the site needs. |
 | Cloudflare | Hosting (Pages project `uwomeds`), DNS for uwomeds.com, Turnstile spam protection, R2 for MedFriend decks | The deploy token has no expiry: replace it at each handover. |
 | Supabase | Database, sign-in, file storage | Project in Canada Central. Free plan. |
 | Cloudflare R2 | Nightly backups | Bucket `uwomeds-backup`, location North America, in the same Cloudflare account as the site. |
