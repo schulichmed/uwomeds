@@ -87,6 +87,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 
   <section aria-labelledby="timeline-h">
     <h2 id="timeline-h">The club year <span class="cb-count">{doneCount} of {STEPS.length} done</span></h2>
+    <div class="cb-track" tabindex="0" role="region" aria-label="Club year steps, September to May">
     <ol class="cb-timeline">
       {STEPS.map((s) => {
         const task = stepTasks.get(s.key);
@@ -131,6 +132,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
         );
       })}
     </ol>
+    </div>
   </section>
 
   <section class="cb-board-card panel" aria-labelledby="board-h">
