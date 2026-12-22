@@ -78,8 +78,8 @@ export const EXPORT_SETS: readonly ExportSet[] = [
 /** The roles that have something to export (for the admin menu). */
 export const EXPORT_ROLES: readonly AppRole[] = [...new Set(EXPORT_SETS.flatMap((s) => s.roles))];
 
-export function setsFor(role: AppRole | null | undefined): ExportSet[] {
-  return role ? EXPORT_SETS.filter((s) => s.roles.includes(role)) : [];
+export function setsFor(roles: readonly AppRole[] | null | undefined): ExportSet[] {
+  return EXPORT_SETS.filter((s) => (roles ?? []).some((r) => s.roles.includes(r)));
 }
 
 /** An academic year's span, Toronto time: "2026-27" is Sept 1, 2026 up to Sept 1, 2027. */

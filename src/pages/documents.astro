@@ -2,13 +2,14 @@
 // Council documents, from Supabase content_items (collection 'document').
 export const prerender = false;
 import PageHead from '../components/PageHead.astro';
+import { can } from '../lib/auth';
 import Base from '../layouts/Base.astro';
 import { listCollection, mediaUrl } from '../lib/content';
 import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const docs = await listCollection(createServerClient(Astro), 'document');
-const canEdit = Astro.locals.role === 'page_editor' || Astro.locals.role === 'site_admin';
+const canEdit = can(Astro.locals, 'page_editor', 'site_admin');
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
 const link = (d: { url?: string; file_path?: string }) => {

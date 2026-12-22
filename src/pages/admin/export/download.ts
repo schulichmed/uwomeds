@@ -12,7 +12,7 @@ export const prerender = false;
 export const GET: APIRoute = async (ctx) => {
   const signedOut = requireUser(ctx);
   if (signedOut) return signedOut;
-  const set = setsFor(ctx.locals.role).find((s) => s.id === ctx.url.searchParams.get('set'));
+  const set = setsFor(ctx.locals.roles).find((s) => s.id === ctx.url.searchParams.get('set'));
   if (!set) return new Response('Not allowed', { status: 403 });
   const supabase = createServerClient(ctx);
   if (!supabase) return new Response('Not set up', { status: 503 });

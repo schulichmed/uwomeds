@@ -2,7 +2,7 @@
 // Page editing home (plan Task 16): what page editors can change on the site.
 export const prerender = false;
 import Base from '../../layouts/Base.astro';
-import { requireRole } from '../../lib/auth';
+import { can, requireRole } from '../../lib/auth';
 import { COLLECTIONS } from '../../lib/content-edit';
 import { createServerClient } from '../../lib/supabase';
 
@@ -27,7 +27,7 @@ const pages = (data ?? []) as { slug: string; data: { title?: string } }[];
     <ul class="content-list">
       {pages.map((p) => <li><a href={`/edit/page/${p.slug}/`}>{p.data.title ?? p.slug}</a></li>)}
     </ul>
-    {Astro.locals.role === 'site_admin' && <p><a href="/edit/page/">Add or delete a menu page</a></p>}
+    {can(Astro.locals, 'site_admin') && <p><a href="/edit/page/">Add or delete a menu page</a></p>}
   </section>
 
   <section aria-labelledby="lists-h">
