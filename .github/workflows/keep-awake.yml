@@ -1,0 +1,36 @@
+# Keeps the Supabase project awake. On the free plan Supabase pauses a project after a week
+# without activity (quiet beta weeks, the summer), and the site is down until someone restores
+# it in the dashboard. Once a day this makes one read of the public club list through the API,
+# with the public (anon) key: no student data, nothing written.
+# GitHub runs schedules only from `main`, so this file must also be copied there, like
+# backup.yml and renewals.yml. GitHub also turns off schedules in a repository with no commits
+# for 60 days; re-enable it on the Actions tab if that happens.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY isn't set; nothing to ping."
+            exit 0
+          fi
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/clubs?select=slug&limit=1")
+          echo "Supabase answered $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase answered $status. If the project is paused, restore it in the Supabase dashboard."
+            exit 1
+          fi
