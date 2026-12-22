@@ -12,7 +12,7 @@ export const SECTIONS: Section[] = [
     id: 'council',
     label: 'Council',
     home: '/council/',
-    paths: ['/council/', '/documents/', '/meetings-and-updates/', '/sponsors/', '/privacy/', '/terms/', '/edit/'],
+    paths: ['/council/', '/documents/', '/meetings-and-updates/', '/sponsors/', '/elections/', '/privacy/', '/terms/', '/edit/'],
   },
   {
     id: 'resources',

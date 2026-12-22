@@ -1,0 +1,64 @@
+---
+// The candidates page: every candidate's platform and recorded speech, by position, once
+// nominations have closed and platforms are due (the database decides; before that it
+// returns nothing). Speeches play through short-lived signed links from private storage.
+export const prerender = false;
+import PageHead from '../../components/PageHead.astro';
+import Base from '../../layouts/Base.astro';
+import { LIMITS, formatWhen, loadElection, phase } from '../../lib/elections';
+import { createServerClient } from '../../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const supabase = createServerClient(Astro);
+const { election, positions, failed } = supabase ? await loadElection(supabase) : { election: null, positions: [], failed: false };
+if (failed) Astro.response.status = 503;
+const p = election ? phase(election) : null;
+
+interface Candidate { nomination_id: string; position_id: string; candidate_name: string; platform: string | null; speech_path: string | null }
+let candidates: Candidate[] = [];
+const urls = new Map<string, string>();
+if (supabase && election && p?.candidatesPublic) {
+  const { data, error } = await supabase.rpc('election_candidates', { p_election: election.id });
+  if (error) console.error('election candidates', error.code, error.message);
+  candidates = (data ?? []) as Candidate[];
+  const paths = candidates.map((c) => c.speech_path).filter((x): x is string => !!x);
+  if (paths.length) {
+    const { data: signed, error: sErr } = await supabase.storage.from('election-speeches').createSignedUrls(paths, 3600);
+    if (sErr) console.error('speech links', sErr.message);
+    for (const s of signed ?? []) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
+  }
+}
+---
+<Base title="Candidates">
+  <PageHead title="Candidates" lead={election?.title} />
+  <p class="muted"><a href="/elections/">Elections</a> / Candidates</p>
+  {failed && <p class="error-summary" role="alert">The election details couldn't load. Please try again in a minute.</p>}
+  {!election && !failed && <p>No election is running right now.</p>}
+  {election && p && !p.candidatesPublic && (
+    <p>Platforms and speeches are published here once nominations have closed and they are due{election.platforms_due ? ` (${formatWhen(election.platforms_due)}, Toronto time)` : ''}.</p>
+  )}
+  {election && p?.candidatesPublic && (
+    <>
+      {p.votingOpen && election.voting_url && <p class="notice"><strong>Voting is open until {formatWhen(election.voting_close)}.</strong> <a class="button small" href={election.voting_url} rel="noopener">Vote</a></p>}
+      {positions.map((pos) => {
+        const here = candidates.filter((c) => c.position_id === pos.id);
+        return (
+          <section aria-labelledby={`pos-${pos.id}`}>
+            <h2 id={`pos-${pos.id}`}>{pos.title}</h2>
+            <p class="muted">{[pos.term, `platform up to ${LIMITS[pos.kind].words} words, speech up to ${LIMITS[pos.kind].minutes} minutes`].filter(Boolean).join(' · ')}</p>
+            {here.length === 0 && <p>No candidates.</p>}
+            {here.map((c) => (
+              <article class="research-card" aria-labelledby={`c-${c.nomination_id}`}>
+                <h3 id={`c-${c.nomination_id}`}>{c.candidate_name}</h3>
+                {c.speech_path && urls.get(c.speech_path)
+                  ? <p><audio controls preload="none" src={urls.get(c.speech_path)} aria-label={`Speech by ${c.candidate_name}`}></audio></p>
+                  : <p class="muted">No recorded speech.</p>}
+                {c.platform ? <p class="prewrap">{c.platform}</p> : <p class="muted">No platform submitted.</p>}
+              </article>
+            ))}
+          </section>
+        );
+      })}
+    </>
+  )}
+</Base>

@@ -579,3 +579,9 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .cb-progress progress { flex: 0 0 8rem; height: 10px; accent-color: var(--ok); }
 .cb-scroll { overflow-x: auto; }
 .cb-overview .cb-step-col { font-size: 0.86rem; white-space: nowrap; }
+
+/* Elections (Noor, 2026-12-21) */
+.election-positions { list-style: none; padding: 0; }
+.election-timeline { margin-bottom: 4px; }
+.over-limit { color: var(--bad); font-weight: 650; }
+audio { max-width: 100%; }

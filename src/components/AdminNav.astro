@@ -5,7 +5,7 @@
 import { createServerClient } from '../lib/supabase';
 import { emptyBookingLists, RECIPIENT_LISTS, type RecipientRow } from '../lib/recipients';
 
-interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'recipients' | 'people' }
+interface Props { current: 'home' | 'clubs' | 'club-forms' | 'bookings' | 'recipients' | 'people' | 'elections' }
 const { current } = Astro.props;
 const role = Astro.locals.role;
 const items = [
@@ -17,6 +17,7 @@ const items = [
   { id: 'recipients', label: 'Email recipients', url: '/admin/recipients/', show: role === 'site_admin' },
   { id: 'people', label: 'People', url: '/admin/people/', show: role === 'site_admin' },
   { id: 'research', label: 'Research opportunities', url: '/admin/research/', show: role === 'research_editor' || role === 'page_editor' || role === 'site_admin' },
+  { id: 'elections', label: 'Elections', url: '/admin/elections/', show: role === 'elections_manager' },
 ].filter((i) => i.show);
 
 let empty: string[] = [];

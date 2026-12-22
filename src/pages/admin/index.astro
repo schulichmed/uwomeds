@@ -6,7 +6,7 @@ import AdminNav from '../../components/AdminNav.astro';
 import { requireRole } from '../../lib/auth';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'site_admin');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'site_admin');
 if (denied) return denied;
 const role = Astro.locals.role;
 const clubs = role === 'community_admin' || role === 'site_admin';
@@ -14,6 +14,7 @@ const bookings = role === 'booking_admin' || role === 'site_admin';
 const pages = role === 'page_editor' || role === 'site_admin';
 const recipients = role === 'site_admin';
 const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
+const elections = role === 'elections_manager';
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -41,7 +42,7 @@ const research = role === 'research_editor' || role === 'page_editor' || role ==
     {recipients && (
       <li class="tile">
         <h2><a href="/admin/recipients/">Email recipients</a></h2>
-        <p>Who the site emails about booking requests, contact messages and research opportunities.</p>
+        <p>Who the site emails about booking requests, contact messages, research opportunities and election nominations.</p>
       </li>
     )}
     {pages && (
@@ -54,6 +55,12 @@ const research = role === 'research_editor' || role === 'page_editor' || role ==
       <li class="tile">
         <h2><a href="/admin/research/">Research opportunities</a></h2>
         <p>Approve research studies submitted for Schulich students before they show on Academic Resources.</p>
+      </li>
+    )}
+    {elections && (
+      <li class="tile">
+        <h2><a href="/admin/elections/">Elections</a></h2>
+        <p>Set up council elections: positions, timeline, rules and resources. Read nominations, platforms and speeches.</p>
       </li>
     )}
   </ul>

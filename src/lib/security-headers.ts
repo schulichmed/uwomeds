@@ -21,6 +21,8 @@ const SITE_CSP = [
   "img-src 'self' data: https://*.supabase.co",
   "font-src 'self'",
   "connect-src 'self' https://*.supabase.co",
+  // Election speeches play from private Supabase storage through signed links.
+  "media-src 'self' https://*.supabase.co",
   // Turnstile and the contact page's map (Task 13), Instagram (Task 5), Google Calendar and
   // Sheets embeds (Task 15).
   'frame-src https://challenges.cloudflare.com https://maps.google.com https://www.google.com https://www.instagram.com https://calendar.google.com https://docs.google.com',
