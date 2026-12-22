@@ -294,6 +294,8 @@ export function stepLink(key: StepKey, slug: string, reimbursementUrl: string | 
   switch (key) {
     case 'proposal':
       return { href: '/clubs/propose/', label: 'Proposal form' };
+    case 'budget':
+      return { href: `/clubs/${club}/budget/`, label: 'Budget form' };
     case 'page':
       return { href: `/clubs/${club}/edit/`, label: 'Edit the club page' };
     case 'reimbursement':

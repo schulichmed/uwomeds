@@ -24,6 +24,7 @@ import {
   type Task,
 } from '../../../lib/club-board';
 import { openBoardPage } from '../../../lib/club-board-page';
+import { budgetStatusLine, clubBudgetStatus } from '../../../lib/budget-admin';
 
 const page = await openBoardPage(Astro);
 if (page.state === 'response') return page.response;
@@ -32,14 +33,16 @@ let board: Awaited<ReturnType<typeof loadBoard>> | null = null;
 let people: Awaited<ReturnType<typeof loadBoardPeople>> | null = null;
 let reimbursementUrl: string | null = null;
 let transitionAt: string | null = null;
+let budget: Awaited<ReturnType<typeof clubBudgetStatus>> = null;
 let loadFailed = false;
 if (page.state === 'ok') {
   try {
-    [board, reimbursementUrl, transitionAt, people] = await Promise.all([
+    [board, reimbursementUrl, transitionAt, people, budget] = await Promise.all([
       loadBoard(page.supabase, page.club.id, page.year),
       reimbursementFormUrl(page.supabase),
       transitionSentAt(page.supabase, page.club.id, page.year),
       loadBoardPeople(page.supabase, page.club.id),
+      clubBudgetStatus(page.supabase, page.club.id, page.year),
     ]);
   } catch (err) {
     console.error(err);
@@ -58,6 +61,7 @@ const ok = DONE_MESSAGE[okKey] ?? '';
 const helperNote = okKey.startsWith('helper');
 const execNames = (people?.execs ?? []).map((e) => e.name.trim()).filter(Boolean);
 const sentOn = transitionAt ? formatDue(transitionAt.slice(0, 10), today) : null;
+const budgetLine = budgetStatusLine(budget, today);
 const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug : '';
 ---
 {page.state === 'failed' || loadFailed ? (
@@ -99,7 +103,9 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
         const task = stepTasks.get(s.key);
         const done = task?.status === 'done';
         const fullLink = stepLink(s.key, slug, reimbursementUrl);
-        const link = s.key === 'page' && !page.editPage ? null : fullLink;
+        // The club page and the budget are the primary contact's (RLS: is_club_editor or a club admin).
+        const editorsOnly = s.key === 'page' || s.key === 'budget';
+        const link = editorsOnly && !page.editPage ? null : fullLink;
         const state = task ? dueState(task.due, task.status, today) : 'none';
         return (
           <li class:list={['cb-step', { done }]} id={`step-${s.key}`}>
@@ -112,9 +118,11 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
                 {done ? <span class="cb-status done">Done</span> : task?.status === 'doing' ? <span class="cb-status doing">In progress</span> : null}
               </p>
               <p class="cb-about">{s.about}</p>
+              {s.key === 'budget' && budgetLine && <p class="cb-about" data-testid="budget-status"><strong>{budgetLine}.</strong></p>}
               {s.key === 'transition' && sentOn && <p class="cb-about"><strong>Sent {sentOn}.</strong></p>}
               {s.key === 'reimbursement' && !link && <p class="cb-about muted">The finance team's form link is coming soon.</p>}
               {s.key === 'page' && !page.editPage && <p class="cb-about muted">Your club's primary contact edits the club page.</p>}
+              {s.key === 'budget' && !page.editPage && <p class="cb-about muted">Your club's primary contact sends the budget.</p>}
               <div class="cb-actions">
                 {link && (link.external
                   ? <a class="button small secondary" href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>
