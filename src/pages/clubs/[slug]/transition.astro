@@ -118,6 +118,7 @@ const EVENTS = Array.from({ length: 11 }, (_, i) => [String(i), i === 10 ? '10 o
     <p class="notice">This club already sent a report this year ({already.map((a) => `${fmt(a.submitted_at)}${a.late ? ', late' : ''}`).join('; ')}). Sending another one keeps both; the council reads the latest.</p>
   )}
   {deadlineText && <p>Due by <strong>{deadlineText}</strong>.</p>}
+  <p>Not sure what to write? <a href="https://drive.google.com/drive/folders/1hDD6OyDQnXTfYY-KnAS3OA6pTOPBzXG9" target="_blank" rel="noopener">See past clubs' reports</a> (opens in Google Drive).</p>
   <form method="post" enctype="multipart/form-data" class="stack" novalidate>
     {problem && <p class="error-summary" role="alert">{problem}</p>}
     <FormChoice name="continuing" legend="Is your club continuing next year?" options={[['yes', 'Yes'], ['no', 'No']]} value={choice.continuing} error={errors.continuing} />
