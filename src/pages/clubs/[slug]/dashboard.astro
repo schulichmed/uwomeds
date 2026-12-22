@@ -97,7 +97,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
 
   <section aria-labelledby="timeline-h">
     <h2 id="timeline-h">The club year <span class="cb-count">{doneCount} of {STEPS.length} done</span></h2>
-    <div class="cb-track" tabindex="0" role="region" aria-label="Club year steps, September to May">
+    <div class="cb-track" role="region" aria-label="Club year steps, September to May">
     <ol class="cb-timeline">
       {STEPS.map((s) => {
         const task = stepTasks.get(s.key);
@@ -115,7 +115,7 @@ const slug = page.state === 'ok' || page.state === 'forbidden' ? page.club.slug 
               <h3>{s.title}</h3>
               <p class="cb-meta">
                 {task?.due && <span class:list={['cb-due', state]}>{state === 'over' ? 'Overdue, was due ' : 'Due '}{formatDue(task.due, today)}</span>}
-                {done ? <span class="cb-status done">Done</span> : task?.status === 'doing' ? <span class="cb-status doing">In progress</span> : null}
+                {!done && task?.status === 'doing' ? <span class="cb-status doing">In progress</span> : null}
               </p>
               <p class="cb-about">{s.about}</p>
               {s.key === 'budget' && budgetLine && <p class="cb-about" data-testid="budget-status"><strong>{budgetLine}.</strong></p>}
