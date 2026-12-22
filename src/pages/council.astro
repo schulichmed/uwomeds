@@ -1,7 +1,7 @@
 ---
 // Council members, a plain list in position order (Noor's call), from Supabase content_items.
-// Under each member, their position's shared mailbox (Noor, 2026-12-22), and below the list
-// every position's mailbox, since some positions (OWeek, Tachycardia) have no member listed.
+// Under each member, their position's shared mailbox (Noor, 2026-12-22). Below the list, only the
+// mailboxes no listed member covers (Noor: don't repeat the rest).
 // Every mailto link gets a Copy button from src/scripts/copy-email.ts, as on club pages.
 export const prerender = false;
 import PageHead from '../components/PageHead.astro';
@@ -19,6 +19,9 @@ const mailOf = (role: string) => {
   return e && known.has(e) ? e : null;
 };
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
+// Mailboxes no listed member covers (e.g. OWeek), shown below the list; the rest sit on each card.
+const claimed = new Set(members.map((m) => mailOf(m.data.role)).filter(Boolean));
+const unclaimed = mailboxes.filter((m) => !claimed.has(m.email));
 const canEdit = can(Astro.locals, 'page_editor', 'site_admin');
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
@@ -40,16 +43,18 @@ if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
     })}
   </ul>
 
-  <section aria-labelledby="mailboxes-h" class="council-mailboxes">
-    <h2 id="mailboxes-h">Council emails</h2>
-    <p>Each position has its own shared email, which stays the same from year to year.</p>
-    <ul class="org-row" data-testid="council-mailboxes">
-      {mailboxes.map((m) => (
-        <li class="person">
-          <span class="role">{m.position}</span>
-          <a href={`mailto:${m.email}`}>{m.email}</a>
-        </li>
-      ))}
-    </ul>
-  </section>
+  {unclaimed.length > 0 && (
+    <section aria-labelledby="mailboxes-h" class="council-mailboxes">
+      <h2 id="mailboxes-h">Other council emails</h2>
+      <p>Positions with no member listed above.</p>
+      <ul class="org-row" data-testid="council-mailboxes">
+        {unclaimed.map((m) => (
+          <li class="person">
+            <span class="role">{m.position}</span>
+            <a href={`mailto:${m.email}`}>{m.email}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
 </Base>
