@@ -1,0 +1,68 @@
+# One-off switch-over settings, run by hand from the Actions tab (Noor, 2026-12-22).
+# Uses the secrets already in this repo, so nobody signs in to a dashboard for these.
+# Each step prints what it changed and never prints a secret.
+name: Settings
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: What to do
+        type: choice
+        options:
+          - supabase-urls
+          - turnstile-check
+          - pages-production-main
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supabase sign-in URLs for uwomeds.com
+        if: inputs.step == 'supabase-urls'
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          api="https://api.supabase.com/v1/projects/$REF/config/auth"
+          cur=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api")
+          echo "Before: site_url=$(echo "$cur" | jq -r .site_url)"
+          echo "Before: redirect URLs=$(echo "$cur" | jq -r .uri_allow_list)"
+          list=$(echo "$cur" | jq -r '.uri_allow_list // ""' | tr ',' '\n' | sed '/^$/d')
+          list=$(printf '%s\nhttps://uwomeds.com/**\nhttps://www.uwomeds.com/**\n' "$list" | sed '/^$/d' | awk '!seen[$0]++' | paste -sd, -)
+          body=$(jq -n --arg s "https://uwomeds.com" --arg u "$list" '{site_url:$s, uri_allow_list:$u}')
+          new=$(curl -fsS -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$body" "$api")
+          echo "After: site_url=$(echo "$new" | jq -r .site_url)"
+          echo "After: redirect URLs=$(echo "$new" | jq -r .uri_allow_list)"
+
+      - name: Turnstile widget hostnames
+        if: inputs.step == 'turnstile-check'
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          r=$(curl -sS -H "Authorization: Bearer $TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/challenges/widgets")
+          if [ "$(echo "$r" | jq -r .success)" != "true" ]; then
+            echo "This token can't read Turnstile widgets: $(echo "$r" | jq -c '[.errors[]?.message]')"
+            exit 0
+          fi
+          echo "$r" | jq -r '.result[] | "\(.name): \(.domains | join(", "))"'
+          echo "$r" | jq -e '[.result[].domains[]] | index("uwomeds.com")' >/dev/null && echo "uwomeds.com is listed." || echo "uwomeds.com is NOT listed yet."
+
+      - name: Pages production branch to main
+        if: inputs.step == 'pages-production-main'
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/pages/projects/uwomeds"
+          echo "Before: $(curl -fsS -H "Authorization: Bearer $TOKEN" "$api" | jq -r .result.production_branch)"
+          after=$(curl -fsS -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"production_branch":"main"}' "$api" | jq -r .result.production_branch)
+          echo "After: $after"
+          [ "$after" = main ]
