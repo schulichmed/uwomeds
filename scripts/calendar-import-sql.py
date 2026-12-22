@@ -2,8 +2,8 @@
 
 Run by .github/workflows/calendar-import.yml, first for the old site's "Hippo General Events"
 calendar (Noor, 2026-12-22). Recurring events are expanded. The (L) / (W) / (B) title prefix
-the old calendar used sets the campus and is dropped from the title. Descriptions are left out:
-room-booking entries can carry the booker's contact details. Safe to re-run: an event with the
+the old calendar used sets the campus and is dropped from the title. Descriptions come across as
+plain text (Noor, 2026-12-22). Safe to re-run: an event with the
 same title and start time is skipped.
 Usage: python calendar-import-sql.py <calendar.ics> <since YYYY-MM-DD> <until YYYY-MM-DD> > import.sql
 """
@@ -31,6 +31,7 @@ def as_dt(v):
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding='utf-8')
     path, since, until = sys.argv[1:4]
     cal = icalendar.Calendar.from_ical(open(path, 'rb').read())
     events = recurring_ical_events.of(cal).between(date.fromisoformat(since), date.fromisoformat(until))
@@ -52,11 +53,15 @@ def main() -> None:
             end = start + timedelta(hours=1)
         category = "'{council}'" if re.search(r'\b(hippo|council)\b', title, re.I) else "'{club}'"
         loc = str(ev.get('LOCATION', '')).replace('\\,', ',')
+        desc = str(ev.get('DESCRIPTION', ''))
+        desc = re.sub(r'<br\s*/?>|</p>', '\n', desc, flags=re.I)
+        desc = re.sub(r'<[^>]+>', '', desc).replace('&nbsp;', ' ').replace('&amp;', '&')
+        desc = re.sub(r'\n{3,}', '\n\n', desc).strip()
         s = start.astimezone(timezone.utc).isoformat()
         e = end.astimezone(timezone.utc).isoformat()
         out.append(
-            'insert into public.events (title, starts_at, ends_at, location, campuses, categories) '
-            f"select {q(title, 200)}, '{s}', '{e}', {q(loc, 500)}, {campuses}::public.campus[], {category}::text[] "
+            'insert into public.events (title, description, starts_at, ends_at, location, campuses, categories) '
+            f"select {q(title, 200)}, {q(desc, 5000)}, '{s}', '{e}', {q(loc, 500)}, {campuses}::public.campus[], {category}::text[] "
             f"where not exists (select 1 from public.events x where lower(x.title) = lower({q(title, 200)}) and x.starts_at = '{s}');"
         )
         n += 1
