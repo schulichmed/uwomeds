@@ -129,5 +129,5 @@ test('a both-campus reschedule emails each address once', async ({ page }) => {
   }
 
   const mine = await waitFor(student, 'We received your room booking request', 1);
-  expect(mine.texts[0]).toContain('Original booking: 2027-03-07');
+  expect(mine.texts[0]).toContain('Original booking date: 2027-03-07');
 });
