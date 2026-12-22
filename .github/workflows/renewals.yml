@@ -1,0 +1,37 @@
+# Monthly reminders for renewals and deadlines (plan Task 17), from docs/overview/renewals.yml.
+# On the 1st it opens one issue per item in its reminder window, titled
+# "Reminder: <name> by <due_on>", unless an open issue with that title exists.
+# GitHub runs schedules only from `main`, so this file is also there; it reads `build`.
+name: Renewal reminders
+
+on:
+  schedule:
+    - cron: '0 13 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: build
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/check-renewals.mjs > due.jsonl
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            title="Reminder: $(jq -r .name <<<"$line") by $(jq -r .due_on <<<"$line")"
+            existing=$(gh issue list --state open --search "\"$title\" in:title" --json title --jq "map(select(.title == \"$title\")) | length")
+            if [ "$existing" != 0 ]; then echo "Open already: $title"; continue; fi
+            body=$(jq -r '"Due: \(.due_on)\n\(if .cost_cad then "Cost: about $\(.cost_cad) CAD\n" else "" end)\nWhat to do: \(.action)\n\nFrom docs/overview/renewals.yml (plan Task 17). Close this issue when it is done."' <<<"$line")
+            gh issue create --title "$title" --body "$body"
+          done < due.jsonl
