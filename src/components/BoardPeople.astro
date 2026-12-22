@@ -7,14 +7,17 @@ import { MAX_HELPERS, type BoardPeople } from '../lib/club-board';
 interface Props {
   people: BoardPeople;
   manageHelpers: boolean;
+  /** The note after adding or removing a helper. */
+  message?: string;
 }
-const { people, manageHelpers } = Astro.props;
+const { people, manageHelpers, message = '' } = Astro.props;
 const addedOn = (iso: string) =>
   iso ? new Date(iso).toLocaleDateString('en-CA', { dateStyle: 'medium', timeZone: 'America/Toronto' }) : '';
 const full = people.helpers.length >= MAX_HELPERS;
 ---
 <section class="panel cb-people" id="people" aria-labelledby="people-h">
   <h2 id="people-h">Who can see this board</h2>
+  {message && <p class="flash" role="status">{message}</p>}
   <p>Your club's execs from this year's club sheet, the helpers your execs add, and the Community Relations Directors. Nobody else, including other clubs.</p>
 
   <h3>Execs</h3>

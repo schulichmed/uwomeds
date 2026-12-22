@@ -30,7 +30,7 @@ describe('the club year steps', () => {
   it('run from the proposal form to the transition report', () => {
     expect(STEPS[0].key).toBe('proposal');
     expect(STEPS.at(-1)?.key).toBe('transition');
-    expect(STEP_BY_KEY.budget.owner).toBe('VP Finance');
+    expect(STEPS).toHaveLength(7);
   });
   it('fall due in the right calendar year', () => {
     expect(stepDue(STEP_BY_KEY.proposal, '2026-27')).toBe('2026-09-30');
@@ -65,7 +65,7 @@ describe('dueState', () => {
 describe('checkTask', () => {
   const base = { title: ' Book the room ', owner: ' VP Events ', due: '2027-01-10', notes: 'a\r\nb', link: '', status: 'doing' };
   it('tidies a good task', () => {
-    expect(checkTask(base)).toEqual({ ok: true, value: { title: 'Book the room', owner: 'VP Events', due: '2027-01-10', notes: 'a\nb', link_url: null, status: 'doing' } });
+    expect(checkTask(base)).toEqual({ ok: true, value: { title: 'Book the room', owner: 'VP Events', due: '2027-01-10', notes: 'a\nb', link_url: null, status: 'doing', initiative: '' } });
   });
   it('refuses a blank task, a bad date and a non-web link', () => {
     const r = checkTask({ ...base, title: ' ', due: '2027-13-45x', link: 'javascript:alert(1)' });
@@ -86,7 +86,7 @@ describe('checkBoardLink', () => {
 });
 
 describe('sortTasks', () => {
-  const t = (title: string, due: string | null, step: Task['step'] = null): Task => ({ id: title, step, title, owner: '', due, status: 'todo', notes: '', linkUrl: null, position: 0 });
+  const t = (title: string, due: string | null, step: Task['step'] = null): Task => ({ id: title, step, title, owner: '', due, status: 'todo', notes: '', linkUrl: null, position: 0, initiative: '' });
   it('orders by due date, undated last, then timeline order', () => {
     const sorted = sortTasks([t('Undated', null), t('Booking', null, 'booking'), t('Later', '2027-02-01'), t('Budget', '2026-10-31', 'budget'), t('Page', '2026-10-31', 'page')]);
     expect(sorted.map((x) => x.title)).toEqual(['Budget', 'Page', 'Later', 'Booking', 'Undated']);

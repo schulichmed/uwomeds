@@ -68,7 +68,7 @@ const nextStep = (c: Card) => STEPS.find((s) => !c.done.has(s.key));
                 <p class="muted">{next ? <>Next: {next.title}</> : 'Every step is done for this year.'}</p>
                 <p class="button-row">
                   <a class="button small" href={`/clubs/${c.slug}/dashboard/`}>Dashboard</a>
-                  <a class="button small secondary" href={`/clubs/${c.slug}/tasks/`}>Task board</a>
+                  <a class="button small secondary" href={`/clubs/${c.slug}/dashboard/#board`}>Task board</a>
                   <a class="button small secondary" href={`/clubs/${c.slug}/`}>Club page</a>
                   {c.canEdit && <a class="button small secondary" href={`/clubs/${c.slug}/edit/`}>Edit the club page</a>}
                 </p>

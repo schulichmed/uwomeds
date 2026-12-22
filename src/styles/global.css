@@ -483,7 +483,7 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 .copy-email:hover { background: var(--purple-line); }
 .copy-email:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 
-/* Club dashboard, task board and My clubs (/clubs/<slug>/dashboard/, /tasks/, /clubs/mine/) */
+/* Club dashboard, task board and My clubs (/clubs/<slug>/dashboard/, /clubs/mine/) */
 .cb-count { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 6px; font-stretch: 100%; letter-spacing: 0; }
 .cb-track { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--n4) transparent; margin: 12px 0 8px; padding-bottom: 6px; }
 .cb-track:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
