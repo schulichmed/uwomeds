@@ -1,7 +1,7 @@
 /** Roles, matching the database enum `public.app_role` (supabase/migrations). */
-export type AppRole = 'student' | 'page_editor' | 'booking_admin' | 'community_admin' | 'research_editor' | 'elections_manager' | 'finance_admin' | 'site_admin';
+export type AppRole = 'student' | 'page_editor' | 'booking_admin' | 'community_admin' | 'research_editor' | 'elections_manager' | 'finance_admin' | 'calendar_editor' | 'site_admin';
 
-export const APP_ROLES: readonly AppRole[] = ['student', 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'site_admin'];
+export const APP_ROLES: readonly AppRole[] = ['student', 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'calendar_editor', 'site_admin'];
 
 interface GuardCtx {
   url: URL;

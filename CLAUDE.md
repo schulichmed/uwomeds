@@ -3,7 +3,7 @@
 Spec: `docs/planning/2026-10-24-uwomeds-revamp-design.md`. Build plan (task by task): `docs/planning/2026-10-24-uwomeds-revamp.md`. Words: `CONTEXT.md`. Design brief: `PRODUCT.md`.
 
 ## Stack
-Astro 5 (static pages + server routes with `prerender = false`) on Cloudflare Pages via `@astrojs/cloudflare`. Supabase (Postgres, Auth, Storage; Canada Central) with row-level security as the authority. Brevo for site emails. Google Calendar API for approved bookings. pnpm, exact versions only.
+Astro 5 (static pages + server routes with `prerender = false`) on Cloudflare Pages via `@astrojs/cloudflare`. Supabase (Postgres, Auth, Storage; Canada Central) with row-level security as the authority. Brevo for site emails. The events calendar is the site's own `events` table (filled from confirmed bookings, editable by calendar editors) with `.ics` feeds at `/calendar.ics`. pnpm, exact versions only.
 
 ## Branches
 - `main`: the council demo (sample data, `localStorage`), published to https://schulichmed.github.io/uwomeds/ by `pages.yml`. Demo fixes go here, then merge `main` into `build`.
@@ -32,7 +32,7 @@ Astro 5 (static pages + server routes with `prerender = false`) on Cloudflare Pa
 - Keep Hippo branding: logo and the purple `#582c83` family from the live site.
 
 ## Secrets
-Only in GitHub Actions secrets (deploy) and Cloudflare Pages secrets (runtime, synced by `deploy.yml`). Never in files, chat, or logs. Google calendar (plan Task 0A step 6) is on hold: the beta runs with `CALENDAR_MODE=mock`.
+Only in GitHub Actions secrets (deploy) and Cloudflare Pages secrets (runtime, synced by `deploy.yml`). Never in files, chat, or logs.
 
 ## docs/
 `docs/planning/` holds the spec and the plan (a trimmed public copy; the full planning record is private). The handover vault (`START-HERE.md`, `overview/`, `runbooks/`, `log/`) arrives with Task 18.

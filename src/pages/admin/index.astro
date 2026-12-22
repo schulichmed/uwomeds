@@ -7,7 +7,7 @@ import { requireRole } from '../../lib/auth';
 import { EXPORT_ROLES } from '../../lib/export';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'site_admin');
+const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'calendar_editor', 'site_admin');
 if (denied) return denied;
 const role = Astro.locals.role;
 const clubs = role === 'community_admin' || role === 'site_admin';
@@ -16,6 +16,7 @@ const pages = role === 'page_editor' || role === 'site_admin';
 const recipients = role === 'site_admin';
 const research = role === 'research_editor' || role === 'page_editor' || role === 'site_admin';
 const elections = role === 'elections_manager';
+const calendar = role === 'calendar_editor' || role === 'page_editor' || role === 'site_admin';
 const budgets = role === 'finance_admin' || role === 'site_admin';
 const exports = !!role && EXPORT_ROLES.includes(role);
 ---
@@ -33,7 +34,13 @@ const exports = !!role && EXPORT_ROLES.includes(role);
     {bookings && (
       <li class="tile">
         <h2><a href="/admin/bookings/">Bookings</a></h2>
-        <p>Room booking requests. Moving to the new site soon.</p>
+        <p>Room booking requests for each campus. Confirm one after booking the room in Outlook, or decline, move or cancel it. The requester is emailed each time.</p>
+      </li>
+    )}
+    {calendar && (
+      <li class="tile">
+        <h2><a href="/admin/calendar/">Events calendar</a></h2>
+        <p>Confirmed bookings are listed on their own. Add other events, fix any event, or cancel one.</p>
       </li>
     )}
     {recipients && (

@@ -3,7 +3,7 @@
 // the same switch as the club pages.
 export const prerender = false;
 import Base from '../layouts/Base.astro';
-import EventsCalendar from '../components/EventsCalendar.astro';
+import { EVENT_COLUMNS, campusLabel, torontoDate, torontoTime, type CalEvent } from '../lib/calendar';
 import { href } from '../lib/paths';
 import { PHOTOS } from '../components/photos';
 import { icon } from '../components/icons';
@@ -19,6 +19,18 @@ try {
 } catch (err) {
   console.error('home instagram setting', err);
 }
+// The next five events on the calendar (plan Task 11).
+let upcoming: CalEvent[] = [];
+try {
+  const sb = createServerClient(Astro);
+  const { data } = sb
+    ? await sb.from('events').select(EVENT_COLUMNS).eq('status', 'scheduled').gte('ends_at', new Date().toISOString()).order('starts_at').limit(5)
+    : { data: null };
+  upcoming = (data ?? []) as CalEvent[];
+} catch (err) {
+  console.error('home events', err);
+}
+const dayName = (iso: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${torontoDate(iso)}T12:00:00Z`));
 // Same caching as a club page: public for 5 minutes, never stored when signed in.
 setClubPageCache(Astro.response.headers, !!Astro.locals.user);
 ---
@@ -71,8 +83,17 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
   </ul>
 
   <section class="home-calendar" aria-label="Events calendar">
-    <p class="demo-note">Demo: the real site shows the council's Google Calendar here. This month view uses sample events and the bookings approved in this browser.</p>
-    <EventsCalendar />
+    <h2>Coming up</h2>
+    {upcoming.length === 0
+      ? <p class="muted">No events on the calendar yet.</p>
+      : (
+        <ul class="agenda">
+          {upcoming.map((e) => (
+            <li><strong>{e.title}</strong><br />{dayName(e.starts_at)}, {torontoTime(e.starts_at)}{e.location && <> · {e.location}</>} · {campusLabel(e.campuses)}</li>
+          ))}
+        </ul>
+      )}
+    <p><a href={href('/calendar/')}>See the full calendar and subscribe</a></p>
   </section>
 
   <section class="home-instagram" aria-labelledby="ig-h">

@@ -5,7 +5,8 @@ insert into public.allowed_emails (email, role, note) values
   ('community@meds.uwo.ca', 'community_admin', 'fake seed account'),
   ('editor@meds.uwo.ca', 'page_editor', 'fake seed account'),
   ('research.editor@meds.uwo.ca', 'research_editor', 'fake seed account'),
-  ('finance@meds.uwo.ca', 'finance_admin', 'fake seed account')
+  ('finance@meds.uwo.ca', 'finance_admin', 'fake seed account'),
+  ('calendar@meds.uwo.ca', 'calendar_editor', 'fake seed account')
 on conflict (email) do nothing;
 
 insert into auth.users (
