@@ -1,7 +1,7 @@
-/* The club task board, styled after the OSM task board (noorsimsam.com/osm/): its palette,
+/* The club task board on the dashboard, styled after the OSM task board (noorsimsam.com/osm/): its palette,
    type (Chivo, IBM Plex Sans and Mono, self-hosted), summary strip, filter bar, initiative
-   sections with dense task rows, and the timeline. Scoped to .osm so the site header and
-   footer keep the site's look. */
+   sections with dense task rows, and the timeline. Scoped to .osm so the rest of the dashboard
+   keeps the site's look. */
 .osm {
   --bg: #f6f5fb; --surface: #ffffff; --fg: #1d1838; --muted: #5f5a78; --line: #dedbea;
   --indigo: #291576; --indigo-soft: #ece8fb; --teal: #2f8a73; --teal-soft: #e4f3ee;
@@ -13,9 +13,10 @@
   color-scheme: light;
   background: var(--bg); color: var(--fg); font: 15px/1.5 var(--f-body);
   display: flex; flex-direction: column; gap: 20px;
-  max-width: 1040px; margin: 0 auto; padding: 20px 0 48px;
+  margin: 28px 0; padding: 18px; border-radius: 14px; border: 1px solid var(--line);
 }
-body:has(.osm) { background: #f6f5fb; }
+.osm .board-title { font-size: clamp(22px, 3vw, 28px); font-weight: 800; color: var(--indigo); }
+@media (max-width: 520px) { .osm { padding: 12px 10px; margin-left: -6px; margin-right: -6px; } }
 .osm * { box-sizing: border-box; }
 .osm [hidden] { display: none !important; }
 .osm.js .nojs-only { display: none; }
@@ -78,7 +79,7 @@ body:has(.osm) { background: #f6f5fb; }
 .osm .picker .other { width: 12rem; flex: 0 1 12rem; padding: 3px 10px; border-radius: 999px; font-size: 13px; }
 @media (max-width: 720px) { .osm .addgrid, .osm .edit { grid-template-columns: 1fr 1fr; } .osm .addgrid .span2 { grid-column: 1 / -1; } }
 
-.osm #board { display: flex; flex-direction: column; gap: 20px; }
+.osm #board-views { display: flex; flex-direction: column; gap: 20px; }
 .osm #listView { display: flex; flex-direction: column; gap: 20px; }
 .osm section.init { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0; }
 .osm .ihead { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 12px 14px; border-bottom: 1px solid var(--line); }

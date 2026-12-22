@@ -19,7 +19,7 @@ function pref(k: Pref, v?: string): string | null {
 }
 
 export function startBoard(): void {
-  const root = document.getElementById('osm');
+  const root = document.querySelector<HTMLElement>('.osm');
   if (!root) return;
   root.classList.add('js');
   document.getElementById('form-errors')?.focus();

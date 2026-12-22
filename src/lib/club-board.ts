@@ -23,8 +23,6 @@ export const MAX_HELPERS = 15;
 /** The group the timeline steps sit in on the board. */
 export const CLUB_YEAR = 'Club year';
 
-/** Owner suggestions for the board's owner field. */
-export const OWNER_SUGGESTIONS = ['Club execs', 'President', 'VP Finance', 'Community Relations Director'] as const;
 
 /** Shortcut slots shown as "Add ..." buttons until the club fills them. */
 export const LINK_SLOTS: readonly { label: string; phrase: string }[] = [
@@ -39,7 +37,6 @@ export interface Step {
   /** Short month label on the timeline. */
   when: string;
   title: string;
-  owner: string;
   /** Plain-words line under the step. */
   about: string;
   /** Default due date as month and day, in the academic year's calendar (Sep to Dec = first year). */
@@ -48,13 +45,13 @@ export interface Step {
 
 /** The club year, September to May (Noor's sketch). */
 export const STEPS: readonly Step[] = [
-  { key: 'proposal', when: 'Sep', title: 'New club proposal form', owner: 'Club execs', about: 'New clubs only: propose the club to the council.', due: [9, 30] },
-  { key: 'training', when: 'Sep', title: 'Clubs training and slides', owner: 'Club execs', about: 'Go to the clubs training and read the slides.', due: [10, 15] },
-  { key: 'budget', when: 'Oct', title: 'Club budget', owner: 'VP Finance', about: "Send your year's budget to the VP Finance.", due: [10, 31] },
-  { key: 'page', when: 'Oct', title: 'Club page update', owner: 'Club execs', about: 'Check your description, execs, logo and socials.', due: [10, 31] },
-  { key: 'reimbursement', when: 'All year', title: 'Club reimbursement form', owner: 'VP Finance', about: "Claim club spending on the finance team's form.", due: null },
-  { key: 'booking', when: 'All year', title: 'Event booking', owner: 'Club execs', about: 'Book rooms for your events.', due: null },
-  { key: 'transition', when: 'May', title: 'Transition report', owner: 'Community Relations Director (Senior)', about: "Hand over to next year's execs and name their point of contact.", due: [5, 15] },
+  { key: 'proposal', when: 'Sep', title: 'New club proposal form', about: 'New clubs only: propose the club to the council.', due: [9, 30] },
+  { key: 'training', when: 'Sep', title: 'Clubs training and slides', about: 'Go to the clubs training and read the slides.', due: [10, 15] },
+  { key: 'budget', when: 'Oct', title: 'Club budget', about: "Send your year's budget to the VP Finance.", due: [10, 31] },
+  { key: 'page', when: 'Oct', title: 'Club page update', about: 'Check your description, execs, logo and socials.', due: [10, 31] },
+  { key: 'reimbursement', when: 'All year', title: 'Club reimbursement form', about: "Claim club spending on the finance team's form.", due: null },
+  { key: 'booking', when: 'All year', title: 'Event booking', about: 'Book rooms for your events.', due: null },
+  { key: 'transition', when: 'May', title: 'Transition report', about: "Hand over to next year's execs and name their point of contact.", due: [5, 15] },
 ];
 
 export const STEP_BY_KEY = Object.fromEntries(STEPS.map((s) => [s.key, s])) as Record<StepKey, Step>;
@@ -162,7 +159,7 @@ export function sortTasks(tasks: Task[]): Task[] {
 
 /** Add this year's timeline steps the club doesn't have yet. Already-added steps are left alone. */
 export async function ensureSteps(client: SupabaseClient, clubId: string, year: string): Promise<void> {
-  const rows = STEPS.map((s, i) => ({ club_id: clubId, academic_year: year, step: s.key, title: s.title, owner: s.owner, due: stepDue(s, year), position: i }));
+  const rows = STEPS.map((s, i) => ({ club_id: clubId, academic_year: year, step: s.key, title: s.title, owner: '', due: stepDue(s, year), position: i }));
   const { error } = await client.from('club_tasks').upsert(rows, { onConflict: 'club_id,academic_year,step', ignoreDuplicates: true });
   if (error) throw new Error(`club steps: ${error.message}`);
 }

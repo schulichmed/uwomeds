@@ -59,4 +59,11 @@ grant select, insert, update, delete on public.club_board_initiatives to authent
 revoke execute on function public.club_board_initiatives_limit(), public.club_board_initiatives_guard()
   from public, anon, authenticated;
 
+-- The club year steps no longer name council roles as owners (Noor, 2026-12-21): "Club execs",
+-- "VP Finance" and "Community Relations Director (Senior)" were who each form goes to, not
+-- people in the club. Steps start unassigned so the club picks its own owner; owners a club
+-- already chose are kept.
+update public.club_tasks set owner = ''
+where step is not null and owner in ('Club execs', 'VP Finance', 'Community Relations Director (Senior)');
+
 notify pgrst, 'reload schema';

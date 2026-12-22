@@ -30,7 +30,7 @@ describe('the club year steps', () => {
   it('run from the proposal form to the transition report', () => {
     expect(STEPS[0].key).toBe('proposal');
     expect(STEPS.at(-1)?.key).toBe('transition');
-    expect(STEP_BY_KEY.budget.owner).toBe('VP Finance');
+    expect(STEPS).toHaveLength(7);
   });
   it('fall due in the right calendar year', () => {
     expect(stepDue(STEP_BY_KEY.proposal, '2026-27')).toBe('2026-09-30');

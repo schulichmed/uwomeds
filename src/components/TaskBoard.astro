@@ -1,0 +1,332 @@
+---
+// The club task board, laid out and working like the OSM task board (noorsimsam.com/osm/,
+// Noor, 2026-12-21), on the club dashboard under the club year: a summary strip, a filter
+// bar (initiative, owner, list or timeline, status), "Add a task" and "Add an initiative",
+// then one section per initiative with dense task rows (status menu, owner, due date, notes,
+// Edit and Delete), or a timeline of the dated tasks. The club year's steps are the first
+// section. Plain forms and links, so it works without JavaScript; the bundled script makes
+// the filters, views, status menus, Edit and Delete instant, as on the OSM board.
+import '@fontsource/chivo/600.css';
+import '@fontsource/chivo/800.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '../styles/osm-board.css';
+import {
+  CLUB_YEAR,
+  MAX_INITIATIVE,
+  MAX_NOTES,
+  MAX_OWNER,
+  MAX_TITLE,
+  STATUSES,
+  type BoardLink,
+  type Initiative,
+  type Task,
+} from '../lib/club-board';
+import { dueLabel, groupTasks, ownersOf, STATUS_PILL, summarise, timeline, type Group } from '../lib/osm-board';
+
+interface Props {
+  board: { tasks: Task[]; links: BoardLink[]; initiatives: Initiative[] };
+  /** The club's exec names from the club sheet, for the owner tick boxes. */
+  execNames: string[];
+  today: string;
+  /** The note after a save, shown in the board's status line when statusHere. */
+  message: string;
+  statusHere: boolean;
+}
+const { board, execNames, today, message, statusHere } = Astro.props;
+const tasks = board.tasks;
+const groups = groupTasks(tasks, board.initiatives);
+const sum = summarise(tasks, today);
+const tl = timeline(groups, today);
+
+// Filters and open forms come from the address, so they work without JavaScript too.
+const q = Astro.url.searchParams;
+const fInit = groups.some((g) => g.key === q.get('init')) ? (q.get('init') as string) : '';
+const allOwners = [...new Set(tasks.flatMap(ownersOf))].sort((a, b) => a.localeCompare(b));
+const fOwner = allOwners.includes(q.get('owner') ?? '') ? (q.get('owner') as string) : '';
+const fStatus = ['open', ...STATUSES].includes(q.get('status') ?? '') ? (q.get('status') as string) : '';
+const view = q.get('view') === 'tl' ? 'tl' : 'list';
+const editId = q.get('edit') ?? '';
+const deleteId = q.get('delete') ?? '';
+const editInit = q.get('editinit') ?? '';
+const removeInit = q.get('removeinit') ?? '';
+
+const statusOk = (t: Task) => !fStatus || (fStatus === 'open' ? t.status !== 'done' : t.status === fStatus);
+const rowShown = (t: Task) => (!fOwner || ownersOf(t).includes(fOwner)) && statusOk(t);
+const groupShown = (g: Group) => (!fInit || fInit === g.key) && (!(fOwner || fStatus) || g.tasks.some(rowShown));
+
+// The owner tick boxes: the club's execs from the club sheet and anyone already named on a
+// task. No council roles: the club assigns its own people.
+const team = [...new Set([...execNames, ...allOwners.filter((o) => o !== 'Unassigned')])];
+const initiativeGroups = groups.filter((g) => g.kind === 'initiative');
+const TAGS = ['SW', 'HW', 'RES', 'ALL'] as const;
+const tagOf = (g: Group, i: number) => (g.kind === 'year' ? 'SW' : g.kind === 'other' ? 'ALL' : TAGS[(i + 1) % TAGS.length]);
+const initials = (name: string) =>
+  name.split(/\s+/).filter((w) => /^[a-z0-9]/i.test(w)).map((w) => w[0]).join('').slice(0, 3).toUpperCase() || '?';
+
+/** This page's address with some query values changed (others kept), for the no-script links. */
+const href = (changes: Record<string, string>, hash = '') => {
+  const u = new URL(Astro.url);
+  for (const k of ['edit', 'delete', 'editinit', 'removeinit', 'ok']) u.searchParams.delete(k);
+  for (const [k, v] of Object.entries(changes)) (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
+  return u.pathname + u.search + (hash ? `#${hash}` : '');
+};
+const defaultInit = fInit.startsWith('i:') ? (groups.find((g) => g.key === fInit)?.name ?? '') : (initiativeGroups[0]?.name ?? '');
+---
+<section class="osm" id="board" aria-labelledby="board-h" data-today={today}>
+  <h2 id="board-h" class="board-title">Task board</h2>
+  <div class="summary" id="summary">
+    <div class:list={['stat', { bad: sum.overdue > 0 }]}><b>{sum.overdue}</b><span>Overdue</span></div>
+    <div class:list={['stat', { warn: sum.week > 0 }]}><b>{sum.week}</b><span>Due in 7 days</span></div>
+    <div class="stat"><b>{sum.doing}</b><span>In progress</span></div>
+    <div class="stat good"><b>{sum.done} / {sum.total}</b><span>Done</span></div>
+  </div>
+
+  <form method="get" class="bar" id="bar">
+    <label for="fInit">Initiative</label>
+    <select id="fInit" name="init">
+      <option value="">All</option>
+      {groups.map((g) => <option value={g.key} selected={g.key === fInit}>{g.name}</option>)}
+    </select>
+    <label for="fOwner">Owner</label>
+    <select id="fOwner" name="owner">
+      <option value="">Everyone</option>
+      {allOwners.map((o) => <option value={o} selected={o === fOwner}>{o}</option>)}
+    </select>
+    <span class="views" role="group" aria-label="View">
+      <button type="submit" name="view" value="list" id="vList" aria-pressed={view === 'list' ? 'true' : 'false'}>List</button>
+      <button type="submit" name="view" value="tl" id="vTl" aria-pressed={view === 'tl' ? 'true' : 'false'}>Timeline</button>
+    </span>
+    <label for="fStat">Status</label>
+    <select id="fStat" name="status">
+      <option value="">All</option>
+      <option value="open" selected={fStatus === 'open'}>Not done</option>
+      {STATUSES.map((s) => <option value={s} selected={s === fStatus}>{STATUS_PILL[s]}</option>)}
+    </select>
+    <button type="submit" class="nojs-only">Show</button>
+    <span class="status-line" id="msg" role={statusHere ? 'status' : undefined}>{statusHere ? message : ''}</span>
+  </form>
+
+  <details class="add" id="add" open={q.has('add') || undefined}>
+    <summary>Add a task</summary>
+    <form method="post" class="addgrid">
+      <input type="hidden" name="action" value="add" />
+      <input type="hidden" name="return" value="add" />
+      <input type="hidden" name="status" value="todo" />
+      <input type="text" name="title" placeholder="What needs doing" required maxlength={MAX_TITLE} aria-label="What needs doing" />
+      <span class="initpick" data-initpick>
+        <select name="initiative" aria-label="Initiative">
+          {initiativeGroups.map((g) => <option value={g.name} selected={g.name === defaultInit}>{g.name}</option>)}
+          <option value="_other" selected={!defaultInit}>No initiative</option>
+          <option value="__new">+ New initiative…</option>
+        </select>
+        <input type="text" name="initiative_new" placeholder="New initiative name" aria-label="New initiative name" maxlength={MAX_INITIATIVE} />
+      </span>
+      <input type="date" name="due" aria-label="Due date" />
+      <fieldset class="picker full">
+        <legend>Owner</legend>
+        {team.map((n) => <label class="pick"><input type="checkbox" name="owner" value={n} /><span>{n}</span></label>)}
+        <input type="text" name="owner_other" class="other" placeholder="Someone else" aria-label="Another owner" maxlength={MAX_OWNER} />
+      </fieldset>
+      <input type="url" name="link" class="full" placeholder="Link (optional), https://..." aria-label="Link" />
+      <textarea name="notes" class="full" rows="2" placeholder="Notes (optional)" aria-label="Notes" maxlength={MAX_NOTES}></textarea>
+      <div class="full"><button class="primary" type="submit">Add task</button></div>
+    </form>
+  </details>
+
+  <details class="add" id="initBox">
+    <summary>Add an initiative</summary>
+    <form method="post" class="addgrid">
+      <input type="hidden" name="action" value="init-add" />
+      <input type="hidden" name="return" value="board" />
+      <input type="text" name="name" placeholder="Initiative name" required maxlength={MAX_INITIATIVE} aria-label="Initiative name" />
+      <input type="text" name="when" class="span2" placeholder="When and where (optional)" aria-label="Date line" maxlength="200" />
+      <div class="full"><button class="primary" type="submit">Add initiative</button></div>
+    </form>
+  </details>
+
+  <div id="board-views">
+    <div id="listView" hidden={view === 'tl' || undefined}>
+      {groups.map((g, gi) => {
+        const total = g.tasks.length;
+        const nd = g.tasks.filter((t) => t.status === 'done').length;
+        const shownRows = g.tasks.filter(rowShown);
+        return (
+          <section class="init" aria-label={g.name} id={`g-${gi}`} data-group={g.key} hidden={!groupShown(g) || undefined}>
+            <div class="ihead">
+              <span class:list={['tagS', tagOf(g, gi)]}>{g.kind === 'year' ? 'YEAR' : g.kind === 'other' ? 'ALL' : initials(g.name)}</span>
+              <h2>{g.name}</h2>
+              <span class="when">{g.when}</span>
+              <span class="prog">{total ? `${nd}/${total} done` : ''}</span>
+              {g.initiativeId && (removeInit === g.initiativeId ? (
+                <>
+                  <span class="when">Remove {g.name}?</span>
+                  <form method="post" class="inline-form">
+                    <input type="hidden" name="action" value="init-remove" />
+                    <input type="hidden" name="id" value={g.initiativeId} />
+                    <button type="submit" class="iedit">Yes, remove</button>
+                  </form>
+                  <a class="iedit btnlink" href={href({}, `g-${gi}`)}>Keep</a>
+                </>
+              ) : (
+                <>
+                  <a class="iedit btnlink" href={href({ editinit: g.initiativeId }, `g-${gi}`)} data-toggle={`iform-${gi}`} aria-label={`Edit ${g.name} description`}>Edit</a>
+                  <a class="iedit btnlink" href={href({ removeinit: g.initiativeId }, `g-${gi}`)} aria-label={`Remove ${g.name}`} data-remove-init={total ? `Move or delete its ${total} task${total > 1 ? 's' : ''} first.` : ''}>Remove</a>
+                </>
+              ))}
+            </div>
+            {g.initiativeId && (
+              <form method="post" class="edit iform" id={`iform-${gi}`} hidden={editInit !== g.initiativeId || undefined}>
+                <input type="hidden" name="action" value="init-update" />
+                <input type="hidden" name="id" value={g.initiativeId} />
+                <input type="hidden" name="return" value={`g-${gi}`} />
+                <input type="text" name="when" value={g.when} aria-label="Date line" placeholder="When and where, e.g. Tue Nov 3 · Room 1115" maxlength="200" />
+                <textarea name="ideas" class="full" rows="6" aria-label="Notes and ideas" placeholder="Notes and ideas, one per line">{g.ideas.join('\n')}</textarea>
+                <div class="row full">
+                  <a class="btnlink" href={href({}, `g-${gi}`)} data-toggle={`iform-${gi}`}>Cancel</a>
+                  <button class="primary" type="submit">Save</button>
+                </div>
+              </form>
+            )}
+            {g.ideas.length > 0 && editInit !== g.initiativeId && (
+              <details class="ideas">
+                <summary>Notes and ideas</summary>
+                <ol>{g.ideas.map((i) => <li>{i}</li>)}</ol>
+              </details>
+            )}
+            <ul class="orows">
+              {total === 0 && <li class="empty">No tasks yet.</li>}
+              {total > 0 && <li class="empty" data-none hidden={shownRows.length > 0 || undefined}>No tasks match these filters.</li>}
+              {g.tasks.map((t) => {
+                const due = dueLabel(t.due, t.status, today);
+                const owners = ownersOf(t);
+                return (
+                  <li class:list={['orow', 'can', { isdone: t.status === 'done' }]} id={`task-${t.id}`} data-status={t.status} data-owners={owners.join('|')} hidden={!rowShown(t) || undefined}>
+                    <form method="post" class="pillform">
+                      <input type="hidden" name="action" value="status" />
+                      <input type="hidden" name="id" value={t.id} />
+                      <input type="hidden" name="return" value={`task-${t.id}`} />
+                      <select name="status" class:list={['pill', t.status]} aria-label={`Status of ${t.title}`} data-autosubmit>
+                        {STATUSES.map((s) => <option value={s} selected={s === t.status}>{STATUS_PILL[s]}</option>)}
+                      </select>
+                      <button type="submit" class="nojs-only small">Set</button>
+                    </form>
+                    <div class="tt">
+                      <h3 class="title">{t.title}</h3>
+                      <div class="meta">
+                        <span class="owner">{t.owner || 'Unassigned'}</span>
+                        <span class:list={['due', due.state]}>{due.text}</span>
+                        {t.linkUrl && <a href={t.linkUrl} target="_blank" rel="noopener noreferrer">Open the link</a>}
+                      </div>
+                      {t.notes && <div class="notes prewrap">{t.notes}</div>}
+                    </div>
+                    <div class="acts">
+                      {deleteId === t.id && !t.step ? (
+                        <>
+                          <span class="ask">Delete?</span>
+                          <form method="post" class="inline-form">
+                            <input type="hidden" name="action" value="delete" />
+                            <input type="hidden" name="id" value={t.id} />
+                            <button type="submit" aria-label={`Yes, delete ${t.title}`}>Yes</button>
+                          </form>
+                          <a class="btnlink" href={href({}, `task-${t.id}`)}>No</a>
+                        </>
+                      ) : (
+                        <>
+                          <a class="btnlink" href={href({ edit: t.id }, `task-${t.id}`)} data-toggle={`edit-${t.id}`} aria-label={`Edit ${t.title}`}>Edit</a>
+                          {!t.step && <a class="btnlink" href={href({ delete: t.id }, `task-${t.id}`)} data-ask-delete aria-label={`Delete ${t.title}`}>Delete</a>}
+                        </>
+                      )}
+                    </div>
+                    <form method="post" class="edit" id={`edit-${t.id}`} hidden={editId !== t.id || undefined}>
+                      <input type="hidden" name="action" value="update" />
+                      <input type="hidden" name="id" value={t.id} />
+                      <input type="hidden" name="return" value={`task-${t.id}`} />
+                      <input type="hidden" name="status" value={t.status} />
+                      {t.step ? (
+                        <>
+                          <input type="hidden" name="title" value={t.title} />
+                          <span class="steptitle">{t.title} <span class="muted">(a {CLUB_YEAR.toLowerCase()} step)</span></span>
+                        </>
+                      ) : (
+                        <>
+                          <input type="text" name="title" value={t.title} required maxlength={MAX_TITLE} aria-label="Task" />
+                          <span class="initpick" data-initpick>
+                            <select name="initiative" aria-label="Initiative">
+                              {initiativeGroups.map((ig) => <option value={ig.name} selected={ig.name === t.initiative}>{ig.name}</option>)}
+                              <option value="_other" selected={!t.initiative}>No initiative</option>
+                              <option value="__new">+ New initiative…</option>
+                            </select>
+                            <input type="text" name="initiative_new" placeholder="New initiative name" aria-label="New initiative name" maxlength={MAX_INITIATIVE} />
+                          </span>
+                        </>
+                      )}
+                      <input type="date" name="due" value={t.due ?? ''} aria-label="Due date" />
+                      <fieldset class="picker full">
+                        <legend>Owner</legend>
+                        {[...new Set([...team, ...owners.filter((o) => o !== 'Unassigned')])].map((n) => (
+                          <label class="pick"><input type="checkbox" name="owner" value={n} checked={owners.includes(n)} /><span>{n}</span></label>
+                        ))}
+                        <input type="text" name="owner_other" class="other" placeholder="Someone else" aria-label="Another owner" maxlength={MAX_OWNER} />
+                      </fieldset>
+                      <input type="url" name="link" class="full" value={t.linkUrl ?? ''} placeholder="Link (optional), https://..." aria-label="Link" />
+                      <textarea name="notes" class="full" rows="2" aria-label="Notes" maxlength={MAX_NOTES}>{t.notes}</textarea>
+                      <div class="row full">
+                        <a class="btnlink" href={href({}, `task-${t.id}`)} data-toggle={`edit-${t.id}`}>Cancel</a>
+                        <button class="primary" type="submit">Save</button>
+                      </div>
+                    </form>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+
+    <div id="tlView" class="tl" hidden={view !== 'tl' || undefined} data-today-x={tl?.today ?? 0}>
+      {!tl ? (
+        <p class="tl-note">No dated tasks yet.</p>
+      ) : (
+        <>
+          <div class="tl-grid">
+            <div class="tl-lab grp">Initiative / task</div>
+            <div class="tl-head" style={`width:${tl.width}px`}>
+              {tl.months.map((m) => <div class="tl-mon" style={`left:${m.left}px;width:${m.width}px`}>{m.label}</div>)}
+            </div>
+            {tl.rows.map((r) => (
+              <>
+                <div class="tl-lab grp" title={r.group.name} data-group={r.group.key}>{r.group.name}</div>
+                <div class="tl-track grp" style={`width:${tl.width}px`} data-group={r.group.key}>
+                  {tl.months.map((m) => <div class="tl-line" style={`left:${m.left}px`}></div>)}
+                  <div class="tl-today" style={`left:${tl.today}px`}></div>
+                  <div class={`tl-bar ${tagOf(r.group, groups.indexOf(r.group))}`} style={`left:${r.bar.left}px;width:${r.bar.width}px`} title={r.bar.title}></div>
+                </div>
+                {r.dots.map((d) => (
+                  <>
+                    <div class:list={['tl-lab', { done: d.task.status === 'done' }]} title={`${d.task.title} (${d.task.owner || 'Unassigned'})`} data-group={r.group.key} data-status={d.task.status} data-owners={ownersOf(d.task).join('|')}>{d.task.title}</div>
+                    <div class="tl-track" style={`width:${tl.width}px`} data-group={r.group.key} data-status={d.task.status} data-owners={ownersOf(d.task).join('|')}>
+                      {tl.months.map((m) => <div class="tl-line" style={`left:${m.left}px`}></div>)}
+                      <div class="tl-today" style={`left:${tl.today}px`}></div>
+                      <div class={`tl-dot ${d.cls}`} style={`left:${d.left}px`} title={d.title}></div>
+                    </div>
+                  </>
+                ))}
+              </>
+            ))}
+          </div>
+          {tl.undated > 0 && <p class="tl-note">{tl.undated} task{tl.undated > 1 ? 's have' : ' has'} no due date and {tl.undated > 1 ? 'are' : 'is'} only in the List view.</p>}
+        </>
+      )}
+    </div>
+  </div>
+
+</section>
+
+<script>
+  import { startBoard } from '../scripts/osm-board';
+  startBoard();
+</script>
