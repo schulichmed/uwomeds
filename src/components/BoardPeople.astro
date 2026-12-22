@@ -1,0 +1,74 @@
+---
+// "Who can see this board" on the club dashboard (Noor, 2026-12-21): the execs from the club
+// sheet, the helpers they added (with Remove), and "Add a helper". Execs and club admins
+// manage helpers; helpers see the list only. RLS on club_board_members decides again.
+import { MAX_HELPERS, type BoardPeople } from '../lib/club-board';
+
+interface Props {
+  people: BoardPeople;
+  manageHelpers: boolean;
+  /** The note after adding or removing a helper. */
+  message?: string;
+}
+const { people, manageHelpers, message = '' } = Astro.props;
+const addedOn = (iso: string) =>
+  iso ? new Date(iso).toLocaleDateString('en-CA', { dateStyle: 'medium', timeZone: 'America/Toronto' }) : '';
+const full = people.helpers.length >= MAX_HELPERS;
+---
+<section class="panel cb-people" id="people" aria-labelledby="people-h">
+  <h2 id="people-h">Who can see this board</h2>
+  {message && <p class="flash" role="status">{message}</p>}
+  <p>Your club's execs from this year's club sheet, the helpers your execs add, and the Community Relations Directors. Nobody else, including other clubs.</p>
+
+  <h3>Execs</h3>
+  {people.execs.length > 0 ? (
+    <ul class="cb-people-list">
+      {people.execs.map((e) => (
+        <li>
+          <span class="cb-person">{e.name}</span>
+          {e.role && <span class="muted">{e.role}</span>}
+          {e.editsPage && <span class="cb-badge">Edits the club page</span>}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="muted">No execs with an email are on the club sheet yet.</p>
+  )}
+
+  <h3>Helpers <span class="cb-count">{people.helpers.length} of {MAX_HELPERS}</span></h3>
+  <p class="muted">Helpers (a first-year rep or an event coordinator, say) can use the dashboard and task board. They can't edit the club page.</p>
+  {people.helpers.length > 0 ? (
+    <ul class="cb-people-list">
+      {people.helpers.map((h) => (
+        <li>
+          <span class="cb-person">{h.email}</span>
+          {h.addedAt && <span class="muted">added {addedOn(h.addedAt)}</span>}
+          {manageHelpers && (
+            <form method="post" class="inline-form" data-confirm={`Remove ${h.email} from the board?`}>
+              <input type="hidden" name="action" value="helper-remove" />
+              <input type="hidden" name="email" value={h.email} />
+              <input type="hidden" name="return" value="people" />
+              <button type="submit" class="cb-remove" aria-label={`Remove the helper ${h.email}`}>Remove</button>
+            </form>
+          )}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class="muted">No helpers yet.</p>
+  )}
+
+  {manageHelpers && (full ? (
+    <p class="muted">Your club has {MAX_HELPERS} helpers, the most it can have. Remove one to add someone else.</p>
+  ) : (
+    <form method="post" class="cb-link-form cb-helper-form">
+      <input type="hidden" name="action" value="helper-add" />
+      <input type="hidden" name="return" value="people" />
+      <label>Add a helper
+        <span class="hint">Their Western email (@uwo.ca or @meds.uwo.ca)</span>
+        <input type="email" name="email" required maxlength="200" autocomplete="off" placeholder="name@uwo.ca" />
+      </label>
+      <button type="submit" class="button small">Add helper</button>
+    </form>
+  ))}
+</section>

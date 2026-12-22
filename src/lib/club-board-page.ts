@@ -1,20 +1,30 @@
 /**
  * The shared start of the club dashboard and task board pages: sign-in, the club, and whether
- * the reader is one of its editors (rostered exec) or a club admin. Posts are applied here
+ * the reader is on its board (any exec in the club sheet, a helper, or a club admin). Posts are applied here
  * and answered with a redirect, so a reload never posts twice.
  */
 import type { AstroGlobal } from 'astro';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireUser } from './auth';
 import { academicYear, applyBoardAction, ensureSteps } from './club-board';
-import { canEditClub, getClub, type ClubDetail } from './clubs';
+import { boardAccess, getClub, type ClubDetail } from './clubs';
 import { createServerClient } from './supabase';
 
 export type BoardPage =
   | { state: 'response'; response: Response }
   | { state: 'failed' | 'missing' }
   | { state: 'forbidden'; club: ClubDetail }
-  | { state: 'ok'; club: ClubDetail & { id: string }; supabase: SupabaseClient; year: string; errors: string[] };
+  | {
+      state: 'ok';
+      club: ClubDetail & { id: string };
+      supabase: SupabaseClient;
+      year: string;
+      errors: string[];
+      /** Execs and club admins add and remove helpers. */
+      manageHelpers: boolean;
+      /** Roster editors and club admins edit the public club page. */
+      editPage: boolean;
+    };
 
 export async function openBoardPage(Astro: AstroGlobal): Promise<BoardPage> {
   Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -35,7 +45,8 @@ export async function openBoardPage(Astro: AstroGlobal): Promise<BoardPage> {
     Astro.response.status = 404;
     return { state: 'missing' };
   }
-  if (!(await canEditClub(supabase, club.id))) {
+  const access = await boardAccess(supabase, club.id);
+  if (!access.member) {
     Astro.response.status = 403;
     return { state: 'forbidden', club };
   }
@@ -62,5 +73,5 @@ export async function openBoardPage(Astro: AstroGlobal): Promise<BoardPage> {
     Astro.response.status = 503;
     return { state: 'failed' };
   }
-  return { state: 'ok', club: clubWithId, supabase, year, errors };
+  return { state: 'ok', club: clubWithId, supabase, year, errors, manageHelpers: access.manageHelpers, editPage: access.editPage };
 }

@@ -1,11 +1,12 @@
 /**
  * The club dashboard and task board (Noor, 2026-12-21). One board per club and academic year,
  * modelled on the OSM task board. The club-year timeline steps are tasks with a `step` key,
- * added the first time the dashboard opens that year. RLS (club_tasks, club_board_links)
- * limits both tables to the club's rostered execs and club admins; the checks here are for
- * the form's messages.
+ * added the first time the dashboard opens that year. RLS (club_tasks, club_board_links,
+ * club_board_members) limits the tables to the club's board members: every exec in the club
+ * sheet, helpers the execs add, and club admins. The checks here are for the form's messages.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { DOMAIN_ERROR, isAllowedEmail, normaliseEmail } from './email-domain';
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export type StepKey = 'proposal' | 'training' | 'budget' | 'page' | 'reimbursement' | 'booking' | 'transition';
@@ -17,9 +18,11 @@ export const MAX_TITLE = 200;
 export const MAX_OWNER = 100;
 export const MAX_NOTES = 2000;
 export const MAX_BOARD_LINKS = 12;
+/** Helpers per club (club_board_members_limit). */
+export const MAX_HELPERS = 15;
+/** The group the timeline steps sit in on the board. */
+export const CLUB_YEAR = 'Club year';
 
-/** Owner suggestions for the board's owner field. */
-export const OWNER_SUGGESTIONS = ['Club execs', 'President', 'VP Finance', 'Community Relations Director'] as const;
 
 /** Shortcut slots shown as "Add ..." buttons until the club fills them. */
 export const LINK_SLOTS: readonly { label: string; phrase: string }[] = [
@@ -34,7 +37,6 @@ export interface Step {
   /** Short month label on the timeline. */
   when: string;
   title: string;
-  owner: string;
   /** Plain-words line under the step. */
   about: string;
   /** Default due date as month and day, in the academic year's calendar (Sep to Dec = first year). */
@@ -43,13 +45,13 @@ export interface Step {
 
 /** The club year, September to May (Noor's sketch). */
 export const STEPS: readonly Step[] = [
-  { key: 'proposal', when: 'Sep', title: 'New club proposal form', owner: 'Club execs', about: 'New clubs only: propose the club to the council.', due: [9, 30] },
-  { key: 'training', when: 'Sep', title: 'Clubs training and slides', owner: 'Club execs', about: 'Go to the clubs training and read the slides.', due: [10, 15] },
-  { key: 'budget', when: 'Oct', title: 'Club budget', owner: 'VP Finance', about: "Send your year's budget to the VP Finance.", due: [10, 31] },
-  { key: 'page', when: 'Oct', title: 'Club page update', owner: 'Club execs', about: 'Check your description, execs, logo and socials.', due: [10, 31] },
-  { key: 'reimbursement', when: 'All year', title: 'Club reimbursement form', owner: 'VP Finance', about: "Claim club spending on the finance team's form.", due: null },
-  { key: 'booking', when: 'All year', title: 'Event booking', owner: 'Club execs', about: 'Book rooms for your events.', due: null },
-  { key: 'transition', when: 'May', title: 'Transition report', owner: 'Community Relations Director (Senior)', about: "Hand over to next year's execs and name their point of contact.", due: [5, 15] },
+  { key: 'proposal', when: 'Sep', title: 'New club proposal form', about: 'New clubs only: propose the club to the council.', due: [9, 30] },
+  { key: 'training', when: 'Sep', title: 'Clubs training and slides', about: 'Go to the clubs training and read the slides.', due: [10, 15] },
+  { key: 'budget', when: 'Oct', title: 'Club budget', about: "Send your year's budget to the VP Finance.", due: [10, 31] },
+  { key: 'page', when: 'Oct', title: 'Club page update', about: 'Check your description, execs, logo and socials.', due: [10, 31] },
+  { key: 'reimbursement', when: 'All year', title: 'Club reimbursement form', about: "Claim club spending on the finance team's form.", due: null },
+  { key: 'booking', when: 'All year', title: 'Event booking', about: 'Book rooms for your events.', due: null },
+  { key: 'transition', when: 'May', title: 'Transition report', about: "Hand over to next year's execs and name their point of contact.", due: [5, 15] },
 ];
 
 export const STEP_BY_KEY = Object.fromEntries(STEPS.map((s) => [s.key, s])) as Record<StepKey, Step>;
@@ -104,6 +106,15 @@ export interface Task {
   notes: string;
   linkUrl: string | null;
   position: number;
+  /** The initiative (group) the task sits in; '' for none. Timeline steps have none. */
+  initiative: string;
+}
+
+export interface Initiative {
+  id: string;
+  name: string;
+  when: string;
+  ideas: string[];
 }
 
 export interface BoardLink {
@@ -122,6 +133,7 @@ interface TaskRow {
   notes: string;
   link_url: string | null;
   position: number;
+  initiative?: string;
 }
 
 const toTask = (r: TaskRow): Task => ({
@@ -134,6 +146,7 @@ const toTask = (r: TaskRow): Task => ({
   notes: r.notes,
   linkUrl: r.link_url,
   position: r.position,
+  initiative: r.initiative ?? '',
 });
 
 /** Board order: by due date (undated last), then timeline order, then title. */
@@ -146,27 +159,44 @@ export function sortTasks(tasks: Task[]): Task[] {
 
 /** Add this year's timeline steps the club doesn't have yet. Already-added steps are left alone. */
 export async function ensureSteps(client: SupabaseClient, clubId: string, year: string): Promise<void> {
-  const rows = STEPS.map((s, i) => ({ club_id: clubId, academic_year: year, step: s.key, title: s.title, owner: s.owner, due: stepDue(s, year), position: i }));
+  const rows = STEPS.map((s, i) => ({ club_id: clubId, academic_year: year, step: s.key, title: s.title, owner: '', due: stepDue(s, year), position: i }));
   const { error } = await client.from('club_tasks').upsert(rows, { onConflict: 'club_id,academic_year,step', ignoreDuplicates: true });
   if (error) throw new Error(`club steps: ${error.message}`);
 }
 
-/** The club's tasks for the year and its board links. */
-export async function loadBoard(client: SupabaseClient, clubId: string, year: string): Promise<{ tasks: Task[]; links: BoardLink[] }> {
-  const [{ data: tasks, error }, { data: links, error: linkError }] = await Promise.all([
+/** The club's tasks for the year, its board links and its initiatives. */
+export async function loadBoard(
+  client: SupabaseClient,
+  clubId: string,
+  year: string,
+): Promise<{ tasks: Task[]; links: BoardLink[]; initiatives: Initiative[] }> {
+  const [{ data: tasks, error }, { data: links, error: linkError }, { data: inits, error: initError }] = await Promise.all([
     client
       .from('club_tasks')
-      .select('id, step, title, owner, due, status, notes, link_url, position')
+      .select('id, step, title, owner, due, status, notes, link_url, position, initiative')
       .eq('club_id', clubId)
       .eq('academic_year', year),
     client.from('club_board_links').select('id, label, url, position').eq('club_id', clubId).order('position').order('created_at'),
+    client.from('club_board_initiatives').select('id, name, when_line, ideas').eq('club_id', clubId).order('created_at'),
   ]);
   if (error) throw new Error(`club tasks: ${error.message}`);
   if (linkError) throw new Error(`club board links: ${linkError.message}`);
+  if (initError) throw new Error(`club initiatives: ${initError.message}`);
   return {
     tasks: sortTasks(((tasks ?? []) as TaskRow[]).map(toTask)),
     links: ((links ?? []) as { id: string; label: string; url: string }[]).map((l) => ({ id: l.id, label: l.label, url: l.url })),
+    initiatives: ((inits ?? []) as { id: string; name: string; when_line: string; ideas: string }[]).map((i) => ({
+      id: i.id,
+      name: i.name,
+      when: i.when_line,
+      ideas: splitIdeas(i.ideas),
+    })),
   };
+}
+
+/** Notes and ideas are saved one per line. */
+export function splitIdeas(text: string): string[] {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
 /** Done steps per club for the year, for the "My clubs" cards and the admin overview. */
@@ -212,7 +242,10 @@ export interface TaskInput {
   notes: string;
   link: string;
   status: string;
+  initiative?: string;
 }
+
+export const MAX_INITIATIVE = 80;
 
 export interface TaskFields {
   title: string;
@@ -221,6 +254,7 @@ export interface TaskFields {
   notes: string;
   link_url: string | null;
   status: TaskStatus;
+  initiative: string;
 }
 
 /** Check an added or edited task. A step's title isn't posted, so `keepTitle` stands in. */
@@ -232,6 +266,8 @@ export function checkTask(input: TaskInput, keepTitle?: string): Checked<TaskFie
   const notes = input.notes.replace(/\r\n/g, '\n').trim();
   const link = input.link.trim();
   const status = (STATUSES as readonly string[]).includes(input.status) ? (input.status as TaskStatus) : 'todo';
+  const initiative = keepTitle !== undefined ? '' : (input.initiative ?? '').replace(/\s+/g, ' ').trim();
+  if (initiative.length > MAX_INITIATIVE) errors.push(`Keep the initiative name to ${MAX_INITIATIVE} characters or fewer.`);
   if (!title) errors.push('Say what needs doing.');
   if (title.length > MAX_TITLE) errors.push(`Keep the task to ${MAX_TITLE} characters or fewer.`);
   if (owner.length > MAX_OWNER) errors.push(`Keep the owner to ${MAX_OWNER} characters or fewer.`);
@@ -239,7 +275,7 @@ export function checkTask(input: TaskInput, keepTitle?: string): Checked<TaskFie
   if (notes.length > MAX_NOTES) errors.push(`Keep the notes to ${MAX_NOTES} characters or fewer.`);
   if (link && !isWebLink(link)) errors.push('The link must start with https:// or http://.');
   if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { title, owner, due: due || null, notes, link_url: link || null, status } };
+  return { ok: true, value: { title, owner, due: due || null, notes, link_url: link || null, status, initiative } };
 }
 
 export function checkBoardLink(label: string, url: string): Checked<{ label: string; url: string }> {
@@ -312,11 +348,41 @@ export const DONE_MESSAGE: Record<string, string> = {
   delete: 'Task removed.',
   'link-add': 'Link added.',
   'link-remove': 'Link removed.',
+  'helper-add': "Helper added. They'll find the board under My clubs when they sign in with that email.",
+  'helper-remove': 'Helper removed.',
+  'init-add': 'Initiative added.',
+  'init-update': 'Saved.',
+  'init-remove': 'Initiative removed.',
 };
 
 function taskInput(form: FormData): TaskInput {
   const text = (name: string) => String(form.get(name) ?? '');
-  return { title: text('title'), owner: text('owner'), due: text('due'), notes: text('notes'), link: text('link'), status: text('status') };
+  return {
+    title: text('title'),
+    owner: ownerFromForm(form),
+    due: text('due'),
+    notes: text('notes'),
+    link: text('link'),
+    status: text('status'),
+    initiative: initiativeFromForm(form),
+  };
+}
+
+/** Owners as the board shows them: tick boxes ("owner", several) plus an optional typed name,
+ *  joined "Sam & Alex", as on the OSM board. A plain "owner" text field works too. */
+export function ownerFromForm(form: FormData): string {
+  const names = [...form.getAll('owner'), form.get('owner_other') ?? '']
+    .map((v) => String(v).replace(/\s*&\s*/g, ' and ').replace(/\s+/g, ' ').trim())
+    .filter((n) => n && n !== 'Unassigned');
+  return [...new Set(names)].join(' & ');
+}
+
+/** The initiative menu's choice, or the new initiative typed under it. */
+export function initiativeFromForm(form: FormData): string {
+  const picked = String(form.get('initiative') ?? '');
+  const typed = String(form.get('initiative_new') ?? '').replace(/\s+/g, ' ').trim();
+  if (picked === '__new' || (!picked && typed)) return typed;
+  return picked === '_other' ? '' : picked.trim();
 }
 
 const failed = (what: string, error: { message: string; code?: string } | null): ActionResult => {
@@ -377,5 +443,89 @@ export async function applyBoardAction(client: SupabaseClient, clubId: string, y
     return { errors: [] };
   }
 
+  if (action === 'init-add' || action === 'init-update') {
+    const name = String(form.get('name') ?? '').replace(/\s+/g, ' ').trim();
+    const when = String(form.get('when') ?? '').trim();
+    const ideas = splitIdeas(String(form.get('ideas') ?? '').replace(/\r\n/g, '\n')).join('\n');
+    if (action === 'init-add') {
+      if (!name) return { errors: ['Give the initiative a name.'] };
+      if (name.length > MAX_INITIATIVE) return { errors: [`Keep the initiative name to ${MAX_INITIATIVE} characters or fewer.`] };
+      if (name.toLowerCase() === CLUB_YEAR.toLowerCase() || name.toLowerCase() === 'other') return { errors: [`${name} is already on the board.`] };
+      const { error } = await client.from('club_board_initiatives').insert({ club_id: clubId, name, when_line: when, ideas });
+      if (error?.code === '23505') return { errors: [`${name} is already on the board.`] };
+      if (error) return error.code === '23514' ? { errors: ['Check the date line and ideas, or remove an initiative first (a club has at most 30).'] } : failed('club initiative add', error);
+      return { errors: [] };
+    }
+    if (!UUID.test(id)) return { errors: ['That initiative is no longer there. Reload the page.'] };
+    const { data, error } = await client.from('club_board_initiatives').update({ when_line: when, ideas }).eq('id', id).eq('club_id', clubId).select('id');
+    if (error || !data?.length) return failed('club initiative update', error);
+    return { errors: [] };
+  }
+
+  if (action === 'init-remove') {
+    if (!UUID.test(id)) return { errors: ['That initiative is no longer there. Reload the page.'] };
+    const { data: row } = await client.from('club_board_initiatives').select('name').eq('id', id).eq('club_id', clubId).maybeSingle();
+    if (!row) return { errors: ['That initiative is no longer there. Reload the page.'] };
+    const name = (row as { name: string }).name;
+    const { count } = await client.from('club_tasks').select('id', { count: 'exact', head: true }).eq('club_id', clubId).eq('academic_year', year).eq('initiative', name);
+    if (count) return { errors: [`Move or delete its ${count} task${count > 1 ? 's' : ''} first.`] };
+    const { data, error } = await client.from('club_board_initiatives').delete().eq('id', id).eq('club_id', clubId).select('id');
+    if (error || !data?.length) return failed('club initiative remove', error);
+    return { errors: [] };
+  }
+
+  if (action === 'helper-add') {
+    const people = await loadBoardPeople(client, clubId);
+    const checked = checkHelperEmail(String(form.get('email') ?? ''), people);
+    if (!checked.ok) return { errors: checked.errors };
+    const { error } = await client.from('club_board_members').insert({ club_id: clubId, email: checked.value });
+    if (!error) return { errors: [] };
+    if (error.code === '23505') return { errors: ['That person is already a helper.'] };
+    if (error.code === '23514') return { errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
+    if (error.code === '42501') return { errors: ["Only the club's execs can add helpers."] };
+    return failed('club helper add', error);
+  }
+
+  if (action === 'helper-remove') {
+    const email = normaliseEmail(String(form.get('email') ?? ''));
+    if (!isAllowedEmail(email)) return { errors: ['That helper is no longer there. Reload the page.'] };
+    const { data, error } = await client.from('club_board_members').delete().eq('club_id', clubId).eq('email', email).select('email');
+    if (error) return failed('club helper remove', error);
+    if (!data?.length) return { errors: ["That helper is no longer there, or only the club's execs can remove helpers."] };
+    return { errors: [] };
+  }
+
   return { errors: ['Something went wrong with that button. Reload the page and try again.'] };
+}
+
+// ---------------------------------------------------------------------------------------
+// Who can see a club's board: execs from the club sheet and helpers the execs add.
+
+export interface BoardPeople {
+  execs: { name: string; role: string; editsPage: boolean }[];
+  helpers: { email: string; addedAt: string }[];
+}
+
+/** Everyone on the club's board (empty unless the reader is on it; club_board_people). */
+export async function loadBoardPeople(client: SupabaseClient, clubId: string): Promise<BoardPeople> {
+  const { data, error } = await client.rpc('club_board_people', { club: clubId });
+  if (error) throw new Error(`club board people: ${error.message}`);
+  const rows = (data ?? []) as { kind: string; name: string; role_title: string; email: string | null; edits_page: boolean; added_at: string | null }[];
+  return {
+    execs: rows.filter((r) => r.kind === 'exec').map((r) => ({ name: r.name, role: r.role_title, editsPage: r.edits_page })),
+    helpers: rows
+      .filter((r) => r.kind === 'helper' && r.email)
+      .map((r) => ({ email: r.email as string, addedAt: r.added_at ?? '' }))
+      .sort((a, b) => a.email.localeCompare(b.email)),
+  };
+}
+
+/** A helper's email as typed: a Western address, not already a helper, room for one more. */
+export function checkHelperEmail(raw: string, people: Pick<BoardPeople, 'helpers'>): Checked<string> {
+  const email = normaliseEmail(raw);
+  if (!email) return { ok: false, errors: ["Enter the helper's Western email."] };
+  if (!isAllowedEmail(email)) return { ok: false, errors: [DOMAIN_ERROR + '.'] };
+  if (people.helpers.some((h) => h.email === email)) return { ok: false, errors: ['That person is already a helper.'] };
+  if (people.helpers.length >= MAX_HELPERS) return { ok: false, errors: [`A club has at most ${MAX_HELPERS} helpers. Remove one first.`] };
+  return { ok: true, value: email };
 }

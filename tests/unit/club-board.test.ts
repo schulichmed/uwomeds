@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   academicYear,
   checkBoardLink,
+  checkHelperEmail,
+  MAX_HELPERS,
   checkTask,
   dueState,
   formatDue,
@@ -28,7 +30,7 @@ describe('the club year steps', () => {
   it('run from the proposal form to the transition report', () => {
     expect(STEPS[0].key).toBe('proposal');
     expect(STEPS.at(-1)?.key).toBe('transition');
-    expect(STEP_BY_KEY.budget.owner).toBe('VP Finance');
+    expect(STEPS).toHaveLength(7);
   });
   it('fall due in the right calendar year', () => {
     expect(stepDue(STEP_BY_KEY.proposal, '2026-27')).toBe('2026-09-30');
@@ -63,7 +65,7 @@ describe('dueState', () => {
 describe('checkTask', () => {
   const base = { title: ' Book the room ', owner: ' VP Events ', due: '2027-01-10', notes: 'a\r\nb', link: '', status: 'doing' };
   it('tidies a good task', () => {
-    expect(checkTask(base)).toEqual({ ok: true, value: { title: 'Book the room', owner: 'VP Events', due: '2027-01-10', notes: 'a\nb', link_url: null, status: 'doing' } });
+    expect(checkTask(base)).toEqual({ ok: true, value: { title: 'Book the room', owner: 'VP Events', due: '2027-01-10', notes: 'a\nb', link_url: null, status: 'doing', initiative: '' } });
   });
   it('refuses a blank task, a bad date and a non-web link', () => {
     const r = checkTask({ ...base, title: ' ', due: '2027-13-45x', link: 'javascript:alert(1)' });
@@ -84,9 +86,30 @@ describe('checkBoardLink', () => {
 });
 
 describe('sortTasks', () => {
-  const t = (title: string, due: string | null, step: Task['step'] = null): Task => ({ id: title, step, title, owner: '', due, status: 'todo', notes: '', linkUrl: null, position: 0 });
+  const t = (title: string, due: string | null, step: Task['step'] = null): Task => ({ id: title, step, title, owner: '', due, status: 'todo', notes: '', linkUrl: null, position: 0, initiative: '' });
   it('orders by due date, undated last, then timeline order', () => {
     const sorted = sortTasks([t('Undated', null), t('Booking', null, 'booking'), t('Later', '2027-02-01'), t('Budget', '2026-10-31', 'budget'), t('Page', '2026-10-31', 'page')]);
     expect(sorted.map((x) => x.title)).toEqual(['Budget', 'Page', 'Later', 'Booking', 'Undated']);
+  });
+});
+
+describe('checkHelperEmail', () => {
+  const none = { helpers: [] };
+  it('accepts a Western email and normalises it', () => {
+    expect(checkHelperEmail('  Sample.Helper@MEDS.uwo.ca ', none)).toEqual({ ok: true, value: 'sample.helper@meds.uwo.ca' });
+    expect(checkHelperEmail('helper@uwo.ca', none)).toEqual({ ok: true, value: 'helper@uwo.ca' });
+  });
+  it('refuses a blank or non-Western email', () => {
+    expect(checkHelperEmail('   ', none).ok).toBe(false);
+    expect(checkHelperEmail('someone@gmail.com', none).ok).toBe(false);
+    expect(checkHelperEmail('someone@fake.uwo.ca', none).ok).toBe(false);
+  });
+  it('refuses someone already a helper', () => {
+    const r = checkHelperEmail('Helper@uwo.ca', { helpers: [{ email: 'helper@uwo.ca', addedAt: '' }] });
+    expect(r).toEqual({ ok: false, errors: ['That person is already a helper.'] });
+  });
+  it('stops at the cap', () => {
+    const helpers = Array.from({ length: MAX_HELPERS }, (_, i) => ({ email: `helper${i}@uwo.ca`, addedAt: '' }));
+    expect(checkHelperEmail('one.more@uwo.ca', { helpers }).ok).toBe(false);
   });
 });
