@@ -73,7 +73,7 @@ if (Astro.request.method === 'POST' && supabase) {
             await sendMail(env ?? {}, {
               to: staff,
               subject: `[Room booking] New request (${CAMPUS_LABEL[row.campus as BookingCampus]})`,
-              text: `A new booking request is waiting: ${origin}/admin/bookings/`,
+              text: `A new booking request is waiting: ${origin}/admin/bookings/${saved.id}/`,
             });
           } else console.warn(`booking ${saved.id}: no Facilities Assistance address for ${row.campus}, nobody emailed`);
           await sendMail(env ?? {}, {
@@ -101,7 +101,7 @@ const { data: mine } = supabase
   : { data: null };
 const myBookings = (mine ?? []) as {
   id: string; request_type: keyof typeof REQUEST_LABEL; event_title: string; starts_at: string; campus: BookingCampus;
-  status: 'pending' | 'confirmed' | 'declined'; list_on_calendar: boolean;
+  status: 'pending' | 'confirmed' | 'declined' | 'cancelled'; list_on_calendar: boolean;
 }[];
 const confirmedMine = myBookings.filter((b) => b.status === 'confirmed' && b.request_type === 'new');
 
@@ -112,7 +112,7 @@ const inv = (k: keyof BookingForm) => (err(k) ? 'true' : undefined);
 const changing = v.request_type === 'reschedule' || v.request_type === 'cancellation';
 const showLondon = v.campus === 'london' || v.campus === 'both';
 const showWindsor = v.campus === 'windsor' || v.campus === 'both';
-const STATUS = { pending: ['Pending', 'pill-pending'], confirmed: ['Confirmed', 'pill-approved'], declined: ['Declined', 'pill-declined'] } as const;
+const STATUS = { pending: ['Pending', 'pill-pending'], confirmed: ['Confirmed', 'pill-approved'], declined: ['Declined', 'pill-declined'], cancelled: ['Cancelled', 'pill-declined'] } as const;
 ---
 <Base title="Event & room booking">
   <PageHead title="Event & room booking" lead="Request a room for your event. Western's Facilities Assistance approves or declines it." />

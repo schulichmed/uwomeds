@@ -1,10 +1,103 @@
 ---
+// The events calendar (plan Task 11), from the events table: a month view with a campus filter
+// (?campus=london|windsor, ?month=YYYY-MM), the month's events as a list (the list is what
+// phones see), and a Subscribe box whose feed follows the chosen campus.
+export const prerender = false;
 import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
-import EventsCalendar from '../components/EventsCalendar.astro';
+import { setClubPageCache } from '../lib/clubs';
+import {
+  campusLabel, CATEGORY_LABEL, EVENT_COLUMNS, filterEvents, monthGrid, monthRange, parseFilter, parseMonth, shiftMonth,
+  subscribeLinks, torontoDate, torontoTime, type CalEvent,
+} from '../lib/calendar';
+import { createServerClient } from '../lib/supabase';
+
+const filter = parseFilter(Astro.url.searchParams);
+const today = torontoDate(new Date().toISOString());
+const { y, m } = parseMonth(Astro.url.searchParams.get('month'), today);
+const range = monthRange(y, m);
+
+let events: CalEvent[] = [];
+let failed = false;
+const supabase = createServerClient(Astro);
+if (supabase) {
+  const { data, error } = await supabase.from('events').select(EVENT_COLUMNS)
+    .eq('status', 'scheduled').gte('starts_at', range.from).lt('starts_at', range.to).order('starts_at').limit(500);
+  if (error) {
+    console.error('calendar', error.code, error.message);
+    failed = true;
+  }
+  events = filterEvents((data ?? []) as CalEvent[], filter);
+} else failed = true;
+if (failed) {
+  Astro.response.status = 503;
+  Astro.response.headers.set('Cache-Control', 'no-store');
+} else setClubPageCache(Astro.response.headers, !!Astro.locals.user);
+
+const weeks = monthGrid(y, m, events);
+const monthKey = `${y}-${String(m).padStart(2, '0')}`;
+const inMonth = events.filter((e) => torontoDate(e.starts_at).startsWith(monthKey));
+const monthName = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+const dayName = (date: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const link = (month: string, campus = filter.campus ?? '') => `/calendar/?${new URLSearchParams({ ...(campus ? { campus } : {}), month })}`;
+const subscribe = subscribeLinks(Astro.url.origin, { campus: filter.campus });
+const feedName = filter.campus === 'london' ? 'London events' : filter.campus === 'windsor' ? 'Windsor events' : 'all events';
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 ---
 <Base title="Events calendar">
-  <PageHead title="Events calendar" lead="Council and club events on both campuses. Approved room bookings appear here automatically." />
-  <p class="demo-note">Demo: the real site shows the council's Google Calendar here (with subscribe instructions). This month view is drawn by the page from sample events and the bookings approved in this browser.</p>
-  <EventsCalendar />
+  <PageHead title="Events calendar" lead="Council and club events in London and Windsor. Confirmed room bookings that asked to be listed appear here on their own." />
+
+  <nav class="tabs" aria-label="Campus">
+    {[['', 'Both campuses'], ['london', 'London'], ['windsor', 'Windsor']].map(([c, label]) => (
+      <a class="button secondary small" href={link(monthKey, c)} aria-current={(filter.campus ?? '') === c ? 'page' : undefined}>{label}</a>
+    ))}
+  </nav>
+
+  {failed && <p class="error-summary" role="alert">The calendar can't be loaded right now. Please try again in a few minutes.</p>}
+
+  <div class="cal-head">
+    <a class="button secondary small" href={link(shiftMonth(y, m, -1))} rel="nofollow">&larr; Previous</a>
+    <h2 id="month-label">{monthName}</h2>
+    <a class="button secondary small" href={link(shiftMonth(y, m, 1))} rel="nofollow">Next &rarr;</a>
+  </div>
+  <div class="cal-grid" aria-hidden="true">
+    {DOW.map((d) => <div class="dow">{d}</div>)}
+    {weeks.flat().map((d) => (
+      <div class:list={['cal-day', { other: !d.inMonth, today: d.date === today }]}>
+        <span class="num">{d.day}</span>
+        {d.inMonth && d.events.map((e) => <span class="cal-event">{torontoTime(e.starts_at)} {e.title}</span>)}
+      </div>
+    ))}
+  </div>
+
+  <h2>Events in {monthName}</h2>
+  {inMonth.length === 0
+    ? <p class="muted">No events {filter.campus ? `in ${filter.campus === 'london' ? 'London' : 'Windsor'} ` : ''}this month yet.</p>
+    : (
+      <ul class="agenda" data-testid="agenda">
+        {inMonth.map((e) => (
+          <li>
+            <strong>{e.title}</strong><br />
+            <span>{dayName(torontoDate(e.starts_at))}, {torontoTime(e.starts_at)} to {torontoTime(e.ends_at)}</span>
+            {e.location && <> · <span>{e.location}</span></>}<br />
+            <span class="badges">
+              <span class="badge badge-category">{campusLabel(e.campuses)}</span>
+              {e.categories.map((c) => <span class="badge badge-category">{CATEGORY_LABEL[c] ?? c}</span>)}
+            </span>
+            {e.description && <p>{e.description}</p>}
+          </li>
+        ))}
+      </ul>
+    )}
+
+  <section class="notice" aria-labelledby="subscribe-h">
+    <h2 id="subscribe-h">Subscribe</h2>
+    <p>Add {feedName} to your own calendar. It updates itself: each app checks for changes on its own schedule, usually every few hours.</p>
+    <p class="button-row">
+      <a class="button small" href={subscribe.google}>Add to Google Calendar</a>
+      <a class="button small" href={subscribe.outlook}>Add to Outlook</a>
+      <a class="button small" href={subscribe.webcal}>Add to Apple Calendar</a>
+    </p>
+    <p>Or copy this address into any calendar app: <code data-testid="feed-url">{subscribe.https}</code></p>
+  </section>
 </Base>

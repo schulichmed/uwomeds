@@ -359,14 +359,14 @@ main:has(.page-head) { border-top: 0; }
 
 /* Bookings admin */
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 18px; }
-.tabs button[aria-pressed=true] { background: var(--purple); color: #fff; }
+.tabs button[aria-pressed=true], .tabs a[aria-current=page] { background: var(--purple); color: #fff; }
 .booking-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .booking-card { border: 1px solid var(--n3); border-radius: 12px; padding: 16px 18px; background: #fff; max-width: none; }
 .booking-card h2 { margin: 0 0 4px; font-size: 1.15rem; }
-.booking-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0; font-size: 0.96rem; }
-.booking-card dt { font-weight: 650; color: var(--muted); }
-.booking-card dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 520px) { .booking-card dl { grid-template-columns: 1fr; gap: 0; } .booking-card dd { margin-bottom: 8px; } }
+.details, .booking-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0; font-size: 0.96rem; }
+.details dt, .booking-card dt { font-weight: 650; color: var(--muted); }
+.details dd, .booking-card dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .details, .booking-card dl { grid-template-columns: 1fr; gap: 0; } .booking-card dd { margin-bottom: 8px; } }
 
 /* Calendar: set as a planner. Heavy top rule, condensed weekday heads, big day numbers. */
 .cal-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin: 12px 0; }

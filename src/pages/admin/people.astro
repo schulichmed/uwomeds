@@ -25,6 +25,7 @@ const ROLE_LABEL: Record<AppRole, string> = {
   research_editor: 'Research editor (VP Academic)',
   elections_manager: 'Elections (President or CRO)',
   finance_admin: 'Finance (VP Finance)',
+  calendar_editor: 'Calendar editor',
   site_admin: 'Site admin (IT Director)',
 };
 const isRole = (r: string): r is AppRole => (APP_ROLES as readonly string[]).includes(r);
