@@ -93,11 +93,11 @@ How it fits together: the code lives on **GitHub**. When a change is merged, **G
 **If it stopped:** nobody can sign in (no codes arrive) and no notices go out.
 
 ## Backblaze B2
-**What it is:** low-cost file storage, in CA East (Toronto). Bucket `uwomeds-backups`.
+**What it is:** low-cost file storage, in CA East (Toronto). Bucket `uwomeds-backup`.
 
 **What we use it for:** `backup.yml` saves a full copy of the database there every night, kept 30 days. On Supabase's free plan this is the only backup. The yearly exports don't replace it: they cover only the forms, not club pages, council pages, rosters or accounts ([restore a backup](../runbooks/restore-a-backup.md)).
 
-**Status (December 2026): not set up yet.** To set it up: make the account as hippoit@uwo.ca (Canada region), a private bucket `uwomeds-backups` with a lifecycle rule keeping 30 days, and a key limited to that bucket. Put the key in GitHub as `B2_KEY_ID` and `B2_APPLICATION_KEY`, then run the Backup workflow once and check a file appears.
+**Status (December 2026): not set up yet.** To set it up: make the account as hippoit@uwo.ca (Canada region), a private bucket `uwomeds-backup` with a lifecycle rule keeping 30 days, and a key limited to that bucket. Put the key in GitHub as `B2_KEY_ID` and `B2_APPLICATION_KEY`, then run the Backup workflow once and check a file appears.
 
 **Gap:** uploaded files (transition documents, speeches) aren't in the backup, only the database.
 

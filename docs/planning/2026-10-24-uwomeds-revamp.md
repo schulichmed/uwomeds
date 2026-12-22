@@ -173,7 +173,7 @@ Migration file numbers in the tasks are indicative: tasks aren't built in number
 
 ### Task 0B: Accounts needed later (Nov 12 onward, before Task 19)
 
-- [ ] **Step 1:** Backblaze: create a B2 account on `hippoit@uwo.ca` in region **CA East (Toronto)** and the private bucket `uwomeds-backups` with a 30-day lifecycle rule. Store an application key limited to that bucket.
+- [ ] **Step 1:** Backblaze: create a B2 account on `hippoit@uwo.ca` in region **CA East (Toronto)** and the private bucket `uwomeds-backup` with a 30-day lifecycle rule. Store an application key limited to that bucket.
 - [ ] **Step 2:** Brevo: create a free account on `hippoit@uwo.ca`. Settings: transactional log retention **1 month**, "never store email previews" on. Keep the API key and SMTP credentials.
 - [ ] **Step 3:** Cloudflare: switch on R2 (it asks for a payment method even on the free tier) and create the bucket `medfriend-decks`, for MedFriend (Task 25).
 - [ ] **Step 4:** Update `docs/overview/accounts.md` (names only).
@@ -707,7 +707,7 @@ Rewritten 2026-10-25: replaces the Sveltia/GitHub editor. Page editors (Presiden
 
 **Interfaces:**
 - Produces:
-  - `backup.yml` runs daily at 07:00 UTC. It runs `supabase db dump --db-url "$SUPABASE_DB_URL" -f dump.sql` (plus `--data-only` as a second file), gzips both and uploads them to the B2 bucket `uwomeds-backups` at `YYYY/MM/DD/` with the AWS CLI against the S3 endpoint `https://s3.ca-east-006.backblazeb2.com`. The bucket's lifecycle rule deletes objects after 30 days. Secrets: `SUPABASE_DB_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`. Supabase Free makes no backups of its own, so this is the only backup; it also keeps the project from pausing.
+  - `backup.yml` runs daily at 07:00 UTC. It runs `supabase db dump --db-url "$SUPABASE_DB_URL" -f dump.sql` (plus `--data-only` as a second file), gzips both and uploads them to the B2 bucket `uwomeds-backup` at `YYYY/MM/DD/` with the AWS CLI against the S3 endpoint `https://s3.ca-east-006.backblazeb2.com`. The bucket's lifecycle rule deletes objects after 30 days. Secrets: `SUPABASE_DB_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`. Supabase Free makes no backups of its own, so this is the only backup; it also keeps the project from pausing.
   - `backup-check.yml` runs monthly on the 2nd: if the newest object is older than 2 days, it opens an issue `Backups stopped arriving`.
   - `renewals.yml` (data) holds items `{ name, due_on: YYYY-MM-DD, remind_on?: YYYY-MM-DD, cost_cad?, action }`; `remind_on` defaults to 30 days before `due_on`. Seed it with:
     - Elementor Pro, due `2027-03-23` ($96), remind `2027-02-15`, action: ask the account owner to turn off auto-renew
