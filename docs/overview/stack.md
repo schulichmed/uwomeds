@@ -25,7 +25,7 @@ How it fits together: the code lives on **GitHub**. When a change is merged, **G
 **At handover:** nothing. A future IT Director only meets Astro when changing the site's code.
 
 ## GitHub
-**What it is:** where the site's code is stored, with every change ever made. Organization `schulichmed`, repository `uwomeds`. MedFriend has its own repository, `preclerkship`.
+**What it is:** where the site's code is stored, with every change ever made. Organization `schulichmed`, repository `uwomeds`. MedFriend has its own private repository, `medfriend`.
 
 **What we use it for:**
 - Branches: `build` is the real site's working copy (deploys to the beta site), `main` is the live site after the switch-over, `redesign` is the fresh-look version.

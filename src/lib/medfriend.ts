@@ -111,7 +111,7 @@ export async function gateMedfriend(request: Request, env: Env): Promise<Respons
     case 'login':
       return redirect(`/login/?next=${encodeURIComponent(here)}`, reader.cookies);
     case 'deck': {
-      // Decks move to the R2 bucket in Task 0B; until then they stay on GitHub Pages.
+      // Decks live in the R2 bucket medfriend-decks (binding MEDFRIEND_DECKS).
       const key = decodeURIComponent(path.slice('/medfriend/'.length));
       const obj = env.MEDFRIEND_DECKS ? await env.MEDFRIEND_DECKS.get(key) : null;
       if (!obj) return withHeaders(new Response('Not found', { status: 404 }), MEDFRIEND_HEADERS, reader.cookies);

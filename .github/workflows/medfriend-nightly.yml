@@ -1,5 +1,5 @@
 # Refreshes MedFriend on the live site and both beta sites every night, so changes pushed to
-# schulichmed/preclerkship appear without anyone touching this repo (plan Task 25).
+# schulichmed/medfriend appear without anyone touching this repo (plan Task 25).
 # For a refresh now: Actions > Deploy > Run workflow, branch main (or build, redesign).
 # Lives on `main` because GitHub only runs schedules from the default branch.
 name: Refresh MedFriend nightly

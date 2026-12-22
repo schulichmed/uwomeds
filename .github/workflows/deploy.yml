@@ -73,25 +73,38 @@ jobs:
         if: env.READY == 'true'
         run: pnpm build
 
-      # MedFriend becomes part of the site (plan Task 25). A read-only copy of the public
-      # repo, without the Anki decks (over Pages' 25 MiB limit; they stay on GitHub Pages
-      # until the R2 bucket exists) or the authoring tools. The repo itself isn't changed.
+      # MedFriend becomes part of the site (plan Task 25). A read-only copy of its private repo
+      # (read with MEDFRIEND_READ_TOKEN), without the authoring tools. The Anki decks are over
+      # Pages' 25 MiB limit, so they go to the R2 bucket medfriend-decks instead (next steps).
+      # The repo itself isn't changed.
       - name: Check out MedFriend
         if: env.READY == 'true'
         uses: actions/checkout@v7.0.1
         with:
-          repository: ${{ vars.MEDFRIEND_REPO || 'schulichmed/preclerkship' }}
+          repository: ${{ vars.MEDFRIEND_REPO || 'schulichmed/medfriend' }}
+          # Until the token is set the repo is read as public, which works only before the move.
+          token: ${{ secrets.MEDFRIEND_READ_TOKEN || github.token }}
           path: medfriend-src
           filter: blob:none
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
-            !*.apkg
             !/tools/
 
       - name: Copy MedFriend into the site
         if: env.READY == 'true'
-        run: node scripts/prepare-medfriend.mjs medfriend-src dist/medfriend
+        run: node scripts/prepare-medfriend.mjs medfriend-src dist/medfriend "$RUNNER_TEMP/medfriend-decks.json"
+
+      # Decks go to R2 from the live site's deploy only (the beta and redesign read the same
+      # bucket). Only decks that changed are uploaded. Needs the bucket medfriend-decks and an
+      # API token that can edit R2; until then it says so and the deploy carries on.
+      - name: Sync MedFriend decks to R2
+        if: env.READY == 'true' && (github.event.workflow_run.head_branch || github.ref_name) == 'main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: node scripts/sync-medfriend-decks.mjs medfriend-src "$RUNNER_TEMP/medfriend-decks.json"
 
       - name: Sync runtime secrets to Pages
         if: env.READY == 'true'

@@ -61,7 +61,7 @@ describe('prepareMedfriend', () => {
     expect(hub).not.toContain('schulichmed.github.io');
     const b1 = readFileSync(join(dest, 'fom/b1.html'), 'utf8');
     expect(b1).toContain('href="/medfriend/"');
-    expect(b1).toContain('href="https://schulichmed.github.io/preclerkship/fom/anki/b1.apkg"');
+    expect(b1).toContain('href="/medfriend/fom/anki/b1.apkg"');
     const landing = readFileSync(join(dest, 'clinical-skills/landing.html'), 'utf8');
     expect(landing).toContain('url=/medfriend/clinical-skills/exam.html');
   });

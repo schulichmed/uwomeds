@@ -14,7 +14,7 @@
 - `main`: the council demo until the switch-over, then the live site.
 
 ## MedFriend
-MedFriend's source stays in its own repository, `schulichmed/preclerkship`, so its contributors never get access to this one. Each deploy copies it into `/medfriend/`, adds the site bar, and puts it behind sign-in (`src/worker.ts`). Study progress is saved to the student's account.
+MedFriend's source stays in its own repository, `schulichmed/medfriend`, so its contributors never get access to this one. Each deploy copies it into `/medfriend/`, adds the site bar, and puts it behind sign-in (`src/worker.ts`). Study progress is saved to the student's account.
 
 ## Database
 Migrations are in `supabase/migrations/`, applied in number order by the deploy. Database tests are in `supabase/tests/` (pgTAP). Seed data in `supabase/seed.sql` is fake.

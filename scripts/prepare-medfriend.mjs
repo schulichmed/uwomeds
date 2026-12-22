@@ -1,16 +1,17 @@
 /**
- * Purpose: copy MedFriend (a checkout of schulichmed/preclerkship) into the built site at
+ * Purpose: copy MedFriend (a checkout of schulichmed/medfriend) into the built site at
  *          dist/medfriend/, so it is part of uwomeds.com instead of an embed (plan Task 25).
- *          schulichmed/preclerkship itself is never changed.
- * Usage:   node scripts/prepare-medfriend.mjs <medfriend-checkout> dist/medfriend
+ *          The MedFriend repo itself is never changed.
+ * Usage:   node scripts/prepare-medfriend.mjs <medfriend-checkout> dist/medfriend [decks.json]
+ *          (decks.json, optional: the list of decks with their SHA-256, for sync-medfriend-decks.mjs)
  * Copies:  everything except Anki decks (any .apkg), tools/, .github/ and dotfiles. Fails on
  *          any other file over Cloudflare Pages' 25 MiB limit.
  * Rewrites each .html page:
  *   - adds the uwomeds.com bar (logo and menu) at the top of the page;
  *   - links to schulichmed.github.io/preclerkship/ point to /medfriend/ (og:url and canonical
  *     to https://uwomeds.com/medfriend/);
- *   - Anki deck links point to the decks on schulichmed.github.io until the R2 bucket exists
- *     (plan Task 0B); their paths and SHA-256 are returned for that later sync;
+ *   - Anki deck links point to /medfriend/<path>, which the gate serves from the R2 bucket
+ *     medfriend-decks (plan Task 0B); their paths and SHA-256 are returned for the sync;
  *   - the Cloudflare Web Analytics beacon is removed (the site has no analytics);
  *   - progress syncs to the uwomeds.com account (public/medfriend-account.js) instead of
  *     Firebase, whose config is removed (plan Task 27);
@@ -72,11 +73,11 @@ export function rewriteHtml(html, relPath) {
     .replace(PRESENCE, '')
     // Reports go through the site, signed in.
     .replace(OLD_REPORT, `"report": "${REPORT_PATH}"`)
-    // Decks stay on GitHub Pages for now.
+    // Decks are served by the gate from R2 at /medfriend/<path>.
     .replace(/(href=["'])([^"'#?]+\.apkg)(["'])/g, (_m, a, href, b) => {
-      if (/^https?:/.test(href)) return `${a}${href}${b}`;
-      const target = href.startsWith('/medfriend/') ? href.slice('/medfriend/'.length) : posix.normalize(posix.join(dir, href));
-      return `${a}${OLD_ORIGIN}${target}${b}`;
+      if (/^https?:/.test(href) || href.startsWith('/medfriend/')) return `${a}${href}${b}`;
+      const target = href.startsWith('/') ? href.slice(1) : posix.normalize(posix.join(dir, href));
+      return `${a}/medfriend/${target}${b}`;
     });
   // Progress syncs to the uwomeds.com account, not Firebase (plan Task 27): drop the Firebase
   // config and load the account storage before sync.js.
@@ -119,11 +120,12 @@ export function prepareMedfriend(src, dest) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const [src, dest] = process.argv.slice(2);
+  const [src, dest, manifest] = process.argv.slice(2);
   if (!src || !dest) {
     console.error('Usage: node scripts/prepare-medfriend.mjs <medfriend-checkout> <dest>');
     process.exit(2);
   }
   const { copied, decks } = prepareMedfriend(src, dest);
-  console.log(`MedFriend: copied ${copied} files to ${dest}; ${decks.length} Anki decks stay on schulichmed.github.io.`);
+  if (manifest) writeFileSync(manifest, JSON.stringify(decks, null, 2));
+  console.log(`MedFriend: copied ${copied} files to ${dest}; ${decks.length} Anki decks go to R2.`);
 }
