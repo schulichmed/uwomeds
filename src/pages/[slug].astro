@@ -6,19 +6,14 @@ import PageHead from '../components/PageHead.astro';
 import ResearchList from '../components/ResearchList.astro';
 import Base from '../layouts/Base.astro';
 import { getItem } from '../lib/content';
+import { OLD_ADDRESSES } from '../lib/old-addresses';
 import { renderMarkdown } from '../lib/markdown';
 import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const slug = Astro.params.slug ?? '';
-// Old WordPress addresses people may have saved. Handled here because this route would
-// otherwise catch them as unknown pages.
-const OLD_ADDRESSES: Record<string, string> = {
-  'council-2': '/documents/',
-  home: '/',
-  register: '/login/',
-  'room-booking-copy': '/',
-};
+// Old WordPress addresses people may have saved (src/lib/old-addresses.ts). Handled here
+// because this route would otherwise catch them as unknown pages.
 if (Object.hasOwn(OLD_ADDRESSES, slug)) return Astro.redirect(OLD_ADDRESSES[slug], 301);
 const supabase = createServerClient(Astro);
 const item = /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ? await getItem(supabase, 'page', slug) : null;
