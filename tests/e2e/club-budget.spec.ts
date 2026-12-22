@@ -51,7 +51,7 @@ test('an exec fills in, saves and submits the club budget', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Save draft' })).toHaveCount(0);
 
   await page.goto('/clubs/fake-surgery-club/dashboard/');
-  await expect(page.getByTestId('budget-status')).toHaveText(/^Sent /);
+  await expect(page.getByTestId('budget-status')).toHaveText(/^Sent .+, requested \$1,310\.50\.$/);
 });
 
 test('the VP Finance allocates an amount and the club sees it', async ({ page, browser }) => {
@@ -85,7 +85,7 @@ test('the VP Finance allocates an amount and the club sees it', async ({ page, b
   await expect(exec.getByTestId('budget-allocated')).toHaveText('$900');
   await expect(exec.getByText('Fake note: food is covered.')).toBeVisible();
   await exec.goto('/clubs/fake-surgery-club/dashboard/');
-  await expect(exec.getByTestId('budget-status')).toHaveText('Allocated $900.');
+  await expect(exec.getByTestId('budget-status')).toHaveText('Requested $1,310.50, allocated $900.');
   await exec.goto('/clubs/fake-surgery-club/transition/');
   await expect(exec.getByLabel("Your club's allocated budget this year")).toHaveValue('$900');
 });
