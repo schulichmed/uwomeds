@@ -186,7 +186,7 @@ test('every exec uses the board, and execs add and remove helpers', async ({ pag
   await page.goto('/clubs/fake-surgery-club/dashboard/');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Remove the helper staff1@uwo.ca' }).click();
-  await expect(page.getByRole('status')).toHaveText('Helper removed.');
+  await expect(page.getByRole('status')).toHaveText('Member removed.');
   await expect(page.getByRole('region', { name: 'Who can see this board' }).getByText('staff1@uwo.ca')).toHaveCount(0);
   expect((await helper.goto('/clubs/fake-surgery-club/dashboard/'))?.status()).toBe(403);
   await helperContext.close();
