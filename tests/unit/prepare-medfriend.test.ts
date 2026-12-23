@@ -71,7 +71,12 @@ describe('prepareMedfriend', () => {
   it('the bar carries the site header\'s menu, MedFriend current', () => {
     for (const group of SITE_MENU) {
       expect(SITE_BAR).toContain(`${group.label.replace(/&/g, '&amp;')}</${group.items ? 'summary' : 'a'}>`);
-      for (const item of group.items ?? []) expect(SITE_BAR).toContain(`<a href="${item.url}">${item.label.replace(/&/g, '&amp;')}</a>`);
+      for (const item of group.items ?? []) {
+        // every entry has its icon, between the link and its label
+        expect(item.icon).toBeTruthy();
+        expect(SITE_BAR).toContain(`<a href="${item.url}"><span class="uwomeds-bar-icon"><svg`);
+        expect(SITE_BAR).toContain(`</svg></span>${item.label.replace(/&/g, '&amp;')}</a>`);
+      }
     }
     expect(SITE_BAR).toContain('<li data-section="medfriend" data-current><a class="uwomeds-bar-top" href="/medfriend/" aria-current="page">');
     expect(SITE_BAR).toContain('href="/clubs/#club-search"');

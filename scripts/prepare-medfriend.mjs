@@ -25,26 +25,27 @@ import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFile
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SEARCH_LINK, SITE_MENU } from '../src/data/site-menu.mjs';
+import { iconSvg } from '../src/data/icon-paths.mjs';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const OLD_ORIGIN = 'https://schulichmed.github.io/preclerkship/';
 const PUBLIC_URL = 'https://uwomeds.com/medfriend/';
 
 // The same menu as the site header (src/data/site-menu.mjs), drawn with the same dropdowns,
-// section swatches and search icon. MedFriend is the current section on every MedFriend page.
+// icons and search icon. MedFriend is the current section on every MedFriend page.
 const SECTION_IDS = ['council', 'resources', 'involvement', 'medfriend'];
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-const swatch = (id) => (id ? '<span class="uwomeds-bar-swatch" aria-hidden="true"></span>' : '');
+const glyph = (name, size) => (name ? `<span class="uwomeds-bar-icon">${iconSvg(name, size)}</span>` : '');
 
 function menuItem(group) {
   const id = SECTION_IDS.find((s) => s === group.label.toLowerCase());
   const attrs = `${id ? ` data-section="${id}"` : ''}${id === 'medfriend' ? ' data-current' : ''}`;
   if (!group.items) {
     const current = id === 'medfriend' ? ' aria-current="page"' : '';
-    return `<li${attrs}><a class="uwomeds-bar-top" href="${esc(group.url ?? '/')}"${current}>${swatch(id)}${esc(group.label)}</a></li>`;
+    return `<li${attrs}><a class="uwomeds-bar-top" href="${esc(group.url ?? '/')}"${current}>${glyph(group.icon, 18)}${esc(group.label)}</a></li>`;
   }
-  const items = group.items.map((i) => `<li><a href="${esc(i.url)}">${esc(i.label)}</a></li>`).join('');
-  return `<li${attrs}><details><summary>${swatch(id)}${esc(group.label)}</summary><ul class="uwomeds-bar-sub">${items}</ul></details></li>`;
+  const items = group.items.map((i) => `<li><a href="${esc(i.url)}">${glyph(i.icon, 16)}${esc(i.label)}</a></li>`).join('');
+  return `<li${attrs}><details><summary>${glyph(group.icon, 18)}${esc(group.label)}</summary><ul class="uwomeds-bar-sub">${items}</ul></details></li>`;
 }
 
 const SEARCH_ICON =
