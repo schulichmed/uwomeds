@@ -5,15 +5,20 @@
 // Set up an election (title, timeline, rules, resources, results, voting link), its positions
 // and terms, publish it, and read every nomination, platform and speech before the deadline.
 // A nomination can be removed with a note (for example a candidate who isn't eligible).
+// Everything the By-law asks is here (Noor, 2026-12-22): President positions (700 words, 4
+// minutes), each nomination's nominator and seconder, warnings when the timeline is shorter
+// than the By-law's minimums, uploading election documents, and who gets nomination notices.
 export const prerender = false;
 import Base from '../../layouts/Base.astro';
 import AdminNav from '../../components/AdminNav.astro';
-import { DEFAULT_INTRO, DEFAULT_RULES } from '../../data/elections';
+import { DEFAULT_INTRO, DEFAULT_RESOURCES, DEFAULT_RULES } from '../../data/elections';
 import { requireRole } from '../../lib/auth';
 import {
-  ELECTION_COLUMNS, KIND_LABEL, LIMITS, NOMINATION_COLUMNS, POSITION_COLUMNS, TIMELINE, formatWhen, isUuid, parseElection,
-  parsePosition, phase, utcToTorontoLocal, type Election, type Errors, type Nomination, type Position,
+  ADMIN_NOMINATION_COLUMNS, ELECTION_COLUMNS, KINDS, KIND_LABEL, LIMITS, POSITION_COLUMNS, TIMELINE, addResource, bylawWarnings,
+  electionDocPath, formatWhen, isUuid, parseElection, parsePosition, phase, repeatNominators, utcToTorontoLocal,
+  type Election, type Errors, type Nomination, type Position,
 } from '../../lib/elections';
+import { mediaUrl } from '../../lib/content';
 import { createServerClient } from '../../lib/supabase';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -39,7 +44,7 @@ if (Astro.request.method === 'POST') {
       if (!title) problem = 'Give the new election a title.';
       else {
         const { data, error } = await supabase.from('elections')
-          .insert({ title, intro_md: DEFAULT_INTRO, rules_md: DEFAULT_RULES }).select('id').single();
+          .insert({ title, intro_md: DEFAULT_INTRO, rules_md: DEFAULT_RULES, resources_md: DEFAULT_RESOURCES }).select('id').single();
         if (error || !data) { console.error('election create', error?.code, error?.message); problem = "The election couldn't be created."; }
         else return back(data.id, 'created');
       }
@@ -82,6 +87,35 @@ if (Astro.request.method === 'POST') {
         if (error) problem = "The position couldn't be removed.";
         else return back(eid, 'position-removed', '#positions-h');
       }
+    } else if (action === 'add-document' && isUuid(eid)) {
+      const title = String(form.get('doc_title') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const file = form.get('doc_file');
+      const target = file instanceof File && file.size ? electionDocPath(file.name, file.size) : { error: 'Choose a file to upload.' };
+      if (!title) problem = 'Give the document a title, for example "Elections By-law".';
+      else if ('error' in target) problem = target.error;
+      else {
+        const { error: upErr } = await supabase.storage.from('site-media').upload(target.path, file as File, { contentType: target.type, upsert: false });
+        const url = mediaUrl(Astro.locals.runtime?.env?.SUPABASE_URL, target.path);
+        const { data: cur } = await supabase.from('elections').select('resources_md').eq('id', eid).maybeSingle();
+        if (upErr || !url || !cur) { console.error('election document', upErr?.message); problem = "The document couldn't be uploaded. Please try again."; }
+        else {
+          const { error } = await supabase.from('elections').update({ resources_md: addResource(cur.resources_md ?? '', title, url) }).eq('id', eid);
+          if (error) problem = "The document was uploaded but couldn't be added to Resources. Please try again.";
+          else return back(eid, 'document', '#details-h');
+        }
+      }
+    } else if (action === 'add-recipient') {
+      const email = String(form.get('email') ?? '').trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) problem = 'Enter an email address.';
+      else {
+        const { error } = await supabase.from('notification_recipients').insert({ list: 'elections', email });
+        if (error && error.code !== '23505') { console.error('elections recipient', error.code, error.message); problem = "That address couldn't be added."; }
+        else return Astro.redirect(`/admin/elections/?${selected ? `e=${selected}&` : ''}done=recipient#notices-h`, 303);
+      }
+    } else if (action === 'remove-recipient' && isUuid(id)) {
+      const { error } = await supabase.from('notification_recipients').delete().eq('id', id).eq('list', 'elections');
+      if (error) problem = "That address couldn't be removed.";
+      else return Astro.redirect(`/admin/elections/?${selected ? `e=${selected}&` : ''}done=recipient-removed#notices-h`, 303);
     } else if (action === 'remove-nomination' && isUuid(eid) && isUuid(id)) {
       const note = String(form.get('note') ?? '').trim().slice(0, 1000);
       const { data, error } = await supabase.from('election_nominations')
@@ -107,7 +141,7 @@ const speechUrls = new Map<string, string>();
 if (election) {
   const [{ data: pos }, { data: noms }] = await Promise.all([
     supabase.from('election_positions').select(POSITION_COLUMNS).eq('election_id', election.id).order('position').order('title'),
-    supabase.from('election_nominations').select(NOMINATION_COLUMNS).eq('election_id', election.id).order('created_at'),
+    supabase.from('election_nominations').select(ADMIN_NOMINATION_COLUMNS).eq('election_id', election.id).order('created_at'),
   ]);
   positions = (pos ?? []) as Position[];
   nominations = (noms ?? []) as Nomination[];
@@ -118,6 +152,11 @@ if (election) {
   }
 }
 const p = election ? phase(election) : null;
+const warnings = election ? bylawWarnings(election) : [];
+const repeats = repeatNominators(nominations);
+const repeated = (n: Nomination, e: string | null | undefined) => !!e && repeats.has(`${n.position_id} ${e.toLowerCase()}`);
+const { data: rec } = await supabase.from('notification_recipients').select('id, email').eq('list', 'elections').order('added_at');
+const recipients = (rec ?? []) as { id: string; email: string }[];
 const v = (k: keyof Election): string => {
   if (posted && k in posted) {
     const x = posted[k];
@@ -135,6 +174,9 @@ const doneText: Record<string, string> = {
   position: 'Position saved.',
   'position-removed': 'Position removed.',
   removed: 'Nomination removed.',
+  document: 'Document uploaded and added to Resources.',
+  recipient: 'Address added.',
+  'recipient-removed': 'Address removed.',
 };
 const err = (k: string) => errors[k];
 const described = (k: string, hint = false) => [hint ? `${k}-hint` : '', err(k) ? `${k}-error` : ''].filter(Boolean).join(' ') || undefined;
@@ -148,7 +190,7 @@ const mdFields = [
 <Base title="Elections">
   <AdminNav current="elections" />
   <h1>Elections</h1>
-  <p>Set up council elections for the public <a href="/elections/">Elections page</a>. The site doesn't run voting: keep using today's voting tool and add its link below so students can find it. Whether the site should ever run voting is the President's call with council and the scrutineers.</p>
+  <p>Set up council elections for the public <a href="/elections/">Elections page</a>, following the <a href="/documents/elections/elections-bylaw.docx">Elections By-law</a>. The site doesn't run voting: keep using today's ranked-ballot voting tool and add its link below so students can find it. Whether the site should ever run voting is the President's call with council and the scrutineers.</p>
   {done && doneText[done] && <p class="notice" role="status">{doneText[done]}</p>}
   {problem && <p class="error-summary" role="alert">{problem}</p>}
 
@@ -200,6 +242,12 @@ const mdFields = [
                 {err(t.key) && <p class="error" id={`${t.key}-error`}>{err(t.key)}</p>}
               </div>
             ))}
+            {warnings.length > 0 && (
+              <div class="warning-box" data-testid="bylaw-warnings">
+                <p><strong>Shorter than the By-law's minimum timeline</strong> (as last saved):</p>
+                <ul>{warnings.map((w) => <li>{w}</li>)}</ul>
+              </div>
+            )}
           </fieldset>
           <div class:list={['field', { 'has-error': err('voting_url') }]}>
             <label for="voting_url">Voting link (optional)</label>
@@ -216,11 +264,25 @@ const mdFields = [
           ))}
           <button type="submit" class="button">Save election</button>
         </form>
+
+        <form method="post" enctype="multipart/form-data" class="panel stack" aria-labelledby="doc-h">
+          <h3 id="doc-h">Upload an election document</h3>
+          <p class="hint">For example a new By-law, this election's terms of reference, or a template. It is added to Resources above, where you can rename or remove the link.</p>
+          <input type="hidden" name="action" value="add-document" />
+          <input type="hidden" name="election" value={election.id} />
+          <div class="field"><label for="doc_title">Title</label><input type="text" id="doc_title" name="doc_title" maxlength="200" required /></div>
+          <div class="field">
+            <label for="doc_file">File</label>
+            <span class="hint" id="doc_file-hint">PDF, Word, Excel, PowerPoint, PNG or JPG, up to 20 MB. Anyone can open it.</span>
+            <input type="file" id="doc_file" name="doc_file" required aria-describedby="doc_file-hint" accept=".pdf,.doc,.docx,.xlsx,.pptx,.png,.jpg,.jpeg" />
+          </div>
+          <button type="submit" class="button small">Upload and add to Resources</button>
+        </form>
       </section>
 
       <section aria-labelledby="positions-h">
         <h2 id="positions-h">Positions ({positions.length})</h2>
-        <p class="muted">VP positions get a {LIMITS.vp.words}-word platform and up to a {LIMITS.vp.minutes}-minute speech; others {LIMITS.other.words} words and {LIMITS.other.minutes} minutes.</p>
+        <p class="muted">By the By-law: President {LIMITS.president.words} words and up to {LIMITS.president.minutes} minutes; Vice-President {LIMITS.vp.words} words and {LIMITS.vp.minutes} minutes; others {LIMITS.other.words} words and {LIMITS.other.minutes} minutes.</p>
         {positions.map((pos) => (
           <form method="post" class="research-card stack">
             <input type="hidden" name="election" value={election.id} />
@@ -230,7 +292,7 @@ const mdFields = [
             <div class="field">
               <label for={`k-${pos.id}`}>Type</label>
               <select id={`k-${pos.id}`} name="kind">
-                {(['vp', 'other'] as const).map((k) => <option value={k} selected={pos.kind === k}>{KIND_LABEL[k]} ({LIMITS[k].words} words, {LIMITS[k].minutes} min)</option>)}
+                {KINDS.map((k) => <option value={k} selected={pos.kind === k}>{KIND_LABEL[k]} ({LIMITS[k].words} words, {LIMITS[k].minutes} min)</option>)}
               </select>
             </div>
             <div class="field"><label for={`d-${pos.id}`}>Details (optional)</label><textarea id={`d-${pos.id}`} name="details" rows="2" maxlength="2000">{pos.details}</textarea></div>
@@ -250,8 +312,7 @@ const mdFields = [
           <div class="field">
             <label for="new-kind">Type</label>
             <select id="new-kind" name="kind">
-              <option value="other">{KIND_LABEL.other} ({LIMITS.other.words} words, {LIMITS.other.minutes} min)</option>
-              <option value="vp">{KIND_LABEL.vp} ({LIMITS.vp.words} words, {LIMITS.vp.minutes} min)</option>
+              {[...KINDS].reverse().map((k) => <option value={k}>{KIND_LABEL[k]} ({LIMITS[k].words} words, {LIMITS[k].minutes} min)</option>)}
             </select>
           </div>
           <div class="field"><label for="new-details">Details (optional)</label><textarea id="new-details" name="details" rows="2" maxlength="2000"></textarea></div>
@@ -273,6 +334,12 @@ const mdFields = [
                 <article class="research-card">
                   <h4>{n.candidate_name} <span class="muted">· {n.email}</span></h4>
                   <p class="muted">Nominated {formatWhen(n.created_at)}{n.status !== 'active' && ` · ${n.status}`}{n.removed_note && `: ${n.removed_note}`}</p>
+                  {n.nominator_email ? (
+                    <p>
+                      Nominator: {n.nominator_name} <span class="muted">· {n.nominator_email}</span>{repeated(n, n.nominator_email) && <strong class="pill pill-declined"> backs more than one candidate here</strong>}<br />
+                      Seconder: {n.seconder_name} <span class="muted">· {n.seconder_email}</span>{repeated(n, n.seconder_email) && <strong class="pill pill-declined"> backs more than one candidate here</strong>}
+                    </p>
+                  ) : <p class="muted">No nominator or seconder recorded.</p>}
                   <details>
                     <summary>Platform: {n.platform_words ? `${n.platform_words} of ${LIMITS[pos.kind].words} words, saved ${formatWhen(n.platform_updated_at)}` : 'not submitted'}</summary>
                     {n.platform && <p class="prewrap">{n.platform}</p>}
@@ -297,6 +364,30 @@ const mdFields = [
             </div>
           );
         })}
+      </section>
+
+      <section aria-labelledby="notices-h">
+        <h2 id="notices-h">Who gets nomination notices</h2>
+        <p class="muted">Each new nomination sends these addresses a link to this page, never its details. With no address here, notices go to the President's mailbox.</p>
+        {recipients.length === 0 ? <p class="muted">No addresses yet.</p> : (
+          <ul class="content-list">
+            {recipients.map((r) => (
+              <li>
+                {r.email}
+                <form method="post" class="inline-form">
+                  <input type="hidden" name="action" value="remove-recipient" />
+                  <input type="hidden" name="id" value={r.id} />
+                  <button type="submit" class="button secondary small" aria-label={`Remove ${r.email}`}>Remove</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form method="post" class="inline-form">
+          <input type="hidden" name="action" value="add-recipient" />
+          <div class="field"><label for="recipient-email">Add an address</label><input type="email" id="recipient-email" name="email" maxlength="320" placeholder="hippo.president@uwo.ca" required /></div>
+          <button type="submit" class="button small">Add</button>
+        </form>
       </section>
 
       {nominations.length === 0 && (
