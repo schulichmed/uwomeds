@@ -18,3 +18,8 @@
 - name: Bluehost hosting lapse
   due_on: 2029-05-20
   action: Remove the Bluehost MX, mail and default._domainkey records and drop "a mx include:websitewelcome.com" from SPF in Cloudflare DNS.
+
+- name: MedFriend wind-down (one school year after the move)
+  due_on: 2027-12-23
+  remind_on: 2027-11-15
+  action: MedFriend moved to uwomeds.com on 2026-12-23. Delete the Firebase project public-medfriend (owner schulichmedfriend@gmail.com; Project settings, General, Delete project) and delete the public schulichmed/preclerkship repo, which only holds the moved notice. Plan Task 29.
