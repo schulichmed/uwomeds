@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AREA_LABEL, TOURS, pageMatches, tourStart, toursFor } from '../../src/data/guide-tours';
+import { AREA_LABEL, TOURS, pageMatches, roleTour, tourStart, toursFor } from '../../src/data/guide-tours';
 import { GUIDE_ORDER, guideAreas } from '../../src/lib/guide';
 import type { AppRole } from '../../src/lib/auth';
 
@@ -43,5 +43,32 @@ describe('guide tours', () => {
     const exec = guideAreas(as(), 2, 0);
     expect(Object.entries(exec).filter(([, v]) => v).map(([k]) => k)).toEqual(['clubs']);
     expect(guideAreas(as(), 1, 1).clubPrimary).toBe(true);
+  });
+});
+
+describe('the tour of your role', () => {
+  it('walks only the areas of that position, starting at Admin', () => {
+    const t = roleTour('VP Finance', ['budgets', 'records']);
+    expect(t.title).toBe('Your role: VP Finance');
+    expect(tourStart(t)).toBe('/admin/');
+    expect(t.steps[0].tip).toContain('the VP Finance');
+    const pages = new Set(t.steps.map((s) => s.page));
+    expect(pages.has('/admin/budgets/')).toBe(true);
+    expect(pages.has('/admin/export/')).toBe(true);
+    expect(pages.has('/admin/elections/')).toBe(false);
+    expect(t.steps.every((s) => s.info)).toBe(true);
+  });
+
+  it('starts at My clubs for a club exec with no council role', () => {
+    const t = roleTour(undefined, ['clubs']);
+    expect(t.title).toBe('Your roles');
+    expect(tourStart(t)).toBe('/clubs/mine/');
+  });
+
+  it('gives each area a way in from another page, in plain words', () => {
+    const all = roleTour('IT Director', [...GUIDE_ORDER, 'clubPrimary']);
+    for (const s of all.steps) expect(s.tip).not.toMatch(/\u2014/);
+    const firstOfPage = all.steps.filter((s, i) => i > 0 && s.page !== all.steps[i - 1].page && s.page !== '*');
+    for (const s of firstOfPage) expect(s.open, s.page).toBeTruthy();
   });
 });

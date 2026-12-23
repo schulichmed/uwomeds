@@ -24,7 +24,7 @@ export const COUNCIL_MAILBOXES: CouncilMailbox[] = [
   { position: 'VP Events', email: 'hippo.events@uwo.ca', slug: 'vp-events', roles: ['calendar_editor'] },
   { position: 'VP Windsor', email: 'hippo.windsor@uwo.ca', slug: 'vp-windsor', roles: ['calendar_editor'] },
   { position: 'IT Director', email: 'hippo.it@uwo.ca', slug: 'it-director', roles: ['site_admin'] },
-  { position: 'Community Relations', email: 'hippo.clubs@uwo.ca', slug: 'community-relations', roles: ['community_admin'] },
+  { position: 'Community Relations', email: 'hippo.clubs@uwo.ca', slug: 'community-relations', roles: ['community_admin', 'calendar_editor'] },
   { position: 'Athletic Director', email: 'hippo.athletics@uwo.ca', slug: 'athletics', roles: ['calendar_editor'] },
   { position: 'Global Health', email: 'hippo.ghl@uwo.ca', slug: 'global-health', roles: [] },
   { position: 'Equity, Diversity and Inclusion', email: 'hippo.edi@uwo.ca', slug: 'edi', roles: [] },
