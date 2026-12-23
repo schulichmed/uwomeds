@@ -2,6 +2,8 @@
 // Club forms for the council (Noor, 2026-12-21): new club proposals and yearly transition
 // reports, for the Community Relations Directors (community_admin) and the IT Director.
 // Approving a proposal creates the club page and gives its webpage managers editing rights.
+// Applying a transition report makes its incoming execs the club's execs and its incoming
+// webpage manager the page editor (Noor, 2026-12-23: this replaces the yearly exec spreadsheet).
 // Reimbursements are not here: they stay in the finance team's own form, whose link is set
 // at the bottom of this page and shown on every club's dashboard.
 export const prerender = false;
@@ -41,6 +43,14 @@ if (Astro.request.method === 'POST') {
     const { error } = await supabase.rpc('decline_club_proposal', { p_id: id, p_note: String(form.get('note') ?? '').slice(0, 2000) });
     if (error) problem = "That couldn't be declined. It may already have been decided.";
     else return Astro.redirect('/admin/club-forms/?done=declined', 303);
+  } else if (action === 'apply') {
+    const { data, error } = await supabase.rpc('apply_transition_execs', { p_report: id });
+    if (error) problem = error.code === '22023' || error.code === 'P0002' ? `${error.message[0].toUpperCase()}${error.message.slice(1)}.` : "That report couldn't be applied. Please try again.";
+    else return Astro.redirect(`/admin/club-forms/?done=applied&name=${encodeURIComponent(String(data ?? ''))}#trans-h`, 303);
+  } else if (action === 'apply_all') {
+    const { data, error } = await supabase.rpc('apply_all_transition_execs', { p_year: year });
+    if (error) problem = "The reports couldn't be applied. Please try again.";
+    else return Astro.redirect(`/admin/club-forms/?done=applied_all&n=${Number(data ?? 0)}#trans-h`, 303);
   } else if (action === 'deadline') {
     const d = String(form.get('deadline') ?? '');
     const { error } = /^\d{4}-\d{2}-\d{2}$/.test(d) ? await supabase.rpc('set_transition_deadline', { p_deadline: d }) : { error: { message: 'bad date' } };
@@ -63,7 +73,7 @@ interface Report {
   id: string; club_id: string; continuing: boolean; campus: FormCampus; current_execs: ExecLine[]; incoming_execs: ExecLine[];
   maintainer_name: string; maintainer_email: string; members: number; has_advisor: boolean; advisor: string | null; events_held: number;
   first_event: string; second_event: string; allocated_budget: string; money_spent: string; document_path: string;
-  submitter_email: string; submitted_at: string; late: boolean;
+  submitter_email: string; submitted_at: string; late: boolean; applied_at: string | null;
 }
 
 const [props, reps, clubs, settings] = await Promise.all([
@@ -89,7 +99,14 @@ const setting = (k: string) => {
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium' });
 const people = (list: ExecLine[]) => list.map((e) => `${e.name} (${e.email}${e.campus ? `, ${FORM_CAMPUS_LABEL[e.campus]}` : ''})`).join('; ');
 const done = Astro.url.searchParams.get('done');
-const doneText: Record<string, string> = { approved: 'Approved. The club page is created and its webpage managers can edit it.', declined: 'Declined.', saved: 'Saved.' };
+const doneText: Record<string, string> = {
+  approved: 'Approved. The club page is created and its webpage managers can edit it.',
+  declined: 'Declined.',
+  saved: 'Saved.',
+  applied: `Applied. ${Astro.url.searchParams.get('name') || 'The club'} now has its incoming execs, and its webpage manager can edit the club page.`,
+  applied_all: `Applied ${Number(Astro.url.searchParams.get('n') ?? 0)} transition reports. Those clubs now have their incoming execs.`,
+};
+const waiting = reports.filter((r) => r.continuing && !r.applied_at);
 ---
 <Base title="Club forms">
   <AdminNav current="club-forms" />
@@ -101,7 +118,7 @@ const doneText: Record<string, string> = { approved: 'Approved. The club page is
 
   <section aria-labelledby="prop-h">
     <h2 id="prop-h">New club proposals</h2>
-    <p class="muted">Students propose clubs at <a href="/clubs/propose/">/clubs/propose/</a>. Approving creates the club page with the mission as its description, shows the proposed execs, and puts the webpage managers on the exec roster. Note: applying a new club spreadsheet on <a href="/admin/clubs/">Clubs and exec roster</a> replaces the roster, so include new clubs there too.</p>
+    <p class="muted">Students propose clubs at <a href="/clubs/propose/">/clubs/propose/</a>. Approving creates the club page with the mission as its description, shows the proposed execs, and puts the webpage managers on the exec roster. </p>
     {pending.length === 0 && <p>No proposals waiting.</p>}
     {pending.map((p) => (
       <article class="card stack" id={`p-${p.id}`}>
@@ -149,10 +166,17 @@ const doneText: Record<string, string> = { approved: 'Approved. The club page is
   <section aria-labelledby="trans-h">
     <h2 id="trans-h">Transition reports, {year}</h2>
     <p class="muted">{reports.length} of {clubList.length} clubs have sent one. Each club sends it from <code>/clubs/&lt;club&gt;/transition/</code>, linked on its dashboard. The latest report per club is shown.</p>
+    <p>When a club's report is right, <strong>Make these next year's execs</strong>: its exec list becomes the incoming execs, and the incoming webpage manager becomes the only person who edits the club page. The outgoing execs lose access, so do it at the handover, not before. Clubs can still fix their exec list on their club page afterwards.</p>
+    {waiting.length > 1 && (
+      <form method="post" class="inline-form">
+        <input type="hidden" name="action" value="apply_all" />
+        <button class="button" type="submit">Apply all {waiting.length} waiting reports</button>
+      </form>
+    )}
     {reports.length > 0 && (
       <div class="table-wrap">
         <table>
-          <thead><tr><th scope="col">Club</th><th scope="col">Continuing</th><th scope="col">Members</th><th scope="col">Events</th><th scope="col">Budget / spent</th><th scope="col">Incoming webpage manager</th><th scope="col">Sent</th><th scope="col">Document</th></tr></thead>
+          <thead><tr><th scope="col">Club</th><th scope="col">Continuing</th><th scope="col">Members</th><th scope="col">Events</th><th scope="col">Budget / spent</th><th scope="col">Incoming webpage manager</th><th scope="col">Sent</th><th scope="col">Document</th><th scope="col">Next year's execs</th></tr></thead>
           <tbody>
             {reports.map((r) => (
               <tr>
@@ -176,6 +200,17 @@ const doneText: Record<string, string> = { approved: 'Approved. The club page is
                 <td>{r.maintainer_email ? `${r.maintainer_name}, ${r.maintainer_email}` : 'None'}</td>
                 <td>{fmt(r.submitted_at)}{r.late && <strong> (late)</strong>}<br /><span class="muted">{r.submitter_email}</span></td>
                 <td><a href={`/admin/club-forms/?doc=${encodeURIComponent(r.document_path)}`}>Open</a></td>
+                <td>
+                  {!r.continuing ? <span class="muted">Not continuing</span>
+                    : r.applied_at ? <>Applied {fmt(r.applied_at)}</>
+                    : (
+                      <form method="post">
+                        <input type="hidden" name="action" value="apply" />
+                        <input type="hidden" name="id" value={r.id} />
+                        <button class="button small" type="submit">Make these next year's execs</button>
+                      </form>
+                    )}
+                </td>
               </tr>
             ))}
           </tbody>

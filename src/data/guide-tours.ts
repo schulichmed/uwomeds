@@ -118,7 +118,11 @@ export const TOURS: Tour[] = [
   ] },
 
   // Clubs (community admin)
-  { id: 'upload-roster', area: 'community', title: "Upload this year's club sheet", steps: [
+  { id: 'apply-transition', area: 'community', title: "Give clubs next year's execs", steps: [
+    { page: '/admin/club-forms/', at: '#trans-h', tip: "Each club names its incoming execs and webpage manager in its transition report" },
+    { page: '/admin/club-forms/', at: 'button', text: "Make these next year's execs", tip: 'At the handover, press this for each club, or Apply all' },
+  ] },
+  { id: 'upload-roster', area: 'community', title: 'Upload a club sheet (only without transition reports)', steps: [
     { page: '/admin/clubs/', at: '#roster', tip: 'Choose the club sheet, saved as CSV' },
     { page: '/admin/clubs/', at: 'button', text: 'Preview', tip: 'Press Preview' },
     { page: '/admin/clubs/', at: 'button', text: 'Apply', tip: 'Check who is added and removed, then press Apply' },
@@ -271,10 +275,9 @@ const AREA_WALK: Record<Exclude<GuideArea, 'students'>, TourStep[]> = {
     info('/admin/budgets/', 'a[href^="/admin/budgets/export/"]', 'Download a CSV for finance records'),
   ],
   community: [
-    info('/admin/clubs/', '#upload-h', "Each September, upload the club sheet here. It decides who edits each club.", { open: 'Open Clubs: you keep the club list and exec roster' }),
-    info('/admin/clubs/', '#list-h', 'Every club. Archive one that has stopped.'),
+    info('/admin/clubs/', '#list-h', 'Every club. Archive one that has stopped.', { open: 'Open Clubs: you keep the club list' }),
     info('/admin/club-forms/', '#prop-h', 'New club proposals wait here', { open: 'Open Club forms: proposals and transition reports' }),
-    info('/admin/club-forms/', '#trans-h', 'Transition reports come in each May'),
+    info('/admin/club-forms/', '#trans-h', "Transition reports come in each May. At the handover, apply each one to give the club next year's execs. No spreadsheet needed."),
   ],
   bookings: [
     info('/admin/bookings/', 'h1', 'Room requests come here. Book the room in Outlook, then confirm it.', { open: 'Open Bookings: room requests for your campus' }),

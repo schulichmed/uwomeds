@@ -208,3 +208,10 @@ export function slugFromName(name: string): string {
   return name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&/g, ' and ')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80).replace(/-+$/, '');
 }
+
+/** Clubs whose transition report was applied this year, by name, sorted. Applying an exec
+ *  spreadsheet replaces every club's page editor (and the listed clubs' execs), so the upload
+ *  preview warns about these before it overwrites them. */
+export function appliedClubNames(applied: { club_id: string }[], clubName: Map<string, string>): string[] {
+  return [...new Set(applied.map((r) => clubName.get(r.club_id)).filter((n): n is string => !!n))].sort((a, b) => a.localeCompare(b));
+}
