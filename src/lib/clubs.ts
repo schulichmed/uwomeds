@@ -214,7 +214,8 @@ export function checkClubUpdate(input: ClubUpdate): Checked<ClubUpdate> {
   if (description.length > MAX_DESCRIPTION) errors.push(`Keep the description to ${MAX_DESCRIPTION} characters or fewer.`);
   if (announcements.length > MAX_DESCRIPTION) errors.push(`Keep the announcements to ${MAX_DESCRIPTION} characters or fewer.`);
   if (clubEmail && !EMAIL.test(clubEmail)) errors.push('Check the club email address.');
-  if (!input.categories.length) errors.push('Choose at least one category.');
+  if (!input.categories.length) errors.push('Choose a category.');
+  if (new Set(input.categories).size > 1) errors.push('Choose one category.');
   if (input.categories.some((c) => !CATEGORY_IDS.has(c))) errors.push('Choose categories from the list.');
   if (!input.campuses.length) errors.push("Choose your club's campus: London, Windsor or both.");
   if (input.campuses.some((c) => !CAMPUSES.includes(c))) errors.push('Choose London, Windsor or both.');

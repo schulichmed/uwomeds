@@ -388,6 +388,25 @@ main:has(.page-head) { border-top: 0; }
 .cal-day .num { display: block; font-weight: 800; font-stretch: 110%; font-size: 1.15rem; line-height: 1.1; margin: 0 2px 4px; color: var(--n7); }
 .cal-event { display: block; margin-top: 4px; padding: 4px 6px 4px 16px; border-radius: 5px; background: var(--n2); color: var(--n7); line-height: 1.25; overflow-wrap: anywhere; position: relative; }
 .cal-event::before { content: ''; position: absolute; left: 6px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--purple); }
+button.cal-event { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+button.cal-event:hover { background: var(--purple-tint); }
+button.cal-event:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+/* The event card a click opens beside the event (CalendarGrid.astro). */
+.cal-pop { position: fixed; margin: 0; inset: auto; width: min(400px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  padding: 8px 24px 20px; border: 1px solid var(--n3); border-radius: var(--radius-lg); background: var(--n0); color: var(--n7);
+  box-shadow: 0 12px 40px -8px rgba(36, 29, 49, 0.35); }
+.cal-pop::backdrop { background: transparent; }
+.cal-pop-bar { display: flex; justify-content: flex-end; margin-right: -14px; }
+.cal-pop-close { border: 0; background: none; font-size: 1.6rem; line-height: 1; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; color: var(--n6); }
+.cal-pop-close:hover { background: var(--n2); }
+.cal-pop h3 { margin: 0 0 4px; font-size: 1.3rem; display: flex; gap: 12px; align-items: baseline; }
+.cal-pop-dot { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--purple); }
+.cal-pop-when { margin: 0 0 12px 24px; color: var(--n6); }
+.cal-pop > .muted { margin: -8px 0 12px 24px; }
+.cal-pop dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0 0 0 24px; }
+.cal-pop dt { color: var(--n5); font-weight: 650; }
+.cal-pop dd { margin: 0; }
+.cal-pop-desc { margin: 14px 0 0 24px; white-space: pre-line; }
 .cal-event.auto { background: var(--ok-bg); }
 .cal-event.auto::before { background: var(--ok); }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; margin: 10px 0 12px; color: var(--n6); }
@@ -399,6 +418,10 @@ main:has(.page-head) { border-top: 0; }
 @media (max-width: 640px) {
   /* On a phone the month grid is unreadable: the agenda below it carries the events. */
   .cal-grid, .cal-legend { display: none; }
+}
+/* With the grid's event cards, the list under it is for phones only. */
+@media (min-width: 641px) {
+  .phone-only { display: none; }
 }
 
 /* Council chart */

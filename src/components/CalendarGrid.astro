@@ -1,0 +1,47 @@
+---
+// The month grid on the home page and /calendar/. Each event is a button that opens a card with
+// its details beside it, like Google Calendar (Noor, 2026-12-23), instead of a list under the
+// grid. Phones don't get the grid (too narrow), so pages keep their list for phones only.
+import { CATEGORY_LABEL, campusLabel, repeatText, torontoDate, torontoTime, type Day } from '../lib/calendar';
+
+interface Props { weeks: Day[][]; today: string; label: string }
+const { weeks, today, label } = Astro.props;
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const longDay = (iso: string) =>
+  new Intl.DateTimeFormat('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${torontoDate(iso)}T12:00:00Z`));
+let n = 0;
+const cells = weeks.flat().map((d) => ({ ...d, items: d.inMonth ? d.events.map((e) => ({ e, key: `cal-ev-${++n}` })) : [] }));
+---
+<div class="cal-grid" role="group" aria-label={label}>
+  {DOW.map((d) => <div class="dow" aria-hidden="true">{d}</div>)}
+  {cells.map((d) => (
+    <div class:list={['cal-day', { other: !d.inMonth, today: d.date === today }]}>
+      <span class="num" aria-hidden="true">{d.day}</span>
+      {d.items.map(({ e, key }) => (
+        <button type="button" class="cal-event" data-cal-open={key} aria-haspopup="dialog">
+          {torontoTime(e.starts_at)} {e.title}
+        </button>
+      ))}
+    </div>
+  ))}
+</div>
+{cells.flatMap((d) => d.items).map(({ e, key }) => (
+  <dialog class="cal-pop" id={key} aria-labelledby={`${key}-t`}>
+    <div class="cal-pop-bar">
+      <button type="button" class="cal-pop-close" data-cal-close aria-label="Close">&times;</button>
+    </div>
+    <h3 id={`${key}-t`}><span class="cal-pop-dot" aria-hidden="true"></span>{e.title}</h3>
+    <p class="cal-pop-when">{longDay(e.starts_at)} · {torontoTime(e.starts_at)} to {torontoTime(e.ends_at)}</p>
+    {e.repeats && <p class="muted">{repeatText(e)}</p>}
+    <dl>
+      {e.location && <><dt>Where</dt><dd>{e.location}</dd></>}
+      {e.meeting_url && <><dt>Online</dt><dd><a href={e.meeting_url} rel="noopener noreferrer" target="_blank">Join the meeting<span class="visually-hidden"> (opens in a new tab)</span></a></dd></>}
+      <dt>Campus</dt><dd>{campusLabel(e.campuses)}</dd>
+      {e.categories.length > 0 && <><dt>Category</dt><dd>{e.categories.map((c) => CATEGORY_LABEL[c] ?? c).join(', ')}</dd></>}
+    </dl>
+    {e.description && <p class="cal-pop-desc">{e.description}</p>}
+  </dialog>
+))}
+<script>
+  import '../scripts/calendar-pop';
+</script>
