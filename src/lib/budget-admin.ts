@@ -150,3 +150,43 @@ export function budgetStatusLine(b: Awaited<ReturnType<typeof clubBudgetStatus>>
   }
   return b.status === 'draft' ? 'Draft saved, not sent yet' : null;
 }
+
+/** The email a club gets when the VP Finance decides on its budget (Noor, 2026-12-23): to whoever
+ *  sent it, copying the execs listed on it. Link-only beyond the outcome; the note stays on the
+ *  budget page. Null when nothing the club needs to hear changed (same status and amount, or the
+ *  budget was put back to "sent, not decided"). */
+export function budgetDecisionMail(
+  before: unknown,
+  status: BudgetStatus,
+  allocated: number | null,
+  origin: string,
+): { to: string[]; cc: string[]; subject: string; text: string } | null {
+  if (!before || typeof before !== 'object') return null;
+  const b = before as {
+    status?: string; allocated?: number | string | null; submitter_email?: string | null; execs?: unknown;
+    clubs?: { name?: string; slug?: string } | { name?: string; slug?: string }[] | null;
+  };
+  if (status === 'submitted') return null;
+  const was = b.allocated === null || b.allocated === undefined ? null : Number(b.allocated);
+  if (b.status === status && (status !== 'allocated' || was === allocated)) return null;
+  const club = Array.isArray(b.clubs) ? b.clubs[0] : b.clubs;
+  if (!club?.slug) return null;
+  const name = (club.name ?? 'Your club').replace(/[\r\n]+/g, ' ');
+  const execs = Array.isArray(b.execs)
+    ? b.execs.map((e) => String((e as { email?: unknown })?.email ?? '')).filter((e) => e.includes('@'))
+    : [];
+  const to = b.submitter_email ? [b.submitter_email] : execs.slice(0, 1);
+  if (!to.length) return null;
+  const outcome =
+    status === 'allocated' && allocated !== null
+      ? `The VP Finance allocated ${formatMoney(allocated)} to ${name}'s budget.`
+      : status === 'declined'
+        ? `The VP Finance decided not to fund ${name}'s budget this year.`
+        : `The VP Finance opened ${name}'s budget again so you can change it and send it back.`;
+  return {
+    to,
+    cc: execs,
+    subject: `Club budget decision: ${name}`,
+    text: `${outcome}\n\nSee the budget and any note from the VP Finance: ${origin}/clubs/${club.slug}/budget/\n`,
+  };
+}

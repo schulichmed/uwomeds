@@ -130,7 +130,7 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   await editor.getByLabel('Title').fill(handmade);
   await editor.getByLabel('Start date and time').fill('2027-03-20T18:00');
   await editor.getByLabel('End date and time').fill('2027-03-20T20:00');
-  await editor.getByLabel('Windsor').check();
+  await editor.getByRole('radio', { name: 'Windsor' }).check();
   await editor.getByRole('button', { name: 'Add event' }).click();
   await expect(editor.getByRole('status')).toContainText('Event added');
 
@@ -147,8 +147,13 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   await anon.goto('/calendar/?month=2027-03&campus=london'); // a URL not loaded yet: the public page is cached for 5 minutes
   const weeklyItems = anon.getByTestId('agenda').locator('li', { hasText: weekly });
   await expect(weeklyItems).toHaveCount(4);
-  await expect(weeklyItems.first().getByRole('link', { name: /Join the meeting/ })).toHaveAttribute('href', 'https://teams.microsoft.com/l/meetup-join/fake123');
-  await expect(weeklyItems.first()).toContainText('Repeats weekly until Mar 23, 2027');
+  // On a wide screen the list is for phones only: an event in the grid opens a card with its details.
+  await anon.getByRole('button', { name: new RegExp(weekly) }).first().click();
+  const card = anon.getByRole('dialog', { name: weekly });
+  await expect(card.getByRole('link', { name: /Join the meeting/ })).toHaveAttribute('href', 'https://teams.microsoft.com/l/meetup-join/fake123');
+  await expect(card).toContainText('Repeats weekly until Mar 23, 2027');
+  await anon.keyboard.press('Escape');
+  await expect(card).toBeHidden();
 
   await editor.getByRole('link', { name: `Edit ${listed}` }).click();
   await editor.getByLabel('Title').fill(`${listed} (renamed)`);
