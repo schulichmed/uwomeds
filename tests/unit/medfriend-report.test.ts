@@ -61,7 +61,7 @@ describe('createIssue', () => {
     const made = await createIssue({ MEDFRIEND_ISSUES_TOKEN: 'x' }, { title: 't', body: 'b' }, f as unknown as typeof fetch);
     expect(made).toEqual({ url: 'https://github.com/o/r/issues/9' });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://api.github.com/repos/schulichmed/preclerkship/issues');
+    expect(url).toBe('https://api.github.com/repos/schulichmed/medfriend/issues');
     expect(JSON.parse(String(init.body)).labels).toEqual(['report']);
   });
 });

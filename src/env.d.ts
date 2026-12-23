@@ -17,7 +17,7 @@ interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** `mock` opens no GitHub issues (tests). */
   GITHUB_MODE?: string;
-  /** owner/name of MedFriend's repo; defaults to schulichmed/preclerkship. */
+  /** owner/name of MedFriend's repo; defaults to schulichmed/medfriend. */
   MEDFRIEND_REPO?: string;
   /** Fine-grained token: Issues write on MedFriend's repo only (plan Task 28). */
   MEDFRIEND_ISSUES_TOKEN?: string;

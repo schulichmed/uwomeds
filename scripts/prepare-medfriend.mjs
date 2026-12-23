@@ -1,7 +1,7 @@
 /**
- * Purpose: copy MedFriend (a checkout of schulichmed/preclerkship) into the built site at
+ * Purpose: copy MedFriend (a checkout of schulichmed/medfriend) into the built site at
  *          dist/medfriend/, so it is part of uwomeds.com instead of an embed (plan Task 25).
- *          schulichmed/preclerkship itself is never changed.
+ *          schulichmed/medfriend itself is never changed.
  * Usage:   node scripts/prepare-medfriend.mjs <medfriend-checkout> dist/medfriend
  * Copies:  everything except Anki decks (any .apkg), tools/, .github/ and dotfiles. Fails on
  *          any other file over Cloudflare Pages' 25 MiB limit.
