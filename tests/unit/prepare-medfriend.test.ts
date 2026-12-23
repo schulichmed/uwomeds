@@ -111,9 +111,11 @@ describe('reports and presence (plan Task 28)', () => {
     expect(rewriteHtml(hub, 'fom/index.html')).not.toContain('source.zip');
   });
 
-  it('drops the presence counter and nothing else', () => {
+  it('counts visits through the site, not the old Worker', () => {
     const out = rewriteHtml(page, 'fom/b1.html');
     expect(out).not.toContain('preclerkship-presence');
+    expect(out).toMatch(/<script src="\/medfriend-presence\.js\?v=[0-9a-f]{8}" defer><\/script>/);
+    expect(out.match(/medfriend-presence\.js/g)).toHaveLength(1);
     expect(out).toContain('window.QUIZ_BLOCK');
   });
 });

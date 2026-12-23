@@ -17,9 +17,9 @@
  *   - progress syncs to the uwomeds.com account (public/medfriend-account.js) instead of
  *     Firebase, whose config is removed (plan Task 27);
  *   - the Report button posts to /api/medfriend/report/ (signed in, never names the reader)
- *     instead of MedFriend's public report Worker, and the presence counter, which pinged a
- *     Worker on a personal account, is removed, and the hub gets a "Download the source" link
- *     (plan Task 28).
+ *     instead of MedFriend's public report Worker, the presence counter, which pinged a Worker
+ *     on a personal account, is replaced by public/medfriend-presence.js, which counts through
+ *     /api/medfriend/presence/, and the hub gets a "Download the source" link (plan Task 28).
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -60,6 +60,7 @@ export const versioned = (name) =>
   `/${name}?v=${createHash('sha256').update(readFileSync(join(PUBLIC_DIR, name))).digest('hex').slice(0, 8)}`;
 const BAR_CSS = `<link rel="stylesheet" href="${versioned('medfriend-bar.css')}">\n<script src="${versioned('medfriend-bar.js')}" defer></script>`;
 const ACCOUNT_JS = `<script src="${versioned('medfriend-account.js')}"></script>`;
+const PRESENCE_JS = `<script src="${versioned('medfriend-presence.js')}" defer></script>\n`;
 const OLD_REPORT = /"report":\s*"https:\/\/preclerkship-report\.[a-z0-9-]+\.workers\.dev\/?"/g;
 export const REPORT_PATH = '/api/medfriend/report/';
 export const SOURCE_LINK =
@@ -86,9 +87,9 @@ export function rewriteHtml(html, relPath) {
     // Everything else becomes a site path.
     .split(OLD_ORIGIN)
     .join('/medfriend/')
-    // No analytics, and no presence counter.
+    // No MedFriend analytics beacon, and the counter goes through the site.
     .replace(/<script[^>]*static\.cloudflareinsights\.com[^>]*><\/script>\s*/g, '')
-    .replace(PRESENCE, '')
+    .replace(PRESENCE, () => PRESENCE_JS)
     // Reports go through the site, signed in.
     .replace(OLD_REPORT, `"report": "${REPORT_PATH}"`)
     // Decks are served from the R2 bucket, behind the gate, at their path in the repo.
