@@ -6,6 +6,7 @@
  */
 import { createServerClient as createSsrClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
 import { MEDFRIEND_HEADERS, SITE_HEADERS } from './security-headers';
+import { isAllowedEmail, normaliseEmail } from './email-domain';
 
 export type GateDecision = 'landing' | 'login' | 'asset' | 'deck' | 'not_found';
 
@@ -20,6 +21,8 @@ export interface GateInput {
 
 const ROOT = /^\/medfriend\/?$/;
 const isDeck = (path: string) => /\.apkg$/i.test(path) || /\/source\.zip$/i.test(path);
+/** MedFriend's Western-only sets (Course Modules questions, class ECGs): course material. */
+const isGated = (path: string) => /^\/medfriend\/gated(\/|$)/i.test(path);
 
 export function gateDecision({ path, user, role }: GateInput): GateDecision {
   if (!ROOT.test(path) && !path.startsWith('/medfriend/')) return 'not_found';
@@ -27,6 +30,8 @@ export function gateDecision({ path, user, role }: GateInput): GateDecision {
   if (/%2f|%5c|(^|\/)\.\.?(\/|$)/i.test(path)) return 'not_found';
   if (!user) return ROOT.test(path) ? 'landing' : 'login';
   if (!role) return 'login';
+  // Only Western accounts, not allowed_emails exceptions on other domains.
+  if (isGated(path) && !isAllowedEmail(normaliseEmail(user.email))) return 'not_found';
   if (isDeck(path)) return 'deck';
   return 'asset';
 }
