@@ -2,11 +2,13 @@
 // Nominate yourself (replaces the Google Form). Signed-in students, one nomination per
 // position, while nominations are open; a student may run for several positions. Lists the
 // student's own nominations with links to their platform and speech, and lets them withdraw
-// before voting opens. The "elections" list gets a link-only notice for each nomination.
+// before voting opens. The "elections" list gets a link-only notice for each nomination (the
+// President's mailbox when the list is empty). Each nomination names a nominator and a seconder,
+// as the Elections By-law asks (section 11).
 export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
 import Base from '../../layouts/Base.astro';
-import { IT_CONTACT } from '../../data/people';
+import { ELECTION_DOCUMENTS } from '../../data/elections';
 import { requireUser } from '../../lib/auth';
 import {
   LIMITS, NOMINATION_COLUMNS, formatWhen, isUuid, loadElection, parseNomination, phase,
@@ -30,35 +32,44 @@ const titleOf = new Map(positions.map((x) => [x.id, x.title]));
 
 let errors: Errors = {};
 let problem = '';
-let values = { position: Astro.url.searchParams.get('position') ?? '', candidate_name: '' };
+const PRESIDENT_MAILBOX = 'hippo.president@uwo.ca';
+let values = {
+  position: Astro.url.searchParams.get('position') ?? '', candidate_name: '',
+  nominator_name: '', nominator_email: '', seconder_name: '', seconder_email: '',
+};
 
 if (Astro.request.method === 'POST' && election && p) {
   const form = await Astro.request.formData();
   const action = String(form.get('action') ?? '');
   if (action === 'nominate') {
-    const parsed = parseNomination(form, positionIds);
-    values = { position: parsed.position, candidate_name: parsed.name };
+    const parsed = parseNomination(form, positionIds, me.email);
+    const x = parsed.input;
+    values = { ...x, candidate_name: x.name };
     errors = parsed.errors;
     if (!Object.keys(errors).length) {
-      const { data, error } = await supabase.rpc('election_nominate', { p_position: parsed.position, p_name: parsed.name });
-      if (error?.code === '23505') problem = `You have already nominated yourself for ${titleOf.get(parsed.position)}.`;
+      const { data, error } = await supabase.rpc('election_nominate', {
+        p_position: x.position, p_name: x.name, p_nominator_name: x.nominator_name, p_nominator_email: x.nominator_email,
+        p_seconder_name: x.seconder_name, p_seconder_email: x.seconder_email,
+      });
+      if (error?.code === '23505') problem = `You have already nominated yourself for ${titleOf.get(x.position)}.`;
       else if (error?.hint === 'closed') problem = 'Nominations are not open.';
+      else if (error?.hint === 'nominators') problem = 'Your nominator and seconder must be two other students with Western emails.';
       else if (error) {
         console.error('nominate', error.code, error.message);
-        problem = `Your nomination couldn't be saved. Please try again, or email ${IT_CONTACT}.`;
+        problem = `Your nomination couldn't be saved. Please try again, or email ${PRESIDENT_MAILBOX}.`;
       } else {
         const recipients = ((data as { recipients?: string[] } | null)?.recipients ?? []).filter(Boolean);
         const origin = Astro.url.origin;
         try {
           await sendMail(env ?? {}, {
-            to: recipients.length ? recipients : [IT_CONTACT],
+            to: recipients.length ? recipients : [PRESIDENT_MAILBOX],
             subject: 'New election nomination',
             text: `New election nomination: see ${origin}/admin/elections/`,
           });
           await sendMail(env ?? {}, {
             to: [me.email],
             subject: 'We received your nomination',
-            text: `You nominated yourself for ${titleOf.get(parsed.position)} in ${election.title.replace(/[\r\n]+/g, ' ')}.\n\nSubmit your platform and recorded speech${election.platforms_due ? ` before ${formatWhen(election.platforms_due)} (Toronto time)` : ''}: ${origin}/elections/nominate/\n\nHippocratic Council, uwomeds.com`,
+            text: `You nominated yourself for ${titleOf.get(x.position)} in ${election.title.replace(/[\r\n]+/g, ' ')}.\n\nSubmit your platform and recorded speech${election.platforms_due ? ` before ${formatWhen(election.platforms_due)} (Toronto time)` : ''}: ${origin}/elections/nominate/\n\nHippocratic Council, uwomeds.com`,
           });
         } catch (err) {
           console.error('nominate mail', err instanceof Error ? err.message : err);
@@ -118,8 +129,24 @@ const kindOf = new Map(positions.map((x) => [x.id, x.kind]));
             <input type="text" id="candidate_name" name="candidate_name" maxlength="200" autocomplete="name" required value={values.candidate_name} aria-invalid={errors.candidate_name ? 'true' : undefined} aria-describedby={errors.candidate_name ? 'candidate_name-error' : undefined} />
             {errors.candidate_name && <p class="error" id="candidate_name-error">{errors.candidate_name}</p>}
           </div>
+          <fieldset>
+            <legend>Your nominator and seconder</legend>
+            <p class="hint">Two other students who can vote in this election. Each may back only one candidate for a position.</p>
+            {([
+              ['nominator_name', "Nominator's name", 'text', 'off'],
+              ['nominator_email', "Nominator's Western email", 'email', 'off'],
+              ['seconder_name', "Seconder's name", 'text', 'off'],
+              ['seconder_email', "Seconder's Western email", 'email', 'off'],
+            ] as const).map(([k, label, type, ac]) => (
+              <div class:list={['field', { 'has-error': errors[k] }]}>
+                <label for={k}>{label}</label>
+                <input type={type} id={k} name={k} maxlength={type === 'email' ? 320 : 200} autocomplete={ac} required value={values[k]} aria-invalid={errors[k] ? 'true' : undefined} aria-describedby={errors[k] ? `${k}-error` : undefined} />
+                {errors[k] && <p class="error" id={`${k}-error`}>{errors[k]}</p>}
+              </div>
+            ))}
+          </fieldset>
           <div class:list={['field', 'checkbox', { 'has-error': errors.bylaw }]}>
-            <label><input type="checkbox" name="bylaw" required aria-describedby={errors.bylaw ? 'bylaw-error' : undefined} /> I have read the Elections By-Law and the rules on the <a href="/elections/">Elections page</a>.</label>
+            <label><input type="checkbox" name="bylaw" required aria-describedby={errors.bylaw ? 'bylaw-error' : undefined} /> I have read the <a href="/documents/elections/elections-bylaw.docx">Elections By-law</a> and the rules on the <a href="/elections/">Elections page</a>.</label>
             {errors.bylaw && <p class="error" id="bylaw-error">{errors.bylaw}</p>}
           </div>
           <p class="muted">Before nominations close, the Elections page shows only how many nominations each position has. Your name is shown there once nominations close, and your platform and speech once they are due.</p>
@@ -133,6 +160,7 @@ const kindOf = new Map(positions.map((x) => [x.id, x.kind]));
         <h2 id="mine-h">Your nominations</h2>
         {active.length === 0 && <p class="muted">None yet.</p>}
         {active.length > 0 && election.platforms_due && <p>Platforms and speeches are due {formatWhen(election.platforms_due)} (Toronto time). Late submissions are not accepted.</p>}
+        {active.length > 0 && <p class="muted">Platform templates: {ELECTION_DOCUMENTS.filter((d) => d.path.includes('platform-template')).map((d, i) => <>{i > 0 && ', '}<a href={d.path}>{d.title.replace('Platform template: ', '')}</a></>)}.</p>}
         <ul class="research-cards">
           {active.map((n) => {
             const kind = kindOf.get(n.position_id) ?? 'other';

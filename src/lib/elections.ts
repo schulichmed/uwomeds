@@ -6,8 +6,9 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TIME_ZONE, formatInstant, torontoToUtc } from './booking';
+import { uploadPath } from './content-edit';
 
-export type PositionKind = 'vp' | 'other';
+export type PositionKind = 'president' | 'vp' | 'other';
 
 export interface Election {
   id: string;
@@ -53,6 +54,10 @@ export interface Nomination {
   speech_path: string | null;
   speech_uploaded_at: string | null;
   created_at: string;
+  nominator_name?: string | null;
+  nominator_email?: string | null;
+  seconder_name?: string | null;
+  seconder_email?: string | null;
 }
 
 export const ELECTION_COLUMNS =
@@ -60,13 +65,18 @@ export const ELECTION_COLUMNS =
 export const POSITION_COLUMNS = 'id, election_id, title, term, kind, details, position';
 export const NOMINATION_COLUMNS =
   'id, election_id, position_id, email, candidate_name, status, removed_note, platform, platform_words, platform_updated_at, speech_path, speech_uploaded_at, created_at';
+/** What the elections role sees: the nominator and seconder too. */
+export const ADMIN_NOMINATION_COLUMNS = `${NOMINATION_COLUMNS}, nominator_name, nominator_email, seconder_name, seconder_email`;
 
-/** From the notice: VP positions get 500 words and up to 3 minutes, others 300 and 2. */
+/** From the Elections By-law (sections 12 and 13): President 700 words and up to 4 minutes,
+ *  Vice-President 500 and 3, everyone else 300 and 2. */
 export const LIMITS: Record<PositionKind, { words: number; minutes: number }> = {
+  president: { words: 700, minutes: 4 },
   vp: { words: 500, minutes: 3 },
   other: { words: 300, minutes: 2 },
 };
-export const KIND_LABEL: Record<PositionKind, string> = { vp: 'VP position', other: 'Other position' };
+export const KINDS: readonly PositionKind[] = ['president', 'vp', 'other'];
+export const KIND_LABEL: Record<PositionKind, string> = { president: 'President', vp: 'Vice-President', other: 'Other position' };
 
 export { wordCount } from './word-count';
 
@@ -153,7 +163,8 @@ export function parseElection(form: FormData): { row: Record<string, unknown>; e
 /** One position on /admin/elections/. */
 export function parsePosition(form: FormData): { row: { title: string; term: string; kind: PositionKind; details: string; position: number }; errors: Errors } {
   const s = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max);
-  const kind: PositionKind = form.get('kind') === 'vp' ? 'vp' : 'other';
+  const k = String(form.get('kind') ?? '');
+  const kind: PositionKind = (KINDS as readonly string[]).includes(k) ? (k as PositionKind) : 'other';
   const pos = Number.parseInt(s('position', 6), 10);
   const row = { title: s('title', 200), term: s('term', 100), kind, details: s('details', 2000), position: Number.isFinite(pos) ? pos : 0 };
   const errors: Errors = {};
@@ -186,15 +197,102 @@ export function speechPath(electionId: string, nominationId: string, type: strin
   return `${electionId}/${nominationId}/speech-${now}.${SPEECH_TYPES[type]}`;
 }
 
-/** The nomination form: a position from this election and the name to show. */
-export function parseNomination(form: FormData, positionIds: ReadonlySet<string>): { position: string; name: string; errors: Errors } {
-  const position = String(form.get('position') ?? '');
-  const name = String(form.get('candidate_name') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+/** A Western student address, as the By-law asks of nominators (they must be able to vote). */
+const WESTERN = /^[^@\s]+@(meds\.)?uwo\.ca$/;
+
+export interface NominationInput {
+  position: string;
+  name: string;
+  nominator_name: string;
+  nominator_email: string;
+  seconder_name: string;
+  seconder_email: string;
+}
+
+/** The nomination form: a position from this election, the name to show, and a nominator and
+ *  a seconder (Elections By-law section 11): two other students, by name and Western email. */
+export function parseNomination(form: FormData, positionIds: ReadonlySet<string>, myEmail = ''): { input: NominationInput; errors: Errors } {
+  const text = (k: string) => String(form.get(k) ?? '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const email = (k: string) => String(form.get(k) ?? '').trim().toLowerCase().slice(0, 320);
+  const input: NominationInput = {
+    position: String(form.get('position') ?? ''),
+    name: text('candidate_name'),
+    nominator_name: text('nominator_name'),
+    nominator_email: email('nominator_email'),
+    seconder_name: text('seconder_name'),
+    seconder_email: email('seconder_email'),
+  };
   const errors: Errors = {};
-  if (!positionIds.has(position)) errors.position = 'Choose a position.';
-  if (!name) errors.candidate_name = 'Enter your name as it should appear to voters.';
-  if (form.get('bylaw') !== 'on') errors.bylaw = 'Every candidate must read the Elections By-Law first.';
-  return { position, name, errors };
+  if (!positionIds.has(input.position)) errors.position = 'Choose a position.';
+  if (!input.name) errors.candidate_name = 'Enter your name as it should appear to voters.';
+  if (!input.nominator_name) errors.nominator_name = "Enter your nominator's name.";
+  if (!WESTERN.test(input.nominator_email)) errors.nominator_email = "Enter your nominator's Western email (ending in @meds.uwo.ca or @uwo.ca).";
+  if (!input.seconder_name) errors.seconder_name = "Enter your seconder's name.";
+  if (!WESTERN.test(input.seconder_email)) errors.seconder_email = "Enter your seconder's Western email (ending in @meds.uwo.ca or @uwo.ca).";
+  const me = myEmail.trim().toLowerCase();
+  if (!errors.seconder_email && input.seconder_email === input.nominator_email) errors.seconder_email = 'Your seconder must be a different student from your nominator.';
+  if (me && !errors.nominator_email && input.nominator_email === me) errors.nominator_email = "You can't nominate yourself: ask another student.";
+  if (me && !errors.seconder_email && input.seconder_email === me) errors.seconder_email = "You can't second yourself: ask another student.";
+  if (form.get('bylaw') !== 'on') errors.bylaw = 'Every candidate must read the Elections By-law first.';
+  return { input, errors };
+}
+
+/** Nominators who back more than one candidate for the same position (By-law 11.5), by
+ *  position id and lowercase email. The President decides what to do about them. */
+export function repeatNominators(noms: Pick<Nomination, 'position_id' | 'status' | 'nominator_email' | 'seconder_email'>[]): Set<string> {
+  const seen = new Map<string, number>();
+  for (const n of noms) {
+    if (n.status !== 'active') continue;
+    for (const e of [n.nominator_email, n.seconder_email]) {
+      if (!e) continue;
+      const k = `${n.position_id} ${e.toLowerCase()}`;
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+    }
+  }
+  return new Set([...seen].filter(([, c]) => c > 1).map(([k]) => k));
+}
+
+/** Where the By-law's minimum timeline (section 8) isn't met. Warnings, not errors: the
+ *  President decides, and a by-election (section 15) needs no week's notice. */
+export function bylawWarnings(e: Partial<Record<DateKey, string | null>>): string[] {
+  const t = (k: DateKey) => (e[k] ? Date.parse(String(e[k])) : NaN);
+  const hours = (a: DateKey, b: DateKey) => (t(b) - t(a)) / 3_600_000;
+  const out: string[] = [];
+  const has = (...ks: DateKey[]) => ks.every((k) => Number.isFinite(t(k)));
+  if (has('notice_at', 'nominations_close') && hours('notice_at', 'nominations_close') < 7 * 24) {
+    out.push('Give notice at least 7 days before nominations close (By-law 8.1.1).');
+  }
+  if (has('nominations_open', 'nominations_close') && hours('nominations_open', 'nominations_close') < 28) {
+    out.push('Keep nominations open for at least 28 hours (By-law 8.1.3).');
+  }
+  if (has('nominations_close', 'platforms_due') && hours('nominations_close', 'platforms_due') < 4) {
+    out.push('Leave at least 4 hours between nominations closing and platforms and speeches being due (By-law 8.1.4).');
+  }
+  if (has('voting_open', 'voting_close') && hours('voting_open', 'voting_close') < 48) {
+    out.push('Keep voting open for at least 48 hours (By-law 8.1.5).');
+  }
+  if (has('recommend_open', 'nominations_close') && hours('recommend_open', 'nominations_close') < 7 * 24) {
+    out.push('Start the Recommend-to-Run campaign at least 7 days before nominations close (By-law 10.3.1).');
+  }
+  if (has('recommend_close', 'nominations_close') && hours('recommend_close', 'nominations_close') < 24) {
+    out.push('Close the Recommend-to-Run campaign at least 24 hours before nominations close (By-law 10.3.4).');
+  }
+  if (has('platforms_due', 'voting_open') && t('voting_open') < t('platforms_due')) {
+    out.push('Voting opens before platforms and speeches are due.');
+  }
+  return out;
+}
+
+/** Election documents the elections role uploads: under elections/ in site-media. */
+export function electionDocPath(fileName: string, size: number, now = Date.now()): { path: string; type: string } | { error: string } {
+  const r = uploadPath(fileName, size, now);
+  return 'error' in r ? r : { ...r, path: r.path.replace(/^documents\//, 'elections/') };
+}
+
+/** A resources list with one more link: "- [title](url)" on a new line. */
+export function addResource(md: string, title: string, url: string): string {
+  const line = `- [${title.replace(/[[\]\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()}](${url})`;
+  return md.trim() ? `${md.trimEnd()}\n${line}` : line;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

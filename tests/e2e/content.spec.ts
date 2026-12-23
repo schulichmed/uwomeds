@@ -22,7 +22,9 @@ test('council members are listed in order', async ({ page }) => {
   await expect(people.nth(0)).toContainText('Sample President');
   await expect(people.nth(1)).toContainText('Sample VP Internal');
   await expect(people.nth(2)).toContainText('Will Jeong');
-  expect(await people.count()).toBeGreaterThanOrEqual(7);
+  expect(await people.count()).toBeGreaterThanOrEqual(8);
+  // Jennifer Tran's Tachycardia entry (20261222000130) sits with the other Tachycardia producers.
+  await expect(people.filter({ hasText: 'Jennifer Tran' })).toHaveCount(1);
 });
 
 test('documents link to the copied files', async ({ page, request }) => {

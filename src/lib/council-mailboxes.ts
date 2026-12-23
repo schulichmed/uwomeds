@@ -20,3 +20,27 @@ export async function loadCouncilMailboxes(client: SupabaseClient | null): Promi
     roles: (r.roles ?? []).filter(isRole),
   })).filter((m) => m.slug);
 }
+
+const TIER = /\b(senior|sr|intermediate|junior|jr)\b\.?/i;
+const tierRank = (role: string) => {
+  const t = role.match(TIER)?.[1].toLowerCase();
+  return t === 'intermediate' ? 1 : t === 'junior' || t === 'jr' ? 2 : 0;
+};
+const tierGroup = (role: string) => role.replace(TIER, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Keeps the list's order, but puts the holders of one role together where the role first appears,
+ * Senior (or the plain role) first, then Intermediate, then Junior (Noor, 2026-12-22: "always put Sr
+ * role first then Jr").
+ */
+export function seniorFirst<T>(items: T[], roleOf: (item: T) => string): T[] {
+  const firstAt = new Map<string, number>();
+  items.forEach((it, i) => {
+    const g = tierGroup(roleOf(it));
+    if (!firstAt.has(g)) firstAt.set(g, i);
+  });
+  return items
+    .map((it, i) => ({ it, i, g: firstAt.get(tierGroup(roleOf(it)))!, r: tierRank(roleOf(it)) }))
+    .sort((a, b) => a.g - b.g || a.r - b.r || a.i - b.i)
+    .map((x) => x.it);
+}
