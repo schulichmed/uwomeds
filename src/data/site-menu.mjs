@@ -20,29 +20,29 @@ export const QUICK_LINKS = [
  */
 
 /** @type {MenuGroup[]} Site paths are without the base; outbound links are full URLs. `icon`
- *  names an icon in src/components/icons.ts (the header draws them; the MedFriend bar doesn't). */
+ *  names an icon in src/data/icon-paths.mjs (the header and the MedFriend bar both draw them). */
 export const SITE_MENU = [
   {
     label: 'Council',
     icon: 'landmark',
     items: [
-      { label: 'Members', url: '/council/', icon: 'landmark' },
-      { label: 'Documents', url: '/documents/' },
-      { label: 'Meetings and Updates', url: '/meetings-and-updates/' },
-      { label: 'Sponsors', url: '/sponsors/' },
-      { label: 'Elections', url: '/elections/' },
+      { label: 'Members', url: '/council/', icon: 'idCard' },
+      { label: 'Documents', url: '/documents/', icon: 'fileText' },
+      { label: 'Meetings and Updates', url: '/meetings-and-updates/', icon: 'megaphone' },
+      { label: 'Sponsors', url: '/sponsors/', icon: 'gift' },
+      { label: 'Elections', url: '/elections/', icon: 'vote' },
     ],
   },
   {
     label: 'Resources',
     icon: 'folder',
     items: [
-      { label: 'Academic & Research Opportunities', url: '/academic/' },
-      { label: 'Extracurricular', url: '/extracurricular/' },
-      { label: 'Educational', url: '/educational/' },
+      { label: 'Academic & Research Opportunities', url: '/academic/', icon: 'graduationCap' },
+      { label: 'Extracurricular', url: '/extracurricular/', icon: 'star' },
+      { label: 'Educational', url: '/educational/', icon: 'lightbulb' },
       { label: 'Wellness', url: '/wellness/', icon: 'heartPulse' },
-      { label: 'Health and Dental Plan', url: '/health-and-dental-plan/' },
-      { label: 'Research From Home', url: '/research-from-home/' },
+      { label: 'Health and Dental Plan', url: '/health-and-dental-plan/', icon: 'shieldPlus' },
+      { label: 'Research From Home', url: '/research-from-home/', icon: 'flask' },
     ],
   },
   {
@@ -58,7 +58,7 @@ export const SITE_MENU = [
   {
     label: 'Links',
     icon: 'link',
-    items: QUICK_LINKS.map((l) => ({ label: `${l.label} \u2197`, url: l.url })),
+    items: QUICK_LINKS.map((l) => ({ label: l.label, url: l.url, icon: 'externalLink' })),
   },
   { label: 'Contact', url: '/contact/', icon: 'mail' },
 ];
