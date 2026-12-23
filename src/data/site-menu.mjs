@@ -63,5 +63,5 @@ export const SITE_MENU = [
   { label: 'Contact', url: '/contact/', icon: 'mail' },
 ];
 
-/** Where the search icon goes, and what it says. */
-export const SEARCH_LINK = { url: '/clubs/#club-search', label: 'Search the club directory' };
+/** Where the search icon goes, and what it says: the whole site's search (MedFriend left out). */
+export const SEARCH_LINK = { url: '/search/', label: 'Search the site' };
