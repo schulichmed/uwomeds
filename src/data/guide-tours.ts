@@ -154,7 +154,30 @@ export const TOURS: Tour[] = [
   { id: 'club-dashboard', area: 'clubs', title: 'Use your club dashboard', steps: [
     { page: '/clubs/mine/', at: 'a.button', text: 'Dashboard', tip: 'Open your club dashboard' },
     { page: DASH, at: '.cb-tick', tip: 'Each step of the club year is here. Press this when one is done.' },
-    { page: DASH, at: '#board summary', text: 'Add a task', tip: 'Add a task, give it an owner and a due date' },
+    { page: DASH, at: '#board', tip: 'Your task board is here. The next tours show how to use it.', info: true },
+  ] },
+  { id: 'board-initiative', area: 'clubs', title: 'Add an initiative to the task board', steps: [
+    { page: '/clubs/mine/', at: 'a.button', text: 'Dashboard', tip: 'Open your club dashboard' },
+    { page: DASH, at: '#initBox summary', tip: 'An initiative is an event or project. Open Add an initiative.' },
+    { page: DASH, at: '#initBox input[name="name"]', tip: 'Name it, like Suturing workshop' },
+    { page: DASH, at: '#initBox input[name="when"]', tip: 'When and where, if you know (optional)' },
+    { page: DASH, at: '#initBox button[type="submit"]', tip: 'Press Add initiative. Its tasks group under it.' },
+  ] },
+  { id: 'board-task', area: 'clubs', title: 'Add a task and give it to someone', steps: [
+    { page: '/clubs/mine/', at: 'a.button', text: 'Dashboard', tip: 'Open your club dashboard' },
+    { page: DASH, at: '#add summary', tip: 'Open Add a task' },
+    { page: DASH, at: '#add input[name="title"]', tip: 'Type what needs doing' },
+    { page: DASH, at: '#add select[name="initiative"]', tip: 'Pick its initiative' },
+    { page: DASH, at: '#add input[name="due"]', tip: 'Set a due date' },
+    { page: DASH, at: '#add .picker', tip: 'Tick who does it, or type someone else' },
+    { page: DASH, at: '#add button[type="submit"]', tip: 'Press Add task' },
+  ] },
+  { id: 'board-update', area: 'clubs', title: 'Reassign a task or update its status', steps: [
+    { page: '/clubs/mine/', at: 'a.button', text: 'Dashboard', tip: 'Open your club dashboard' },
+    { page: DASH, at: '#listView select[name="status"]', tip: 'Change the status as the task moves along' },
+    { page: DASH, at: 'a.btnlink[aria-label^="Edit "]', tip: 'To give it to someone else, press Edit' },
+    { page: DASH, at: 'form.edit .picker', tip: 'Tick who does it now' },
+    { page: DASH, at: 'form.edit button[type="submit"]', tip: 'Press Save' },
   ] },
   { id: 'club-page', area: 'clubPrimary', title: 'Edit your club page', steps: [
     { page: '/clubs/mine/', at: 'a', text: 'Edit the club page', tip: 'Open Edit the club page' },
@@ -263,7 +286,10 @@ const AREA_WALK: Record<Exclude<GuideArea, 'students'>, TourStep[]> = {
   clubs: [
     info('/clubs/mine/', 'a.button', "Your club's dashboard", { text: 'Dashboard', open: 'Open My clubs: your clubs live here' }),
     info(DASH, '#timeline-h', 'Each step of the club year, with its due date. Mark each one done.', { open: 'Open your club dashboard' }),
-    info(DASH, '#board', 'Your task board. Add tasks and give each an owner.'),
+    info(DASH, '#board', 'Your task board: every task, who does it and when it is due'),
+    info(DASH, '#initBox summary', 'Add an initiative for each event or project'),
+    info(DASH, '#add summary', 'Add a task, pick its initiative, and tick who does it'),
+    info(DASH, '#listView select[name="status"]', 'Change a task status here. Press Edit on a task to reassign it.'),
   ],
   clubPrimary: [
     info('/clubs/mine/', 'a', 'As primary contact you edit the club page and send the budget', { text: 'Edit the club page', open: 'Open My clubs' }),

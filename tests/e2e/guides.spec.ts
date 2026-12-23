@@ -95,3 +95,16 @@ test('the VP Finance gets the tour of their role by itself after signing in, onc
   await expect(page).toHaveURL(/\/admin\/$/);
   await expect(bar).toContainText('VP Finance');
 });
+
+test('a club exec is shown how to add a task on the task board', async ({ page }) => {
+  await signInAs(page, 'student1@meds.uwo.ca');
+  await page.goto('/guide/');
+  await page.getByRole('link', { name: 'Add a task and give it to someone' }).click();
+  await expect(page).toHaveURL(/\/clubs\/mine\/$/);
+  const tip = page.locator('#gc .tip');
+  await expect(tip).toHaveText('Open your club dashboard');
+  await page.locator('a.button', { hasText: 'Dashboard' }).first().click();
+  await expect(tip).toHaveText('Open Add a task');
+  await page.locator('#add summary').click();
+  await expect(tip).toHaveText('Type what needs doing');
+});
