@@ -39,7 +39,6 @@ Only to run the site: to sign you in, handle your requests, and show club and co
 - **Brevo:** sends the site's emails and keeps copies for one month (European Union).
 - **Cloudflare:** hosting, spam protection on forms, and Web Analytics, which counts visits without cookies or your internet address (worldwide).
 - **GitHub:** problem reports and MedFriend question reports (United States). MedFriend reports never include your name or email.
-- **Google:** fonts and YouTube videos on some MedFriend pages, which see your internet address when they load.
 - **Instagram (Meta):** when you open the home page, which shows the council's recent Instagram posts, or a club page that shows the club's.
 
 Some of these providers process data outside Canada, where it is subject to the laws of that country.
@@ -55,13 +54,10 @@ The site uses HTTPS only, stores no passwords (you sign in with a code sent to y
 - Email copies at Brevo are kept for one month.
 - Backups are kept for 30 days.
 
-## 8. Your rights
-You can ask to see, correct or delete your information by emailing [hippoit@uwo.ca](mailto:hippoit@uwo.ca). Deleting your account removes your account and its live data; past room bookings stay in the council's records until they are cleared. You can also complain to the [Office of the Privacy Commissioner of Canada](https://www.priv.gc.ca/).
-
-## 9. Information about other people
+## 8. Information about other people
 If you enter details about someone else (club execs listing their team, or a booking naming a speaker), make sure they are fine with it.
 
-## 10. Changes
+## 9. Changes
 When this page changes, the date at the top changes.`,
   },
   {

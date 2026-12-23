@@ -5,7 +5,7 @@ test('the privacy page covers the required sections', async ({ page }) => {
   await page.goto('/privacy/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
   await expect(page.getByText(/^Last updated:/)).toBeVisible();
-  for (const h of ['The short version', '1. Who is responsible', '5. Service providers and where they store data', '8. Your rights', '10. Changes']) {
+  for (const h of ['The short version', '1. Who is responsible', '5. Service providers and where they store data', '8. Information about other people', '9. Changes']) {
     await expect(page.getByRole('heading', { level: 2, name: h })).toBeVisible();
   }
   await expect(page.getByRole('link', { name: 'hippoit@uwo.ca' }).first()).toHaveAttribute('href', 'mailto:hippoit@uwo.ca');
