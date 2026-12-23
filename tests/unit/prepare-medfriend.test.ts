@@ -43,6 +43,7 @@ describe('prepareMedfriend', () => {
     expect(quiz).not.toMatch(/firebase|fake-key/i);
     expect(quiz).toContain('window.PORTAL_SYNC_CFG = {"stores": ["nsq.fake.v1."]}');
     // The account storage loads before sync.js reads it.
+    expect(quiz).toMatch(/<script src="\/medfriend-account\.js\?v=[0-9a-f]{8}"><\/script>/);
     expect(quiz.indexOf('/medfriend-account.js')).toBeGreaterThan(-1);
     expect(quiz.indexOf('/medfriend-account.js')).toBeLessThan(quiz.indexOf('sync.js?v=1'));
     // Pages without sync are left alone.
@@ -54,8 +55,8 @@ describe('prepareMedfriend', () => {
     prepareMedfriend(FIXTURE, dest);
     const hub = readFileSync(join(dest, 'index.html'), 'utf8');
     expect(hub).toContain('<header class="uwomeds-bar"');
-    expect(hub).toContain('href="/medfriend-bar.css"');
-    expect(hub).toContain('<script src="/medfriend-bar.js" defer></script>');
+    expect(hub).toMatch(/href="\/medfriend-bar\.css\?v=[0-9a-f]{8}"/);
+    expect(hub).toMatch(/<script src="\/medfriend-bar\.js\?v=[0-9a-f]{8}" defer><\/script>/);
     expect(hub).toContain('<link rel="stylesheet" href="/medfriend/base.css">');
     expect(hub).toContain('<meta property="og:url" content="https://uwomeds.com/medfriend/">');
     expect(hub).toContain('<link rel="canonical" href="https://uwomeds.com/medfriend/">');
