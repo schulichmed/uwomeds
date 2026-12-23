@@ -37,7 +37,7 @@ test('applying a transition report gives the club its incoming execs', async ({ 
   await exec.getByLabel('Total spent on club expenses').fill('no expenses');
   await exec.getByLabel("Your club's transition document").setInputFiles({ name: 'transition.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% fake\n') });
   await exec.getByRole('button', { name: 'Send the transition report' }).click();
-  await expect(exec.getByText('This club already sent a report this year')).toBeVisible();
+  await expect(exec.getByRole('status')).toHaveText('Thanks. Your transition report was sent.');
 
   // Before it's applied, the incoming manager can't edit the page.
   const next = await (await browser.newContext()).newPage();
