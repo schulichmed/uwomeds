@@ -10,8 +10,9 @@
  *     top of the page;
  *   - links to schulichmed.github.io/preclerkship/ point to /medfriend/ (og:url and canonical
  *     to https://uwomeds.com/medfriend/);
- *   - Anki deck links point to the decks on schulichmed.github.io until the R2 bucket exists
- *     (plan Task 0B); their paths and SHA-256 are returned for that later sync;
+ *   - Anki deck links point to /medfriend/<path>.apkg, which the gate serves from the
+ *     medfriend-decks R2 bucket (plan Task 0B; the MedFriend repo's "Source zip and decks"
+ *     workflow uploads them); their paths and SHA-256 are returned for checking;
  *   - the Cloudflare Web Analytics beacon is removed (the site has no analytics);
  *   - progress syncs to the uwomeds.com account (public/medfriend-account.js) instead of
  *     Firebase, whose config is removed (plan Task 27);
@@ -85,11 +86,11 @@ export function rewriteHtml(html, relPath) {
     .replace(PRESENCE, '')
     // Reports go through the site, signed in.
     .replace(OLD_REPORT, `"report": "${REPORT_PATH}"`)
-    // Decks stay on GitHub Pages for now.
+    // Decks are served from the R2 bucket, behind the gate, at their path in the repo.
     .replace(/(href=["'])([^"'#?]+\.apkg)(["'])/g, (_m, a, href, b) => {
       if (/^https?:/.test(href)) return `${a}${href}${b}`;
       const target = href.startsWith('/medfriend/') ? href.slice('/medfriend/'.length) : posix.normalize(posix.join(dir, href));
-      return `${a}${OLD_ORIGIN}${target}${b}`;
+      return `${a}/medfriend/${target}${b}`;
     });
   // Progress syncs to the uwomeds.com account, not Firebase (plan Task 27): drop the Firebase
   // config and load the account storage before sync.js.
@@ -138,5 +139,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(2);
   }
   const { copied, decks } = prepareMedfriend(src, dest);
-  console.log(`MedFriend: copied ${copied} files to ${dest}; ${decks.length} Anki decks stay on schulichmed.github.io.`);
+  console.log(`MedFriend: copied ${copied} files to ${dest}; ${decks.length} Anki decks are served from R2.`);
 }

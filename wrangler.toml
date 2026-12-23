@@ -4,3 +4,9 @@ name = "uwomeds"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
+
+# MedFriend's Anki decks and source.zip, served behind the sign-in by src/lib/medfriend.ts.
+# Filled by the MedFriend repo's "Source zip and decks" workflow.
+[[r2_buckets]]
+binding = "MEDFRIEND_DECKS"
+bucket_name = "medfriend-decks"
