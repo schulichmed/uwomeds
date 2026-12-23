@@ -20,9 +20,33 @@ export interface CalEvent {
   updated_at: string;
   booking_id?: string | null;
   edited_by_hand?: boolean;
+  series_id?: string | null;
+  repeats?: Repeats | null;
+  repeat_until?: string | null;
+  meeting_url?: string;
 }
 
-export const EVENT_COLUMNS = 'id, title, description, starts_at, ends_at, location, campuses, categories, status, sequence, updated_at, booking_id, edited_by_hand';
+export const EVENT_COLUMNS =
+  'id, title, description, starts_at, ends_at, location, campuses, categories, status, sequence, updated_at, booking_id, edited_by_hand, series_id, repeats, repeat_until, meeting_url';
+
+export type Repeats = 'daily' | 'weekly' | 'biweekly' | 'monthly';
+
+/** The "Repeats" choices, in order. */
+export const REPEAT_LABEL: Record<Repeats, string> = {
+  daily: 'Daily',
+  weekly: 'Weekly',
+  biweekly: 'Every 2 weeks',
+  monthly: 'Monthly',
+};
+
+/** "Repeats weekly until Apr 30, 2027" for a repeating event, else ''. */
+export function repeatText(e: Pick<CalEvent, 'repeats' | 'repeat_until'>): string {
+  if (!e.repeats) return '';
+  const what = e.repeats === 'biweekly' ? 'every 2 weeks' : e.repeats;
+  if (!e.repeat_until) return `Repeats ${what}`;
+  const until = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${e.repeat_until}T12:00:00Z`));
+  return `Repeats ${what} until ${until}`;
+}
 
 export interface Filter {
   campus?: Campus;
@@ -218,8 +242,12 @@ export function toIcs(events: CalEvent[], opts: { name: string; url?: string }):
       `DTEND;TZID=America/Toronto:${localStamp(e.ends_at)}`,
       `SUMMARY:${icsText(e.title)}`,
     );
-    if (e.description) lines.push(`DESCRIPTION:${icsText(e.description)}`);
-    if (e.location) lines.push(`LOCATION:${icsText(e.location)}`);
+    const meeting = e.meeting_url ? `Join the meeting: ${e.meeting_url}` : '';
+    const description = [e.description, meeting].filter(Boolean).join('\n\n');
+    if (description) lines.push(`DESCRIPTION:${icsText(description)}`);
+    const location = e.location || (e.meeting_url ? 'Online' : '');
+    if (location) lines.push(`LOCATION:${icsText(location)}`);
+    if (e.meeting_url) lines.push(`CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Join the meeting:${e.meeting_url}`);
     lines.push(`CATEGORIES:${[campusLabel(e.campuses), ...e.categories.map((c) => CATEGORY_LABEL[c] ?? c)].map(icsText).join(',')}`);
     if (opts.url) lines.push(`URL:${opts.url}`);
     lines.push(`STATUS:${e.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT');
@@ -251,14 +279,58 @@ export function subscribeLinks(origin: string, f: Filter): { https: string; webc
 
 // ---------- Event form (calendar editor) ----------
 
-export interface EventInput { title: string; description: string; starts_at: string; ends_at: string; location: string; campus: string; category: string }
+export interface EventInput {
+  title: string; description: string; starts_at: string; ends_at: string; location: string; meeting_url: string; campus: string; category: string;
+  repeats: string; repeat_until: string;
+}
 export type EventErrors = Partial<Record<keyof EventInput, string>>;
 
-export function parseEventForm(f: FormData): { input: EventInput; errors: EventErrors; row: Record<string, unknown> | null } {
+/** The longest a new series can run, and the most occurrences it can have. */
+export const SERIES_MAX_DAYS = 366;
+export const SERIES_MAX = 400;
+
+/** An https link (a meeting on Zoom, Teams, Google Meet or another service), or null. */
+export function httpsUrl(raw: string): string | null {
+  if (!raw || raw.length > 500 || /\s/.test(raw)) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && u.hostname ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+const isRepeats = (s: string): s is Repeats => s in REPEAT_LABEL;
+
+/** Days between two "YYYY-MM-DD" dates. */
+const dayNumber = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400e3;
+
+/**
+ * The start dates ("YYYY-MM-DD", Toronto) of a series from `first` to `until`, inclusive.
+ * Monthly keeps the day of the month and skips months without it (the 31st, say).
+ */
+export function seriesDates(first: string, repeats: Repeats, until: string): string[] {
+  const out: string[] = [];
+  const [y, m, d] = [+first.slice(0, 4), +first.slice(5, 7), +first.slice(8, 10)];
+  const end = dayNumber(until);
+  for (let i = 0; out.length < SERIES_MAX; i++) {
+    const t = repeats === 'monthly'
+      ? new Date(Date.UTC(y, m - 1 + i, d))
+      : new Date(Date.UTC(y, m - 1, d + i * (repeats === 'daily' ? 1 : repeats === 'weekly' ? 7 : 14)));
+    const date = t.toISOString().slice(0, 10);
+    if (dayNumber(date) > end) break;
+    if (repeats === 'monthly' && t.getUTCDate() !== d) continue;
+    out.push(date);
+  }
+  return out;
+}
+
+export function parseEventForm(f: FormData, opts: { series?: boolean } = {}): { input: EventInput; errors: EventErrors; row: Record<string, unknown> | null; rows: Record<string, unknown>[] } {
   const s = (k: string) => String(f.get(k) ?? '').trim();
   const input: EventInput = {
     title: s('title').slice(0, 200), description: s('description').slice(0, 5000), starts_at: s('starts_at'), ends_at: s('ends_at'),
-    location: s('location').slice(0, 500), campus: s('campus'), category: s('category'),
+    location: s('location').slice(0, 500), meeting_url: s('meeting_url'), campus: s('campus'), category: s('category'),
+    repeats: s('repeats') || 'none', repeat_until: s('repeat_until'),
   };
   const errors: EventErrors = {};
   if (!input.title) errors.title = 'Enter a title';
@@ -267,17 +339,37 @@ export function parseEventForm(f: FormData): { input: EventInput; errors: EventE
   if (!starts) errors.starts_at = 'Enter the start date and time';
   if (!ends) errors.ends_at = 'Enter the end date and time';
   else if (starts && ends <= starts) errors.ends_at = 'End time must be after start time';
+  const meeting = input.meeting_url ? httpsUrl(input.meeting_url) : '';
+  if (meeting === null) errors.meeting_url = 'Enter a link that starts with https://';
   if (!['london', 'windsor', 'both'].includes(input.campus)) errors.campus = 'Choose a campus';
   if (!(input.category in CATEGORY_LABEL)) errors.category = 'Choose a category';
-  if (Object.keys(errors).length) return { input, errors, row: null };
-  return {
-    input,
-    errors,
-    row: {
-      title: input.title, description: input.description, starts_at: starts, ends_at: ends, location: input.location,
-      campuses: input.campus === 'both' ? ['london', 'windsor'] : [input.campus], categories: [input.category],
-    },
+  const repeats = opts.series && isRepeats(input.repeats) ? input.repeats : null;
+  if (opts.series && input.repeats !== 'none' && !repeats) errors.repeats = 'Choose how often it repeats';
+  if (repeats && starts) {
+    const first = input.starts_at.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.repeat_until)) errors.repeat_until = 'Enter the date of the last one';
+    else if (input.repeat_until < first) errors.repeat_until = 'The last date must be on or after the start date';
+    else if (dayNumber(input.repeat_until) - dayNumber(first) > SERIES_MAX_DAYS) errors.repeat_until = 'A series can run for a year at most';
+  }
+  if (Object.keys(errors).length) return { input, errors, row: null, rows: [] };
+  const row: Record<string, unknown> = {
+    title: input.title, description: input.description, starts_at: starts, ends_at: ends, location: input.location, meeting_url: meeting ?? '',
+    campuses: input.campus === 'both' ? ['london', 'windsor'] : [input.campus], categories: [input.category],
   };
+  if (!repeats) return { input, errors, row, rows: [row] };
+  const series_id = crypto.randomUUID();
+  const clock = (local: string) => local.slice(10); // "THH:mm"
+  const lengthDays = dayNumber(input.ends_at.slice(0, 10)) - dayNumber(input.starts_at.slice(0, 10));
+  const dates = seriesDates(input.starts_at.slice(0, 10), repeats, input.repeat_until);
+  const last = dates[dates.length - 1];
+  const rows = dates.map((date) => {
+    const endDate = new Date((dayNumber(date) + lengthDays) * 86400e3).toISOString().slice(0, 10);
+    return {
+      ...row, series_id, repeats, repeat_until: last,
+      starts_at: torontoToUtc(`${date}${clock(input.starts_at)}`), ends_at: torontoToUtc(`${endDate}${clock(input.ends_at)}`),
+    };
+  });
+  return { input, errors, row, rows };
 }
 
 // ---------- Emails to the requester ----------
