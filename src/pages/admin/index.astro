@@ -6,6 +6,9 @@ import AdminNav from '../../components/AdminNav.astro';
 import { can, requireRole, type AppRole } from '../../lib/auth';
 import { EXPORT_ROLES } from '../../lib/export';
 import TourButtons from '../../components/TourButtons.astro';
+import RoleTourButton from '../../components/RoleTourButton.astro';
+import { loadCouncilMailboxes } from '../../lib/council-mailboxes';
+import { createServerClient } from '../../lib/supabase';
 import { GUIDE_ORDER, guideAreas } from '../../lib/guide';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -23,6 +26,8 @@ const budgets = has('finance_admin', 'site_admin');
 const exports = has(...EXPORT_ROLES);
 const guide = guideAreas(has);
 const tourAreas = GUIDE_ORDER.filter((a) => guide[a as keyof typeof guide]);
+const email = Astro.locals.user?.email?.toLowerCase();
+const position = email ? (await loadCouncilMailboxes(createServerClient(Astro))).find((m) => m.email.toLowerCase() === email)?.position : undefined;
 ---
 <Base title="Admin">
   <AdminNav current="home" />
@@ -30,7 +35,8 @@ const tourAreas = GUIDE_ORDER.filter((a) => guide[a as keyof typeof guide]);
   <p class="muted">Signed in as {Astro.locals.user?.email}.</p>
   <details class="panel tour-panel" data-testid="admin-tours">
     <summary>New here? Show me how</summary>
-    <p>Pick a task and a cursor shows you where to click. All of them are on the <a href="/guide/">guide</a>.</p>
+    <p>Take the tour of your role, or pick one task. A cursor shows you where to click. All of them are on the <a href="/guide/">guide</a>.</p>
+    <RoleTourButton areas={tourAreas} position={position} />
     <TourButtons areas={tourAreas} />
   </details>
   <ul class="tiles">

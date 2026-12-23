@@ -13,8 +13,10 @@ export type GuideArea =
   | 'it' | 'pages' | 'elections' | 'research' | 'calendar' | 'budgets'
   | 'community' | 'bookings' | 'records' | 'clubs' | 'clubPrimary' | 'students';
 
-export interface TourStep { page: string; at: string; text?: string; tip: string }
-export interface Tour { id: string; area: GuideArea; title: string; steps: TourStep[] }
+/** `info`: a step to read, not to use: the person presses Next (or the element) to go on.
+ *  `open`: the tip to show when the person is on another page and the cursor points at a link here. */
+export interface TourStep { page: string; at: string; text?: string; tip: string; info?: boolean; open?: string }
+export interface Tour { id: string; area?: GuideArea; title: string; steps: TourStep[] }
 
 const PEOPLE = '/admin/people/';
 const BOOKING = '/admin/bookings/*';
@@ -206,3 +208,78 @@ export function pageMatches(pattern: string, path: string): boolean {
 
 /** Where a tour starts: its first step's page, or null when that page has a `*`. */
 export const tourStart = (t: Tour): string | null => (t.steps[0].page.includes('*') ? null : t.steps[0].page);
+
+// ---------- the tour of your role ----------
+// Started by itself the first time someone signs in (src/scripts/guide-tour.ts), and from the
+// Guide. It walks each area the person's roles open, in GUIDE order, pointing out where things
+// are. The position comes from the council mailbox they signed in with.
+
+export const ROLE_TOUR_ID = 'my-role';
+
+const info = (page: string, at: string, tip: string, extra: Partial<TourStep> = {}): TourStep => ({ page, at, tip, info: true, ...extra });
+
+const AREA_WALK: Record<Exclude<GuideArea, 'students'>, TourStep[]> = {
+  it: [
+    info(PEOPLE, '#q', 'Find any account here to change its role, block it or remove it', { open: 'Open People: who can sign in and what they can do' }),
+    info(PEOPLE, '#allow-email', 'Let someone in before they sign in, like a new Facilities contact'),
+    info(PEOPLE, '#mailboxes-h', 'The council mailboxes and their roles. They change only by a pull request.'),
+    info('/admin/recipients/', 'input[type="email"]', 'Choose who the site emails for each list', { open: 'Open Email recipients' }),
+  ],
+  pages: [
+    info('/edit/', 'section[aria-labelledby="pages-h"] a[href^="/edit/page/"]', 'Every council page is here. Pick one to edit it.', { open: 'Open Edit the site: the council pages and lists' }),
+    info('/edit/', 'a[href="/edit/council/"]', 'The council members list'),
+    info('/edit/', 'a[href="/edit/document/"]', "The council's documents"),
+  ],
+  elections: [
+    info('/admin/elections/', '#new-title', 'Start each election here, then add its positions and timeline', { open: 'Open Elections: you run council elections' }),
+    info('/admin/elections/', '#all-h', 'Every election. Tick Published when one is ready for students.'),
+  ],
+  research: [
+    info('/admin/research/', '#pending-h', 'New studies wait here for you to approve', { open: 'Open Research opportunities' }),
+    info('/admin/research/', '#listed-h', 'Studies students can see now. Take one down here.'),
+  ],
+  calendar: [
+    info('/admin/calendar/', '#form-h', 'Add an event here', { open: 'Open Events calendar: you keep it up to date' }),
+    info('/admin/calendar/', '#list-h', 'Every event. Confirmed room bookings show up on their own. Edit or cancel any one.'),
+  ],
+  budgets: [
+    info('/admin/budgets/', '#year', 'Pick the academic year', { open: "Open Club budgets: you decide each club's budget" }),
+    info('/admin/budgets/', 'th a[href*="club="]', 'Pick a club to read its budget and set what it gets'),
+    info('/admin/budgets/', 'a[href^="/admin/budgets/export/"]', 'Download a CSV for finance records'),
+  ],
+  community: [
+    info('/admin/clubs/', '#upload-h', "Each September, upload the club sheet here. It decides who edits each club.", { open: 'Open Clubs: you keep the club list and exec roster' }),
+    info('/admin/clubs/', '#list-h', 'Every club. Archive one that has stopped.'),
+    info('/admin/club-forms/', '#prop-h', 'New club proposals wait here', { open: 'Open Club forms: proposals and transition reports' }),
+    info('/admin/club-forms/', '#trans-h', 'Transition reports come in each May'),
+  ],
+  bookings: [
+    info('/admin/bookings/', 'h1', 'Room requests come here. Book the room in Outlook, then confirm it.', { open: 'Open Bookings: room requests for your campus' }),
+    info('/admin/bookings/', 'td a[href^="/admin/bookings/"]', 'Open a request to confirm, decline, move or cancel it'),
+  ],
+  records: [
+    info('/admin/export/', '#year', "Each spring, download your records here and save them to the council's Google Drive", { open: "Open Export: saving each year's records" }),
+  ],
+  clubs: [
+    info('/clubs/mine/', 'a.button', "Your club's dashboard", { text: 'Dashboard', open: 'Open My clubs: your clubs live here' }),
+    info(DASH, '#timeline-h', 'Each step of the club year, with its due date. Mark each one done.', { open: 'Open your club dashboard' }),
+    info(DASH, '#board', 'Your task board. Add tasks and give each an owner.'),
+  ],
+  clubPrimary: [
+    info('/clubs/mine/', 'a', 'As primary contact you edit the club page and send the budget', { text: 'Edit the club page', open: 'Open My clubs' }),
+  ],
+};
+
+/** The tour of one person's role: a welcome, each of their areas, then where the Guide is. */
+export function roleTour(position: string | null | undefined, areas: readonly string[]): Tour {
+  const mine = (Object.keys(AREA_WALK) as (keyof typeof AREA_WALK)[]).filter((a) => areas.includes(a));
+  const admin = mine.some((a) => a !== 'clubs' && a !== 'clubPrimary');
+  const who = position ? `the ${position}` : 'your role';
+  const home = admin ? '/admin/' : '/clubs/mine/';
+  const steps: TourStep[] = [
+    info(home, 'h1', `Welcome! This short tour shows what ${who} looks after on the site. Press Next.`, { open: admin ? `Welcome! Let's tour what ${who} looks after. Open Admin.` : 'Welcome! Open My clubs to start.' }),
+    ...mine.flatMap((a) => AREA_WALK[a]),
+    info('*', '#auth-area a[href$="/guide/"]', "That's it. The Guide has step-by-step help for each task. You can replay this tour there."),
+  ];
+  return { id: ROLE_TOUR_ID, title: position ? `Your role: ${position}` : 'Your roles', steps };
+}

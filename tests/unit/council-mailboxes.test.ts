@@ -31,7 +31,7 @@ describe('council mailboxes', () => {
     expect(rolesOf('hippo.president@uwo.ca')).toEqual(['page_editor', 'elections_manager']);
     expect(rolesOf('hippo.academic@uwo.ca')).toEqual(['research_editor']);
     expect(rolesOf('hippo.finance@uwo.ca')).toEqual(['finance_admin']);
-    expect(rolesOf('hippo.clubs@uwo.ca')).toEqual(['community_admin']);
+    expect(rolesOf('hippo.clubs@uwo.ca')).toEqual(['community_admin', 'calendar_editor']);
     expect(rolesOf('hippo.comms@uwo.ca')).toEqual(['page_editor']);
     expect(rolesOf('hippo.events@uwo.ca')).toEqual(['calendar_editor']);
     expect(rolesOf('hippo.it@uwo.ca')).toEqual(['site_admin']);
@@ -52,6 +52,14 @@ describe('council mailboxes', () => {
     const sql = readFileSync(resolve(MIGRATIONS, file), 'utf8');
     const rows = [...sql.matchAll(/\(\s*(\d+),\s*'([^']+)',\s*'([^']+)',\s*'\{([^}]*)\}'\)/g)]
       .map(([, sort, position, email, roles]) => ({ sort: Number(sort), position, email, roles: roles ? roles.split(',') : [] }));
+    // Later migrations that change a mailbox's roles.
+    for (const later of readdirSync(MIGRATIONS).filter((f) => f.endsWith('.sql') && f > file).sort()) {
+      const text = readFileSync(resolve(MIGRATIONS, later), 'utf8');
+      for (const [, roles, email] of text.matchAll(/update public\.council_mailboxes\s+set roles = '\{([^}]*)\}'\s+where email = '([^']+)'/g)) {
+        const row = rows.find((r) => r.email === email)!;
+        row.roles = roles ? roles.split(',') : [];
+      }
+    }
     expect(rows.map(({ position, email, roles }) => ({ position, email, roles }))).toEqual(COUNCIL_MAILBOXES.map(({ position, email, roles }) => ({ position, email, roles })));
     expect(rows.map((r) => r.sort)).toEqual(COUNCIL_MAILBOXES.map((_, i) => i + 1));
   });
