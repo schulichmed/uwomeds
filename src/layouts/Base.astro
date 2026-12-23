@@ -9,8 +9,10 @@ import Print from '../components/Print.astro';
 import '@fontsource-variable/archivo/wdth.css';
 import '../styles/global.css';
 
-interface Props { title: string; description?: string }
-const { title, description = 'Schulich Hippocratic Council: council, clubs, room booking and resources for Schulich medical students.' } = Astro.props;
+// icon 'medfriend' gives a MedFriend page outside /medfriend/ (its sign-in and carry-over pages)
+// the MedFriend brain in the tab, as the MedFriend pages themselves have; every other page keeps the Hippo.
+interface Props { title: string; description?: string; icon?: 'hippo' | 'medfriend' }
+const { title, description = 'Schulich Hippocratic Council: council, clubs, room booking and resources for Schulich medical students.', icon = 'hippo' } = Astro.props;
 const section = sectionFor(Astro.url.pathname);
 // Sign-in pages sit beside a photo (layout only, so the sign-in pages themselves stay as on build).
 const authPhoto = /^\/login\//.test(Astro.url.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '')) ? PHOTOS.picnicTable : undefined;
@@ -22,7 +24,15 @@ const fullTitle = title === 'Home' ? 'Hippocratic Council' : `${title} | Hippocr
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="icon" type="image/png" href={href('/hippo-icon.png')} />
+    {icon === 'medfriend' ? (
+      <>
+        <link rel="icon" type="image/png" sizes="32x32" href={href('/medfriend-icon-32.png')} />
+        <link rel="icon" type="image/png" sizes="64x64" href={href('/medfriend-icon-64.png')} />
+        <link rel="apple-touch-icon" href={href('/medfriend-apple-touch-icon.png')} />
+      </>
+    ) : (
+      <link rel="icon" type="image/png" href={href('/hippo-icon.png')} />
+    )}
     <title>{fullTitle}</title>
   </head>
   <body data-section={section}>
