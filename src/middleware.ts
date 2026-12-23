@@ -21,7 +21,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
       ctx.locals.roles = (roles as AppRole[] | null) ?? [];
       ctx.locals.role = ctx.locals.roles[0] ?? null;
       // The header's "My club" and "Admin" links, when the display cookie has expired.
-      if (!ctx.cookies.has(NAV_COOKIE)) await refreshNav(ctx, supabase, ctx.locals.roles);
+      // Also when it is from before the tour of your role (no "areas" in it).
+      if (!ctx.cookies.get(NAV_COOKIE)?.value.includes('areas')) await refreshNav(ctx, supabase, ctx.locals.roles);
     }
   }
   // Keep the display cookie honest: drop it when there's no session.

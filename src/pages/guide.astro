@@ -7,6 +7,8 @@ export const prerender = false;
 import Base from '../layouts/Base.astro';
 import AdminNav from '../components/AdminNav.astro';
 import TourButtons from '../components/TourButtons.astro';
+import RoleTourButton from '../components/RoleTourButton.astro';
+import { loadCouncilMailboxes } from '../lib/council-mailboxes';
 import { can, requireUser, type AppRole } from '../lib/auth';
 import { myClubs, type MyClub } from '../lib/clubs';
 import { IT_CONTACT } from '../data/people';
@@ -23,6 +25,9 @@ const supabase = createServerClient(Astro);
 const clubs: MyClub[] = supabase ? await myClubs(supabase) : [];
 const primary = clubs.filter((c) => c.canEdit);
 const show = guideAreas(has, clubs.length, primary.length);
+const email = Astro.locals.user?.email?.toLowerCase();
+const position = email ? (await loadCouncilMailboxes(supabase)).find((m) => m.email.toLowerCase() === email)?.position : undefined;
+const shownAreas = Object.entries(show).filter(([, v]) => v).map(([k]) => k);
 
 // One line on what each area is and where it lives; the steps are in the tours.
 const intro: Record<string, string> = {
@@ -42,7 +47,14 @@ const adminAreas = areas.filter((a) => a !== 'clubs');
 <Base title="Guide">
   {adminAreas.length > 0 && <AdminNav current="guide" />}
   <h1>Guide</h1>
-  <p class="lead">Pick a task and a cursor shows you where to click on the real page. Turn it off any time with the Guide button at the bottom.</p>
+  <p class="lead">A cursor shows you where to click on the real page. Turn it off any time with the Guide button at the bottom.</p>
+  {shownAreas.length > 0 && (
+    <section class="panel" aria-labelledby="role-h">
+      <h2 id="role-h">{position ? `New as ${position}?` : 'New to your role?'}</h2>
+      <p>This tour shows every part of the site you look after. It starts by itself the first time you sign in.</p>
+      <RoleTourButton areas={shownAreas} position={position} />
+    </section>
+  )}
 
   <section class="notice" aria-labelledby="signin-h" data-testid="guide-signin">
     <h2 id="signin-h">How sign-in works</h2>

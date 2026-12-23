@@ -75,3 +75,23 @@ test('a club primary contact sees their club section and no admin sections', asy
   await expect(clubs).toContainText("You're the primary contact");
   await expect(page.locator('.guide-role')).toHaveCount(1);
 });
+
+test('the VP Finance gets the tour of their role by itself after signing in, once', async ({ page }) => {
+  // Browser tests skip the automatic tour unless they ask for it.
+  await page.addInitScript(() => localStorage.setItem('hippo-tour-auto', '1'));
+  await signInAs(page, 'hippo.finance@uwo.ca');
+  await page.goto('/admin/');
+  const bar = page.getByRole('region', { name: 'Guide tour' });
+  await expect(bar).toContainText('VP Finance');
+  await expect(page.locator('#gc .tip')).toContainText('Welcome');
+  await bar.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('#gc .tip')).toContainText('Club budgets');
+  await bar.getByRole('button', { name: 'End tour' }).click();
+  await page.reload();
+  await expect(bar).toHaveCount(0);
+  // It can be replayed from the Guide.
+  await page.goto('/guide/');
+  await page.getByTestId('role-tour').click();
+  await expect(page).toHaveURL(/\/admin\/$/);
+  await expect(bar).toContainText('VP Finance');
+});

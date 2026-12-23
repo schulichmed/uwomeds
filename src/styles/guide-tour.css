@@ -10,6 +10,7 @@
 #gt-bar .gt-msg { flex: 1 1 16rem; margin: 0; font-size: 0.95rem; line-height: 1.35; }
 #gt-bar .gt-count { color: var(--on-purple-soft, #e6dcf2); font-size: 0.85rem; }
 #gt-bar button { font: inherit; font-size: 0.9rem; font-weight: 650; min-height: 40px; border-radius: 999px; padding: 4px 14px; cursor: pointer; background: transparent; color: #fff; border: 2px solid rgba(255, 255, 255, 0.55); }
+#gt-bar .gt-go { font-size: 0.9rem; font-weight: 650; min-height: 40px; display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 14px; background: #ffd23f; color: #1a1400; text-decoration: none; }
 #gt-bar button:hover { border-color: #fff; }
 #gt-bar button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 #gt-bar .gt-tog[aria-pressed='true'] { border-color: #ffd23f; color: #ffd23f; }

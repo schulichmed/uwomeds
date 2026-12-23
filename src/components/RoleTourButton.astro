@@ -1,0 +1,15 @@
+---
+// Replays the tour of your role (src/data/guide-tours.ts roleTour), which starts by itself the
+// first time someone signs in. The server passes the areas and position it already knows.
+import { ROLE_TOUR_ID, roleTour, tourStart } from '../data/guide-tours';
+import { href } from '../lib/paths';
+
+interface Props { areas: string[]; position?: string | null }
+const { areas, position } = Astro.props;
+const tour = roleTour(position, areas);
+---
+{areas.length > 0 && (
+  <a class="button" href={href(tourStart(tour) ?? '/admin/')} data-tour-start={ROLE_TOUR_ID} data-areas={JSON.stringify(areas)} data-position={position ?? ''} data-testid="role-tour">
+    <span aria-hidden="true">&#9757;</span> Tour of {position ? `the ${position} role` : 'your roles'}
+  </a>
+)}

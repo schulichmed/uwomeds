@@ -19,7 +19,7 @@ if (Astro.request.method === 'POST' && supabase) {
   if (!verifyError && data.user?.email) {
     setWhoCookie(Astro, data.user.email);
     const { data: roles } = await supabase.rpc('current_app_roles');
-    await refreshNav(Astro, supabase, (roles as AppRole[] | null) ?? []);
+    await refreshNav(Astro, supabase, (roles as AppRole[] | null) ?? [], data.user.email);
     const next = safeNext(Astro.cookies.get('uwomeds_next')?.value);
     Astro.cookies.delete('uwomeds_next', { path: '/' });
     return Astro.redirect(next, 303);

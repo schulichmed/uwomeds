@@ -49,6 +49,10 @@ export const NAV_COOKIE = 'uwomeds_nav';
 export interface NavInfo {
   clubs: { slug: string; name: string }[];
   admin: boolean;
+  /** Guide areas the roles open (src/lib/guide.ts), for the tour of your role. */
+  areas?: string[];
+  /** The council position, when signed in with its mailbox. */
+  position?: string;
 }
 
 export function setNavCookie(ctx: Ctx, nav: NavInfo): void {
