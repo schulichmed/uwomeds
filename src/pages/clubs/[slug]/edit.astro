@@ -145,9 +145,9 @@ const categories = form?.categories ?? [];
 
     <fieldset>
       <legend>Category</legend>
-      <p class="hint">Where students find your club when they filter the directory. Choose one or more.</p>
+      <p class="hint">Where students find your club when they filter the directory. Choose the one that fits best.</p>
       <div class="choices">
-        {CLUB_CATEGORIES.map((c) => <label><input type="checkbox" name="category" value={c.id} checked={categories.includes(c.id)} /> {c.label}</label>)}
+        {CLUB_CATEGORIES.map((c) => <label><input type="radio" name="category" value={c.id} checked={categories[0] === c.id} required /> {c.label}</label>)}
       </div>
     </fieldset>
 

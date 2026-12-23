@@ -291,7 +291,8 @@ export function parseSheet(
     if (type) {
       const id = typeByKey.get(looseKey(type));
       if (!id) errors.push({ line, message: `Line ${line}: club type '${type}' isn't one of the five types` });
-      else current.categories = [...new Set([...(current.categories ?? []), id])];
+      else if (current.categories && current.categories[0] !== id) errors.push({ line, message: `Line ${line}: a club has one type, and ${current.clubName} already has another` });
+      else current.categories = [id];
     }
     const campus = get(col.campus).toLowerCase();
     if (campus) {

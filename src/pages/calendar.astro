@@ -1,8 +1,9 @@
 ---
 // The events calendar (plan Task 11), from the events table: a month view with a campus filter
-// (?campus=london|windsor, ?month=YYYY-MM), the month's events as a list (the list is what
-// phones see), and a Subscribe box whose feed follows the chosen campus.
+// (?campus=london|windsor, ?month=YYYY-MM), the month's events as a list (phones only: the
+// grid's events open a card on wider screens), and a Subscribe box whose feed follows the chosen campus.
 export const prerender = false;
+import CalendarGrid from '../components/CalendarGrid.astro';
 import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
 import { setClubPageCache } from '../lib/clubs';
@@ -42,7 +43,6 @@ const dayName = (date: string) => new Intl.DateTimeFormat('en-CA', { weekday: 's
 const link = (month: string, campus = filter.campus ?? '') => `/calendar/?${new URLSearchParams({ ...(campus ? { campus } : {}), month })}`;
 const subscribe = subscribeLinks(Astro.url.origin, { campus: filter.campus });
 const feedName = filter.campus === 'london' ? 'London events' : filter.campus === 'windsor' ? 'Windsor events' : 'all events';
-const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 ---
 <Base title="Events calendar">
   <PageHead title="Events calendar" lead="Council and club events in London and Windsor. Confirmed room bookings that asked to be listed appear here on their own." />
@@ -60,16 +60,9 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     <h2 id="month-label">{monthName}</h2>
     <a class="button secondary small" href={link(shiftMonth(y, m, 1))} rel="nofollow">Next &rarr;</a>
   </div>
-  <div class="cal-grid" aria-hidden="true">
-    {DOW.map((d) => <div class="dow">{d}</div>)}
-    {weeks.flat().map((d) => (
-      <div class:list={['cal-day', { other: !d.inMonth, today: d.date === today }]}>
-        <span class="num">{d.day}</span>
-        {d.inMonth && d.events.map((e) => <span class="cal-event">{torontoTime(e.starts_at)} {e.title}</span>)}
-      </div>
-    ))}
-  </div>
+  <CalendarGrid weeks={weeks} today={today} label={`Events in ${monthName}`} />
 
+  <div class="phone-only">
   <h2>Events in {monthName}</h2>
   {inMonth.length === 0
     ? <p class="muted">No events {filter.campus ? `in ${filter.campus === 'london' ? 'London' : 'Windsor'} ` : ''}this month yet.</p>
@@ -91,6 +84,7 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
         ))}
       </ul>
     )}
+  </div>
 
   <section class="notice" aria-labelledby="subscribe-h">
     <h2 id="subscribe-h">Subscribe</h2>
