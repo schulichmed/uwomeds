@@ -5,6 +5,8 @@ import Base from '../../layouts/Base.astro';
 import AdminNav from '../../components/AdminNav.astro';
 import { can, requireRole, type AppRole } from '../../lib/auth';
 import { EXPORT_ROLES } from '../../lib/export';
+import TourButtons from '../../components/TourButtons.astro';
+import { GUIDE_ORDER, guideAreas } from '../../lib/guide';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const denied = requireRole(Astro, 'page_editor', 'booking_admin', 'community_admin', 'research_editor', 'elections_manager', 'finance_admin', 'calendar_editor', 'site_admin');
@@ -19,12 +21,18 @@ const elections = has('elections_manager');
 const calendar = has('calendar_editor', 'page_editor', 'site_admin');
 const budgets = has('finance_admin', 'site_admin');
 const exports = has(...EXPORT_ROLES);
+const guide = guideAreas(has);
+const tourAreas = GUIDE_ORDER.filter((a) => guide[a as keyof typeof guide]);
 ---
 <Base title="Admin">
   <AdminNav current="home" />
   <h1>Admin</h1>
   <p class="muted">Signed in as {Astro.locals.user?.email}.</p>
-  <p class="notice">New here? The <a href="/guide/">guide</a> shows the steps for each of your areas.</p>
+  <details class="panel tour-panel" data-testid="admin-tours">
+    <summary>New here? Show me how</summary>
+    <p>Pick a task and a cursor shows you where to click. All of them are on the <a href="/guide/">guide</a>.</p>
+    <TourButtons areas={tourAreas} />
+  </details>
   <ul class="tiles">
     {clubs && (
       <li class="tile">
@@ -88,3 +96,7 @@ const exports = has(...EXPORT_ROLES);
     )}
   </ul>
 </Base>
+
+<style>
+  .tour-panel summary { font-weight: 650; cursor: pointer; }
+</style>

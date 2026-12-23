@@ -1,0 +1,19 @@
+---
+// "Show me" buttons for the guided cursor tours of some areas (src/data/guide-tours.ts).
+// Without JavaScript each is a link to the page the tour starts on.
+import { tourById, toursFor, tourStart, type GuideArea, type Tour } from '../data/guide-tours';
+import { href } from '../lib/paths';
+
+interface Props { areas?: GuideArea[]; ids?: string[] }
+const { areas = [], ids = [] } = Astro.props;
+const tours: Tour[] = [...areas.flatMap((a) => toursFor(a)), ...ids.map((id) => tourById(id)).filter((t): t is Tour => !!t)];
+---
+<ul class="tour-buttons">
+  {tours.map((t) => (
+    <li><a class="button secondary small" href={href(tourStart(t) ?? '/guide/')} data-tour-start={t.id}><span aria-hidden="true">&#9757;</span> {t.title}</a></li>
+  ))}
+</ul>
+
+<style>
+  .tour-buttons { list-style: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
