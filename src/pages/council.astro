@@ -3,24 +3,23 @@
 // Under each member, their position's shared mailbox (Noor, 2026-12-22). Below the list, only the
 // mailboxes no listed member covers (Noor: don't repeat the rest).
 // Every mailto link gets a Copy button from src/scripts/copy-email.ts, as on club pages.
+// A member whose role has a mailbox links to that position's page, /council/<slug>/ (Noor,
+// 2026-12-22); members without one (e.g. Social Media) stay plain cards.
 export const prerender = false;
 import PageHead from '../components/PageHead.astro';
 import { can } from '../lib/auth';
 import Base from '../layouts/Base.astro';
 import { listCollection, mediaUrl } from '../lib/content';
-import { loadCouncilMailboxes, mailboxForRole } from '../lib/council-mailboxes';
+import { loadCouncilMailboxes } from '../lib/council-mailboxes';
+import { positionFor } from '../lib/council-positions';
+import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const supabase = createServerClient(Astro);
 const [members, mailboxes] = await Promise.all([listCollection(supabase, 'council'), loadCouncilMailboxes(supabase)]);
-const known = new Set(mailboxes.map((m) => m.email));
-const mailOf = (role: string) => {
-  const e = mailboxForRole(role);
-  return e && known.has(e) ? e : null;
-};
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
 // Mailboxes no listed member covers (e.g. OWeek), shown below the list; the rest sit on each card.
-const claimed = new Set(members.map((m) => mailOf(m.data.role)).filter(Boolean));
+const claimed = new Set(members.map((m) => positionFor(m.data.role, mailboxes)?.email).filter(Boolean));
 const unclaimed = mailboxes.filter((m) => !claimed.has(m.email));
 const canEdit = can(Astro.locals, 'page_editor', 'site_admin');
 if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -31,14 +30,21 @@ if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
 
   <ul class="org-row">
     {members.map((m) => {
-      const email = mailOf(m.data.role);
+      const pos = positionFor(m.data.role, mailboxes);
       const photo = mediaUrl(supabaseUrl, m.data.photo_path);
-      return (
-        <li class="person">
+      const inner = (
+        <>
           {photo && <img class="person-photo" src={photo} alt="" width="400" height="500" loading="lazy" decoding="async" />}
           <span class="role">{m.data.role}</span>{m.data.name}
-          {email && <span class="person-email"><a href={`mailto:${email}`}>{email}</a></span>}
+        </>
+      );
+      return pos ? (
+        <li class="person has-page">
+          <a class="person-link" href={href(`/council/${pos.slug}/`)}>{inner}<span class="person-more">About this role</span></a>
+          <span class="person-email"><a href={`mailto:${pos.email}`}>{pos.email}</a></span>
         </li>
+      ) : (
+        <li class="person">{inner}</li>
       );
     })}
   </ul>
@@ -50,7 +56,7 @@ if (canEdit) Astro.response.headers.set('Cache-Control', 'private, no-store');
       <ul class="org-row" data-testid="council-mailboxes">
         {unclaimed.map((m) => (
           <li class="person">
-            <span class="role">{m.position}</span>
+            <a class="role" href={href(`/council/${m.slug}/`)}>{m.position}</a>
             <a href={`mailto:${m.email}`}>{m.email}</a>
           </li>
         ))}

@@ -1,6 +1,6 @@
 /** Room booking form rules (plan Task 10). */
 import { describe, expect, it } from 'vitest';
-import { confirmationText, parseBooking, torontoToUtc } from '../../src/lib/booking';
+import { confirmationText, parseBooking, staffEmail, torontoToUtc } from '../../src/lib/booking';
 
 const CLUB = '11111111-2222-4333-8444-555555555555';
 
@@ -84,7 +84,17 @@ describe('parseBooking', () => {
     const { input, row } = parseBooking(form({ request_type: 'reschedule', original_date: '2027-01-05' }));
     const text = confirmationText(input, row!);
     expect(text).toContain('Sample talk');
-    expect(text).toContain('Original booking: 2027-01-05');
+    expect(text).toContain('Original booking date: 2027-01-05');
     expect(text).toContain('MSB 146');
+  });
+  it('gives Facilities Assistance every entry and Approve / Decline buttons', () => {
+    const { input, row } = parseBooking(form({ private_notes: 'Need <a> projector' }));
+    const mail = staffEmail(input, row!, { email: 'student@uwo.ca', club: null }, 'https://uwomeds.com/admin/bookings/abc/');
+    expect(mail.subject).toContain('[Room booking] New request: Sample talk');
+    expect(mail.text).toContain('Email: student@uwo.ca');
+    expect(mail.text).toContain('Private notes for the booking and calendar managers: Need <a> projector');
+    expect(mail.html).toContain('href="https://uwomeds.com/admin/bookings/abc/#confirm-h"');
+    expect(mail.html).toContain('>Decline</a>');
+    expect(mail.html).toContain('Need &lt;a&gt; projector');
   });
 });

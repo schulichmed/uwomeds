@@ -1,0 +1,283 @@
+---
+// The council and club guide (2026-12-22): how to use the parts of the site the signed-in
+// person can open. Each section shows only when their roles open that area, using the same
+// checks as the admin home's tiles (src/pages/admin/index.astro) and "My clubs". The text is
+// code, not editable content: it changes when the features change.
+export const prerender = false;
+import Base from '../layouts/Base.astro';
+import AdminNav from '../components/AdminNav.astro';
+import { can, requireUser, type AppRole } from '../lib/auth';
+import { myClubs, type MyClub } from '../lib/clubs';
+import { IT_CONTACT } from '../data/people';
+import { EXPORT_ROLES } from '../lib/export';
+import { createServerClient } from '../lib/supabase';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const signedOut = requireUser(Astro);
+if (signedOut) return signedOut;
+
+const has = (...r: AppRole[]) => can(Astro.locals, ...r);
+const supabase = createServerClient(Astro);
+const clubs: MyClub[] = supabase ? await myClubs(supabase) : [];
+const primary = clubs.filter((c) => c.canEdit);
+
+const show = {
+  it: has('site_admin'),
+  pages: has('page_editor', 'site_admin'),
+  elections: has('elections_manager'),
+  research: has('research_editor', 'page_editor', 'site_admin'),
+  calendar: has('calendar_editor', 'page_editor', 'site_admin'),
+  budgets: has('finance_admin', 'site_admin'),
+  community: has('community_admin', 'site_admin'),
+  bookings: has('booking_admin', 'site_admin'),
+  records: has(...EXPORT_ROLES),
+  clubs: clubs.length > 0,
+};
+const contents = [
+  { id: 'it', label: 'Site admin (IT Director)' },
+  { id: 'pages', label: 'Page editor' },
+  { id: 'elections', label: 'Elections' },
+  { id: 'research', label: 'Research opportunities' },
+  { id: 'calendar', label: 'Events calendar' },
+  { id: 'budgets', label: 'Club budgets (finance)' },
+  { id: 'community', label: 'Clubs (community admin)' },
+  { id: 'bookings', label: 'Room bookings' },
+  { id: 'records', label: 'Saving each year\'s records' },
+  { id: 'clubs', label: 'Your clubs' },
+].filter((c) => show[c.id as keyof typeof show]);
+const anyAdmin = contents.some((c) => c.id !== 'clubs');
+---
+<Base title="Guide">
+  {anyAdmin && <AdminNav current="guide" />}
+  <h1>Guide</h1>
+  <p class="lead">How to use the parts of the site you can open. You see only the sections for your roles.</p>
+
+  <section class="notice" aria-labelledby="signin-h" data-testid="guide-signin">
+    <h2 id="signin-h">How sign-in works</h2>
+    <ul>
+      <li>Sign in with your Western email (@uwo.ca or @meds.uwo.ca). There's no password.</li>
+      <li>We email you a 6-digit code. Western's email security scans it first, so it can take up to 2 minutes.</li>
+      <li>For council admin pages, sign in with your position's mailbox, hippo.&lt;position&gt;@uwo.ca. The roles come with that address, not your personal one.</li>
+    </ul>
+    <p class="muted">You're signed in as <strong>{Astro.locals.user?.email}</strong>.</p>
+  </section>
+
+  {contents.length === 0 ? (
+    <section class="panel" data-testid="guide-none">
+      <h2>No council or club roles</h2>
+      <p>This address has no admin areas and isn't on any club's exec team.</p>
+      <ul>
+        <li>On council? Sign out, then sign in with your position's hippo. mailbox. The list is on <a href="/council/">Council members</a>.</li>
+        <li>A club exec? Ask the Community Relations Director to check your Western email is on the club sheet.</li>
+        <li>For everything else, see the <a href="/help/">student guide</a>.</li>
+      </ul>
+    </section>
+  ) : (
+    <nav class="panel guide-contents" aria-label="Your sections">
+      <h2>Your sections</h2>
+      <ul>{contents.map((c) => <li><a href={`#${c.id}`}>{c.label}</a></li>)}</ul>
+    </nav>
+  )}
+
+  {show.it && (
+    <section class="panel guide-role" id="it" aria-labelledby="it-h" data-testid="guide-it">
+      <h2 id="it-h">Site admin (IT Director)</h2>
+      <p>You can open every admin area except Elections, so the other sections here apply to you too. Your own pages: <a href="/admin/people/">People</a> and <a href="/admin/recipients/">Email recipients</a>.</p>
+      <h3>Give someone a role</h3>
+      <ol>
+        <li>Open <a href="/admin/people/">People</a>.</li>
+        <li>Under Accounts, type their email in Find by email and press Find.</li>
+        <li>Pick the role and press Save.</li>
+      </ol>
+      <h3>Let someone in before they sign in</h3>
+      <ol>
+        <li>On <a href="/admin/people/">People</a>, go to Approved emails.</li>
+        <li>Add the address and the role, then press Approve.</li>
+        <li>Use this for someone outside Western, or a new Facilities Assistance contact who needs bookings from day one.</li>
+      </ol>
+      <h3>Other tasks</h3>
+      <ul>
+        <li>Block or unblock an account: Find it on People, then press Block.</li>
+        <li>A deletion request: Find the account, type its email to confirm, then press Remove account.</li>
+        <li>Who gets emailed: on <a href="/admin/recipients/">Email recipients</a>, add or remove addresses for each list. An empty booking list emails nobody and shows a red warning.</li>
+        <li>Council mailboxes and their roles are listed at the bottom of People. They change only by a pull request.</li>
+        <li>Add or delete a menu page: <a href="/edit/page/">Council pages</a> on Edit the site.</li>
+      </ul>
+    </section>
+  )}
+
+  {show.pages && (
+    <section class="panel guide-role" id="pages" aria-labelledby="pages-h" data-testid="guide-pages">
+      <h2 id="pages-h">Page editor</h2>
+      <p>You edit the council pages, the council members list and the documents list, at <a href="/edit/">Edit the site</a>. You can also open <a href="/admin/calendar/">Events calendar</a> and <a href="/admin/research/">Research opportunities</a>.</p>
+      <h3>Change a council page</h3>
+      <ol>
+        <li>Open <a href="/edit/">Edit the site</a> and pick the page under Council pages.</li>
+        <li>Change the text. The buttons above the box add headings, bold, links and lists.</li>
+        <li>Press Preview to check it, then Save. It shows on the site straight away.</li>
+        <li>Made a mistake? Open History on the same page and press Restore on an earlier version.</li>
+      </ol>
+      <h3>Council members and documents</h3>
+      <ol>
+        <li>Open <a href="/edit/council/">Council members</a> or <a href="/edit/document/">Documents</a>.</li>
+        <li>Pick an entry to change it, or use the Add link at the top of the list.</li>
+        <li>Press Save. Delete is at the bottom of each entry.</li>
+      </ol>
+    </section>
+  )}
+
+  {show.elections && (
+    <section class="panel guide-role" id="elections" aria-labelledby="elections-h" data-testid="guide-elections">
+      <h2 id="elections-h">Elections</h2>
+      <p>You run council elections at <a href="/admin/elections/">Elections</a>. Students see them on the public <a href="/elections/">Elections</a> page.</p>
+      <h3>Set up an election</h3>
+      <ol>
+        <li>Open <a href="/admin/elections/">Elections</a>, type a title under New election title and press Create election.</li>
+        <li>Fill in the timeline (Toronto time), the voting link, the introduction, rules and resources. Press Save election.</li>
+        <li>Under Positions, add each position with its term and type. Press Add position for each.</li>
+        <li>Tick Published and save. The newest published election is the one students see.</li>
+      </ol>
+      <h3>During the election</h3>
+      <ul>
+        <li>Nominations, platforms and speeches are listed under Nominations, even before they're public.</li>
+        <li>To take a nomination down, give a reason if you like and press Remove nomination.</li>
+        <li>After the vote, add the results under Results once the scrutineers approve them, and save.</li>
+        <li>An election with nominations can't be deleted. Untick Published instead.</li>
+      </ul>
+    </section>
+  )}
+
+  {show.research && (
+    <section class="panel guide-role" id="research" aria-labelledby="research-h" data-testid="guide-research">
+      <h2 id="research-h">Research opportunities</h2>
+      <p>Researchers send studies through the public <a href="/research/submit/">Request for Research Participants Form</a>. You approve them at <a href="/admin/research/">Research opportunities</a> before they show on <a href="/academic/">Academic Resources</a>.</p>
+      <ol>
+        <li>Open <a href="/admin/research/">Research opportunities</a>. New studies are under Waiting for approval.</li>
+        <li>Read each one. Fix any wording and press Save and approve, or just press Approve.</li>
+        <li>Not suitable? Add a note if you like and press Decline.</li>
+        <li>To remove a listed study, press Take down under Listed now. Put back up brings it back.</li>
+      </ol>
+      <p class="muted">The researcher gets an email when it's listed, with a private link to withdraw it or ask for a change.</p>
+    </section>
+  )}
+
+  {show.calendar && (
+    <section class="panel guide-role" id="calendar" aria-labelledby="calendar-h" data-testid="guide-calendar">
+      <h2 id="calendar-h">Events calendar</h2>
+      <p>You manage the public <a href="/calendar/">events calendar</a> at <a href="/admin/calendar/">Events calendar</a>. Confirmed room bookings that asked to be listed show up on their own.</p>
+      <h3>Add an event</h3>
+      <ol>
+        <li>Open <a href="/admin/calendar/">Events calendar</a>.</li>
+        <li>Under Add an event, fill in the title, start and end, location, campus and category.</li>
+        <li>Press Add event. It's on the calendar and its feeds straight away.</li>
+      </ol>
+      <h3>Fix or cancel an event</h3>
+      <ul>
+        <li>Press Edit next to it, change it and press Save event.</li>
+        <li>Press Cancel to mark it cancelled. Restore brings it back.</li>
+      </ul>
+    </section>
+  )}
+
+  {show.budgets && (
+    <section class="panel guide-role" id="budgets" aria-labelledby="budgets-h" data-testid="guide-budgets">
+      <h2 id="budgets-h">Club budgets (finance)</h2>
+      <p>Each club's primary contact sends a yearly budget. You decide on them at <a href="/admin/budgets/">Club budgets</a>.</p>
+      <ol>
+        <li>Open <a href="/admin/budgets/">Club budgets</a> and pick the academic year.</li>
+        <li>Pick a club to read its events, cost lines and other requests.</li>
+        <li>Choose a status (Allocated or Not funded), enter the amount and a note, and press Save decision. The club sees both on its budget page.</li>
+        <li>To let a club change a sent budget, choose Open it again for the club to change.</li>
+        <li>For finance records, press Download CSV (one row per club, or every cost line).</li>
+      </ol>
+    </section>
+  )}
+
+  {show.community && (
+    <section class="panel guide-role" id="community" aria-labelledby="community-h" data-testid="guide-community">
+      <h2 id="community-h">Clubs (community admin)</h2>
+      <p>You keep the club list and exec roster at <a href="/admin/clubs/">Clubs and exec roster</a>, and handle proposals and transition reports at <a href="/admin/club-forms/">Club forms</a>. You can open every club's dashboard from <a href="/clubs/mine/">My clubs</a>.</p>
+      <h3>Upload this year's club sheet</h3>
+      <ol>
+        <li>Export the council's club sheet as a CSV file.</li>
+        <li>On <a href="/admin/clubs/">Clubs and exec roster</a>, choose the file under Upload exec spreadsheet and press Preview.</li>
+        <li>Check who is added and removed, and any club with no primary contact.</li>
+        <li>Press Apply. It replaces the whole roster at once.</li>
+      </ol>
+      <h3>Proposals and transition reports</h3>
+      <ul>
+        <li>New club proposals: on <a href="/admin/club-forms/">Club forms</a>, press Approve and create the club, or Decline with a note to the student.</li>
+        <li>Transition reports: the same page lists the reports sent this year and the clubs that haven't sent one yet.</li>
+        <li>Settings at the bottom: the transition report deadline and the club reimbursement form link that every dashboard shows.</li>
+        <li>Add or archive a club on <a href="/admin/clubs/">Clubs and exec roster</a>. Clear the roster is for the summer, between exec teams.</li>
+      </ul>
+    </section>
+  )}
+
+  {show.bookings && (
+    <section class="panel guide-role" id="bookings" aria-labelledby="bookings-h" data-testid="guide-bookings">
+      <h2 id="bookings-h">Room bookings</h2>
+      <p>Students request rooms on <a href="/room-booking/">Event and room booking</a>. Requests for each campus are at <a href="/admin/bookings/">Bookings</a>. The requester is emailed each time you decide.</p>
+      <ol>
+        <li>Open <a href="/admin/bookings/">Bookings</a>. New requests are under Waiting.</li>
+        <li>Book the room in Outlook as usual.</li>
+        <li>Open the request, enter the rooms booked and press Confirm. A request for both campuses needs each campus confirmed.</li>
+        <li>Can't book it? Give a reason and press Decline.</li>
+        <li>Later changes: Move the booking to a new time, or Cancel the booking.</li>
+      </ol>
+    </section>
+  )}
+
+  {show.records && (
+    <section class="panel guide-role" id="records" aria-labelledby="records-h" data-testid="guide-records">
+      <h2 id="records-h">Saving each year's records</h2>
+      <p>The site keeps only recent years. Before the yearly cleanup, save your areas from <a href="/admin/export/">Export</a> to the council's Google Drive.</p>
+      <ol>
+        <li>Open <a href="/admin/export/">Export</a> and pick the academic year.</li>
+        <li>Press Download for each set you see. Sets with files download as a zip.</li>
+        <li>Save them to the council's Google Drive.</li>
+        {show.it && <li>Once everyone has saved theirs, tick the box under Due to be cleared now and press Clear these records.</li>}
+      </ol>
+    </section>
+  )}
+
+  {show.clubs && (
+    <section class="panel guide-role" id="clubs" aria-labelledby="clubs-h" data-testid="guide-clubs">
+      <h2 id="clubs-h">Your clubs</h2>
+      <p>You're on the team for: {clubs.map((c, i) => <>{i > 0 && ', '}<a href={`/clubs/${c.slug}/dashboard/`}>{c.name}</a></>)}. All your clubs are on <a href="/clubs/mine/">My clubs</a>.</p>
+      <h3>Use the dashboard</h3>
+      <ol>
+        <li>Open <a href="/clubs/mine/">My clubs</a> and press Dashboard.</li>
+        <li>The club year lists each step from September to May. Press Mark done when one is finished.</li>
+        <li>Under Club links, add your Google Drive folder, meeting notes, budget sheet or group chat.</li>
+        <li>On the Task board, press Add a task, give it an owner and a due date, and update its status as you go.</li>
+      </ol>
+      <h3>Other tasks</h3>
+      <ul>
+        <li>Execs can add members (a first-year rep, say) under Who can see this board. Members use the dashboard and task board but can't edit the club page.</li>
+        <li>Book a room for an event on <a href="/room-booking/">Event and room booking</a>.</li>
+        <li>In May, send the transition report from the Transition report step on your dashboard.</li>
+      </ul>
+      {primary.length > 0 && (
+        <>
+          <h3>You're the primary contact for {primary.map((c) => c.name).join(', ')}</h3>
+          <ol>
+            <li>Edit the club page: press Edit the club page on <a href="/clubs/mine/">My clubs</a>. Change the description, logo, socials and exec team, then press Save.</li>
+            <li>Send the budget: press Budget form on your dashboard. Save a draft as often as you like, then press Submit to the VP Finance once.</li>
+            <li>The VP Finance's decision and note show on the same budget page.</li>
+          </ol>
+        </>
+      )}
+    </section>
+  )}
+
+  <p class="muted">Something not working as described? Email the IT Director at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>. For students' questions, send them to the <a href="/help/">student guide</a>.</p>
+</Base>
+
+<style>
+  .guide-role h3 { font-size: 1.05rem; margin: 1rem 0 0.3rem; }
+  .guide-role ol, .guide-role ul, .notice ul, .guide-contents ul { padding-left: 1.3rem; }
+  .guide-role li, .notice li { margin: 4px 0; }
+  .guide-contents ul { columns: 2 14rem; margin: 0; }
+  .guide-contents h2 { margin-top: 0; font-size: 1.1rem; }
+</style>

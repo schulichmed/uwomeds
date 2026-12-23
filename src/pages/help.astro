@@ -1,0 +1,138 @@
+---
+// The student guide (2026-12-22): what the site is for and how to do the common things, each
+// linked to the real page. Public. The text is code, not editable content: it changes when
+// the features change. Council members and club execs have /guide/ after sign-in.
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { IT_CONTACT } from '../data/people';
+
+const contents = [
+  { id: 'sign-in', label: 'Signing in' },
+  { id: 'clubs', label: 'Clubs' },
+  { id: 'calendar', label: 'The calendar' },
+  { id: 'research', label: 'Research' },
+  { id: 'booking', label: 'Booking a room' },
+  { id: 'medfriend', label: 'MedFriend' },
+  { id: 'resources', label: 'Resources and the health plan' },
+  { id: 'council', label: 'Council and its emails' },
+  { id: 'elections', label: 'Elections' },
+  { id: 'contact', label: 'Contacting the council' },
+  { id: 'new-club', label: 'Starting a new club' },
+];
+---
+<Base title="Help" description="How to use uwomeds.com: clubs, the calendar, research, room booking, MedFriend, elections and more.">
+  <PageHead title="Help" lead="uwomeds.com is the Hippocratic Council's site for Schulich medical students in London and Windsor. Here's how to do the common things." />
+
+  <nav class="panel help-contents" aria-label="On this page">
+    <ul>{contents.map((c) => <li><a href={`#${c.id}`}>{c.label}</a></li>)}</ul>
+  </nav>
+
+  <section class="help-section" id="sign-in" aria-labelledby="sign-in-h">
+    <h2 id="sign-in-h">Signing in</h2>
+    <p>Anyone with a Western email (@meds.uwo.ca or @uwo.ca) can sign in. Your account is made the first time you do. Reading the site needs no sign-in. You sign in to book a room, propose a club, run in an election, use MedFriend or work on your club's dashboard.</p>
+    <p><strong>To sign in:</strong></p>
+    <ol>
+      <li>Go to <a href="/login/">Login</a> and enter your Western email.</li>
+      <li>Press Email me a code. There's no password.</li>
+      <li>Enter the 6-digit code from the email, or press the link in it.</li>
+    </ol>
+    <p class="muted">Western's email security scans every message first, so the code can take up to 2 minutes. Nothing after 5? Check your junk folder.</p>
+  </section>
+
+  <section class="help-section" id="clubs" aria-labelledby="clubs-h">
+    <h2 id="clubs-h">Clubs</h2>
+    <p><strong>To find a club:</strong> open the <a href="/clubs/">Club directory</a>. Search by name, or filter by campus and category.</p>
+    <p><strong>To join one:</strong> open the club's page. It lists the exec team and the club's socials. Message the execs or follow the club there.</p>
+    <p><strong>A club exec?</strong> Sign in and open <a href="/clubs/mine/">My clubs</a> for your club's dashboard and task board. The <a href="/guide/">council and club guide</a> explains them.</p>
+  </section>
+
+  <section class="help-section" id="calendar" aria-labelledby="calendar-h">
+    <h2 id="calendar-h">The calendar</h2>
+    <p>The <a href="/calendar/">Events calendar</a> shows council and club events in London and Windsor.</p>
+    <ul>
+      <li>Choose a campus to see only its events.</li>
+      <li>To keep it in your own calendar, press Add to Google Calendar, Add to Outlook or Add to Apple Calendar under Subscribe. It updates on its own.</li>
+    </ul>
+  </section>
+
+  <section class="help-section" id="research" aria-labelledby="research-h">
+    <h2 id="research-h">Research</h2>
+    <p><strong>To find a study to join:</strong> open <a href="/academic/">Academic Resources</a>. Current research opportunities are listed there. Search them or filter by campus and how you take part.</p>
+    <p><strong>To recruit students for your study:</strong></p>
+    <ol>
+      <li>Fill in the <a href="/research/submit/">Request for Research Participants Form</a>. You don't need to sign in.</li>
+      <li>The VP Academic reviews it.</li>
+      <li>Once it's approved, it's listed on Academic Resources and you get an email with a private link to withdraw it or ask for a change.</li>
+    </ol>
+  </section>
+
+  <section class="help-section" id="booking" aria-labelledby="booking-h">
+    <h2 id="booking-h">Booking a room</h2>
+    <p>Rooms for student events on campus are booked through <a href="/room-booking/">Event and room booking</a>. Western's Facilities Assistance approves or declines each request.</p>
+    <p><strong>To book a room:</strong></p>
+    <ol>
+      <li>Sign in and open <a href="/room-booking/">Event and room booking</a>. Read the notes at the top.</li>
+      <li>Check the <a href="/calendar/">Events calendar</a> to avoid clashes.</li>
+      <li>Fill in the Booking request form at the bottom: London, Windsor or both, the time, and the rooms you want.</li>
+      <li>Press Send booking request. You're emailed when it's confirmed or declined.</li>
+    </ol>
+    <p><strong>To move or cancel a booking:</strong> send the same form with the request type set to Reschedule or Cancellation. Your requests are listed under My bookings on that page.</p>
+  </section>
+
+  <section class="help-section" id="medfriend" aria-labelledby="medfriend-h">
+    <h2 id="medfriend-h">MedFriend</h2>
+    <p><a href="/medfriend/">MedFriend</a> has study tools made by Schulich medical students: practice questions, notes and Anki decks for each block. Sign in with your Western email to use it. It's student-made, not official Schulich curriculum or medical advice.</p>
+  </section>
+
+  <section class="help-section" id="resources" aria-labelledby="resources-h">
+    <h2 id="resources-h">Resources and the health plan</h2>
+    <ul>
+      <li><a href="/academic/">Academic and research opportunities</a>, <a href="/extracurricular/">Extracurricular</a>, <a href="/educational/">Educational</a> and <a href="/research-from-home/">Research from home</a>.</li>
+      <li><a href="/wellness/">Wellness</a>: support and wellness resources.</li>
+      <li><a href="/health-and-dental-plan/">Health and dental plan</a>: the USC's PurpleCARE plan, what it covers and how to use it.</li>
+      <li><a href="/links/">Links</a>: the sites Schulich medical students use every day. They're also in the header's Links menu.</li>
+      <li><a href="/documents/">Documents</a>: the council's official documents.</li>
+    </ul>
+  </section>
+
+  <section class="help-section" id="council" aria-labelledby="council-h">
+    <h2 id="council-h">Council and its emails</h2>
+    <p><a href="/council/">Council members</a> lists this year's council. Each position has its own shared email that stays the same every year, like hippo.president@uwo.ca. Press Copy next to one to copy it.</p>
+  </section>
+
+  <section class="help-section" id="elections" aria-labelledby="elections-h">
+    <h2 id="elections-h">Elections</h2>
+    <p>The <a href="/elections/">Elections</a> page shows the current election: its positions, timeline, rules and candidates. While voting is open, it has a Vote button.</p>
+    <p><strong>To run for a position:</strong></p>
+    <ol>
+      <li>Sign in and open <a href="/elections/nominate/">Nominate yourself</a> while nominations are open.</li>
+      <li>Choose the position, enter your name as voters should see it, and press Nominate me.</li>
+      <li>Before the due date, press Platform and speech next to your nomination to add your platform and upload your recorded speech.</li>
+    </ol>
+    <p class="muted">Candidates' names show once nominations close. Platforms and speeches show once they're due.</p>
+  </section>
+
+  <section class="help-section" id="contact" aria-labelledby="contact-h">
+    <h2 id="contact-h">Contacting the council</h2>
+    <p>Use the <a href="/contact/">Contact</a> form. It goes to the council by email and isn't stored on the site. To reach one position, use its email from <a href="/council/">Council members</a>.</p>
+  </section>
+
+  <section class="help-section" id="new-club" aria-labelledby="new-club-h">
+    <h2 id="new-club-h">Starting a new club</h2>
+    <ol>
+      <li>Sign in and open <a href="/clubs/propose/">Propose a new club</a>.</li>
+      <li>Fill in Part 1 (club details) and Part 2 (your club page on uwomeds.com).</li>
+      <li>Press Send the proposal. The Community Relations Directors and council review it.</li>
+      <li>The decision shows under Your proposals on the same page.</li>
+    </ol>
+  </section>
+
+  <p class="muted">On council or a club exec? See the <a href="/guide/">council and club guide</a> after you sign in. Something on the site not working? Email the IT Director at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+</Base>
+
+<style>
+  .help-contents ul { columns: 2 12rem; margin: 0; padding-left: 1.3rem; }
+  .help-section { margin: 1.6rem 0; max-width: 70ch; }
+  .help-section ol, .help-section ul { padding-left: 1.3rem; }
+  .help-section li { margin: 4px 0; }
+</style>

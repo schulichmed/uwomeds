@@ -2,6 +2,7 @@
 import { esc } from '../lib/escape';
 import { href } from '../lib/paths';
 import './copy-email';
+import './bookmark';
 import { canEditClub, forgetClubUndo, getClub, getSession, isAnyAdmin, setFlash, signOut, takeClubUndo, takeFlash, undoClubSave } from '../lib/store';
 
 document.documentElement.classList.add('js');
@@ -31,6 +32,7 @@ if (auth && session) {
     if (nav.clubs.length === 1) parts.push(`<a href="${href('/clubs/mine/')}">My club: ${esc(nav.clubs[0].name)}</a>`);
     else if (nav.clubs.length > 1) parts.push(`<a href="${href('/clubs/mine/')}">My clubs</a>`);
     if (nav.admin) parts.push(`<a href="${href('/admin/')}">Admin</a>`);
+    if (nav.admin || nav.clubs.length) parts.push(`<a href="${href('/guide/')}">Guide</a>`);
   } else {
     if (session.clubSlug && canEditClub(session, session.clubSlug)) {
       const club = getClub(session.clubSlug);

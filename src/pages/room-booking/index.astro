@@ -1,6 +1,6 @@
 ---
 // Room booking form (plan Task 10). Signed-in students and staff request a room; the request
-// is saved as pending, Facilities Assistance for the campus gets a link-only notice (nobody,
+// is saved as pending, Facilities Assistance for the campus gets every entry with Approve / Decline buttons (nobody,
 // if that list is empty), and the requester gets a confirmation repeating their details.
 // Wording approved by Noor 2026-12-22; original booking date from Facilities Assistance.
 export const prerender = false;
@@ -12,7 +12,8 @@ import { WINDSOR_ROOMS } from '../../data/rooms';
 import { requireUser } from '../../lib/auth';
 import {
   CAMPUS_LABEL,
-  confirmationText,
+  confirmationEmail,
+  staffEmail,
   EMPTY_FORM,
   formatInstant,
   parseBooking,
@@ -68,19 +69,16 @@ if (Astro.request.method === 'POST' && supabase) {
         const staff = ((to ?? []) as string[]).filter(Boolean);
         const origin = Astro.url.origin;
         try {
-          // Link-only: no event details in staff email. An empty list sends nothing.
+          // Every entry goes in both emails, and staff get Approve / Decline buttons (Noor, 2026-12-22).
+          const { data: club } = row.club_id
+            ? await supabase.from('clubs').select('name').eq('id', row.club_id).maybeSingle()
+            : { data: null };
+          const who = { email: user.email ?? '', club: (club as { name?: string } | null)?.name ?? null };
           if (staff.length) {
-            await sendMail(env ?? {}, {
-              to: staff,
-              subject: `[Room booking] New request (${CAMPUS_LABEL[row.campus as BookingCampus]})`,
-              text: `A new booking request is waiting: ${origin}/admin/bookings/${saved.id}/`,
-            });
+            const mail = staffEmail(parsed.input, row, who, `${origin}/admin/bookings/${saved.id}/`);
+            await sendMail(env ?? {}, { to: staff, ...mail, replyTo: user.email ?? undefined });
           } else console.warn(`booking ${saved.id}: no Facilities Assistance address for ${row.campus}, nobody emailed`);
-          await sendMail(env ?? {}, {
-            to: [user.email],
-            subject: 'We received your room booking request',
-            text: confirmationText(parsed.input, row),
-          });
+          await sendMail(env ?? {}, { to: [user.email], ...confirmationEmail(parsed.input, row, who) });
         } catch (err) {
           console.error('booking mail', err instanceof Error ? err.message : err);
         }

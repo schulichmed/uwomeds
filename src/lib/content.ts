@@ -6,13 +6,15 @@ import { COUNCIL } from '../data/council';
 import { COUNCIL_PAGES, DOCUMENTS } from '../data/pages';
 import { POLICY_PAGES } from '../data/policies';
 
-export type Collection = 'page' | 'update' | 'document' | 'sponsor' | 'council';
+export type Collection = 'page' | 'update' | 'document' | 'sponsor' | 'council' | 'position';
 
 export interface PageData { title: string; body_md: string }
 export interface CouncilData { name: string; role: string; photo_path?: string }
 export interface DocumentData { title: string; category?: string; file_path?: string; url?: string }
 export interface SponsorData { name: string; logo_path?: string; url?: string; tier?: string }
 export interface UpdateData { title: string; date: string; body_md: string; attachment_path?: string }
+/** A council position's page (src/lib/council-positions.ts): what the role does, how to get involved. */
+export interface PositionData { about_md?: string; involved_md?: string }
 
 interface DataFor {
   page: PageData;
@@ -20,6 +22,7 @@ interface DataFor {
   document: DocumentData;
   sponsor: SponsorData;
   update: UpdateData;
+  position: PositionData;
 }
 
 export interface Item<C extends Collection> {
@@ -70,6 +73,10 @@ export function checkData<C extends Collection>(collection: C, raw: unknown): Da
       const title = str(d.title, 300);
       const date = /^\d{4}-\d{2}-\d{2}$/.test(str(d.date, 10)) ? str(d.date, 10) : '';
       out = title && date ? { title, date, body_md: str(d.body_md, MAX_TEXT), attachment_path: opt(d.attachment_path) } : null;
+      break;
+    }
+    case 'position': {
+      out = { about_md: opt(d.about_md, MAX_TEXT), involved_md: opt(d.involved_md, MAX_TEXT) };
       break;
     }
   }

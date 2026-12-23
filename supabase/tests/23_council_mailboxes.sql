@@ -23,7 +23,7 @@ select is((select count(*)::int from public.council_mailboxes), 16, 'sixteen cou
 select is((select roles from public.council_mailboxes where email = 'hippo.president@uwo.ca'), '{page_editor,elections_manager}'::public.app_role[], 'President: page editor and elections');
 select is((select roles from public.council_mailboxes where email = 'hippo.it@uwo.ca'), '{site_admin}'::public.app_role[], 'IT Director: site admin');
 select is((select array_agg(email) from public.council_mailboxes where 'elections_manager' = any (roles)), '{hippo.president@uwo.ca}'::text[], 'only the President mailbox runs elections');
-select throws_ok($$insert into public.council_mailboxes (email, position, sort) values ('someone@gmail.com', 'Outside', 99)$$, '23514', null, 'only @uwo.ca addresses');
+select throws_ok($$insert into public.council_mailboxes (email, position, sort, slug) values ('someone@gmail.com', 'Outside', 99, 'outside')$$, '23514', null, 'only @uwo.ca addresses');
 
 -- Accounts: the mailboxes sign in as ordinary students; their roles come from the list.
 select pg_temp.mk('hippo.president@uwo.ca');

@@ -54,3 +54,11 @@ jobs:
           name: playwright-report
           path: test-results/
           retention-days: 7
+      - name: Keep the page screenshots the end-to-end tests take (for pull request review)
+        if: always()
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          name: screenshots
+          path: test-results/screens/
+          if-no-files-found: ignore
+          retention-days: 7

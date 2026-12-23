@@ -42,6 +42,7 @@ const nextUp = dates.find((t) => Date.parse(String(election![t.key])) > now)?.ke
 <Base title={election?.title ?? 'Elections'}>
   <PageHead title={election?.title ?? 'Elections'} lead={election ? undefined : 'Hippocratic Council elections are announced here.'} />
   {canRun && <p class="page-tools"><a class="button small" href="/admin/elections/">Manage elections</a></p>}
+  <p><a href="/council/">Read what each position does before you run</a>.</p>
   {failed && <p class="error-summary" role="alert">The election details couldn't load. Please try again in a minute.</p>}
   {!election && !failed && (
     <p>No election is running right now. When the next one is called, the notice, positions and nomination form appear on this page.</p>
