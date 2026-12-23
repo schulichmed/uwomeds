@@ -1,7 +1,7 @@
 /*
  * The uwomeds.com bar added to the top of every MedFriend page (scripts/prepare-medfriend.mjs).
  * It copies the site header (src/components/Header.astro, src/styles/global.css): white, logo
- * left, the section menus with their swatches, Links, Contact and the search icon. Every rule
+ * left, the section menus with their icons, Links, Contact and the search icon. Every rule
  * is scoped to .uwomeds-bar and sets its own values, so MedFriend's styles cannot reach in and
  * these cannot reach out.
  */
@@ -94,7 +94,8 @@
 .uwomeds-bar-menu summary:hover,
 .uwomeds-bar-top:hover,
 .uwomeds-bar-menu details[open] > summary { background: var(--ub-n1); color: var(--ub-purple); }
-.uwomeds-bar-swatch { flex: none; width: 10px; height: 10px; border-radius: 2px; background: var(--ub-sec); }
+.uwomeds-bar-icon { flex: none; display: inline-flex; color: var(--ub-sec, currentColor); }
+.uwomeds-bar-sub .uwomeds-bar-icon { margin-right: 8px; vertical-align: -3px; }
 .uwomeds-bar-menu > li[data-current] > .uwomeds-bar-top { box-shadow: inset 0 -3px 0 var(--ub-sec); border-radius: 8px 8px 0 0; }
 
 .uwomeds-bar-sub {
