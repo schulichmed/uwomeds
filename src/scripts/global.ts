@@ -2,6 +2,7 @@
 import { esc } from '../lib/escape';
 import { href } from '../lib/paths';
 import './copy-email';
+import './bookmark';
 import { canEditClub, forgetClubUndo, getClub, getSession, isAnyAdmin, setFlash, signOut, takeClubUndo, takeFlash, undoClubSave } from '../lib/store';
 
 document.documentElement.classList.add('js');

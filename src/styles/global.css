@@ -154,9 +154,11 @@ body[data-section] main { border-top: 6px solid var(--sec); }
 .footer-inner { padding-top: 32px; padding-bottom: 32px; display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: center; }
 .footer-inner p { margin: 0; max-width: 58ch; color: var(--on-purple-soft); }
 .footer-links { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0; padding: 0; }
-.footer-links a { display: inline-block; padding: 10px 10px; color: #fff; font-weight: 600; text-decoration: none; border-radius: 6px; }
-.footer-links a:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.footer-links a, .footer-bookmark { display: inline-block; padding: 10px 10px; color: #fff; font-weight: 600; text-decoration: none; border-radius: 6px; }
+.footer-links a:hover, .footer-bookmark:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .site-footer :focus-visible { outline-color: #fff; }
+.footer-bookmark { background: none; border: 0; font-family: inherit; font-size: inherit; line-height: inherit; cursor: pointer; }
+.bookmark-tip { flex-basis: 100%; text-align: right; margin: -8px 0 0; color: #fff; font-weight: 600; }
 
 /* Buttons and forms */
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-weight: 650; background: var(--purple); color: #fff; border: 2px solid var(--purple); border-radius: var(--radius); padding: 10px 20px; min-height: 44px; text-decoration: none; cursor: pointer; line-height: 1.2; transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease); }
