@@ -6,6 +6,7 @@ import Base from '../layouts/Base.astro';
 import { EVENT_COLUMNS, campusLabel, monthGrid, monthRange, torontoDate, torontoTime, type CalEvent } from '../lib/calendar';
 import { href } from '../lib/paths';
 import { PHOTOS } from '../components/photos';
+import { icon } from '../components/icons';
 import Print from '../components/Print.astro';
 import { instagramEmbedEnabled, setClubPageCache } from '../lib/clubs';
 import { instagramCardHtml } from '../lib/render-club';
@@ -65,6 +66,39 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
     </div>
   </section>
 
+
+  <ul class="tasks" aria-label="Start here">
+    <li class="task" data-section="involvement">
+      <span class="task-icon" set:html={icon('users', 26)} />
+      <h2><a href={href('/clubs/')}>Club directory</a></h2>
+      <p>Every club on both campuses. Club execs keep their own page up to date.</p>
+    </li>
+    <li class="task" data-section="involvement">
+      <span class="task-icon" set:html={icon('door', 26)} />
+      <h2><a href={href('/room-booking/')}>Event &amp; room booking</a></h2>
+      <p>Sign in with your Western email and request a room. Approved bookings go on the events calendar automatically.</p>
+    </li>
+    <li class="task" data-section="medfriend">
+      <span class="task-icon" set:html={icon('book', 26)} />
+      <h2><a href={href('/medfriend/')}>MedFriend</a></h2>
+      <p>Preclerkship notes, questions and Anki decks, for Western students.</p>
+    </li>
+    <li class="task" data-section="involvement">
+      <span class="task-icon" set:html={icon('calendar', 26)} />
+      <h2><a href={href('/calendar/')}>Events calendar</a></h2>
+      <p>Council and club events for London and Windsor.</p>
+    </li>
+    <li class="task" data-section="council">
+      <span class="task-icon" set:html={icon('landmark', 26)} />
+      <h2><a href={href('/council/')}>Your council</a></h2>
+      <p>Who's on council and how it's organised.</p>
+    </li>
+    <li class="task" data-section="resources">
+      <span class="task-icon" set:html={icon('heartPulse', 26)} />
+      <h2><a href={href('/wellness/')}>Wellness</a></h2>
+      <p>Supports and wellness events.</p>
+    </li>
+  </ul>
 
   <section class="home-calendar" aria-labelledby="home-cal-h">
     <div class="cal-head">

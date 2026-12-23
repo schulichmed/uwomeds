@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { prepareMedfriend, rewriteHtml } from '../../scripts/prepare-medfriend.mjs';
+import { prepareMedfriend, rewriteHtml, SITE_BAR } from '../../scripts/prepare-medfriend.mjs';
+import { SITE_MENU } from '../../src/data/site-menu.mjs';
 
 const FIXTURE = 'tests/fixtures/medfriend-fake';
 const temps: string[] = [];
@@ -52,8 +53,9 @@ describe('prepareMedfriend', () => {
     const dest = tmp();
     prepareMedfriend(FIXTURE, dest);
     const hub = readFileSync(join(dest, 'index.html'), 'utf8');
-    expect(hub).toContain('<nav class="uwomeds-bar"');
+    expect(hub).toContain('<header class="uwomeds-bar"');
     expect(hub).toContain('href="/medfriend-bar.css"');
+    expect(hub).toContain('<script src="/medfriend-bar.js" defer></script>');
     expect(hub).toContain('<link rel="stylesheet" href="/medfriend/base.css">');
     expect(hub).toContain('<meta property="og:url" content="https://uwomeds.com/medfriend/">');
     expect(hub).toContain('<link rel="canonical" href="https://uwomeds.com/medfriend/">');
@@ -64,6 +66,15 @@ describe('prepareMedfriend', () => {
     expect(b1).toContain('href="https://schulichmed.github.io/preclerkship/fom/anki/b1.apkg"');
     const landing = readFileSync(join(dest, 'clinical-skills/landing.html'), 'utf8');
     expect(landing).toContain('url=/medfriend/clinical-skills/exam.html');
+  });
+
+  it('the bar carries the site header\'s menu, MedFriend current', () => {
+    for (const group of SITE_MENU) {
+      expect(SITE_BAR).toContain(`${group.label.replace(/&/g, '&amp;')}</${group.items ? 'summary' : 'a'}>`);
+      for (const item of group.items ?? []) expect(SITE_BAR).toContain(`<a href="${item.url}">${item.label.replace(/&/g, '&amp;')}</a>`);
+    }
+    expect(SITE_BAR).toContain('<li data-section="medfriend" data-current><a class="uwomeds-bar-top" href="/medfriend/" aria-current="page">');
+    expect(SITE_BAR).toContain('href="/clubs/#club-search"');
   });
 
   it('leaves pages without a body or head intact', () => {

@@ -6,7 +6,8 @@
  * Copies:  everything except Anki decks (any .apkg), tools/, .github/ and dotfiles. Fails on
  *          any other file over Cloudflare Pages' 25 MiB limit.
  * Rewrites each .html page:
- *   - adds the uwomeds.com bar (logo and menu) at the top of the page;
+ *   - adds the uwomeds.com bar (logo and the site header's menu, src/data/site-menu.mjs) at the
+ *     top of the page;
  *   - links to schulichmed.github.io/preclerkship/ point to /medfriend/ (og:url and canonical
  *     to https://uwomeds.com/medfriend/);
  *   - Anki deck links point to the decks on schulichmed.github.io until the R2 bucket exists
@@ -23,23 +24,34 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEARCH_LINK, SITE_MENU } from '../src/data/site-menu.mjs';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const OLD_ORIGIN = 'https://schulichmed.github.io/preclerkship/';
 const PUBLIC_URL = 'https://uwomeds.com/medfriend/';
 
-const MENU = [
-  ['Council', '/council/'],
-  ['Club Directory', '/clubs/'],
-  ['Room Booking', '/room-booking/'],
-  ['MedFriend', '/medfriend/'],
-  ['Contact', '/contact/'],
-];
+// The same menu as the site header (src/data/site-menu.mjs), drawn with the same dropdowns,
+// section swatches and search icon. MedFriend is the current section on every MedFriend page.
+const SECTION_IDS = ['council', 'resources', 'involvement', 'medfriend'];
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const swatch = (id) => (id ? '<span class="uwomeds-bar-swatch" aria-hidden="true"></span>' : '');
 
-export const SITE_BAR = `<nav class="uwomeds-bar" aria-label="uwomeds.com"><a class="uwomeds-bar-home" href="/"><img src="/hippo-logo.png" alt="Hippocratic Council" width="106" height="32"></a><ul>${MENU.map(
-  ([label, url]) => `<li><a href="${url}"${label === 'MedFriend' ? ' aria-current="page"' : ''}>${label}</a></li>`,
-).join('')}</ul></nav>`;
-const BAR_CSS = '<link rel="stylesheet" href="/medfriend-bar.css">';
+function menuItem(group) {
+  const id = SECTION_IDS.find((s) => s === group.label.toLowerCase());
+  const attrs = `${id ? ` data-section="${id}"` : ''}${id === 'medfriend' ? ' data-current' : ''}`;
+  if (!group.items) {
+    const current = id === 'medfriend' ? ' aria-current="page"' : '';
+    return `<li${attrs}><a class="uwomeds-bar-top" href="${esc(group.url ?? '/')}"${current}>${swatch(id)}${esc(group.label)}</a></li>`;
+  }
+  const items = group.items.map((i) => `<li><a href="${esc(i.url)}">${esc(i.label)}</a></li>`).join('');
+  return `<li${attrs}><details><summary>${swatch(id)}${esc(group.label)}</summary><ul class="uwomeds-bar-sub">${items}</ul></details></li>`;
+}
+
+const SEARCH_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+export const SITE_BAR = `<header class="uwomeds-bar"><a class="uwomeds-bar-home" href="/"><img src="/hippo-logo.png" alt="Hippocratic Council" width="142" height="43"></a><button type="button" class="uwomeds-bar-toggle" aria-expanded="false" aria-controls="uwomeds-bar-nav">Menu</button><nav id="uwomeds-bar-nav" class="uwomeds-bar-nav" aria-label="uwomeds.com"><ul class="uwomeds-bar-menu">${SITE_MENU.map(menuItem).join('')}</ul><a class="uwomeds-bar-search" href="${esc(SEARCH_LINK.url)}" aria-label="${esc(SEARCH_LINK.label)}" title="${esc(SEARCH_LINK.label)}">${SEARCH_ICON}</a></nav></header>`;
+const BAR_CSS = '<link rel="stylesheet" href="/medfriend-bar.css">\n<script src="/medfriend-bar.js" defer></script>';
 const ACCOUNT_JS = '<script src="/medfriend-account.js"></script>';
 const OLD_REPORT = /"report":\s*"https:\/\/preclerkship-report\.[a-z0-9-]+\.workers\.dev\/?"/g;
 export const REPORT_PATH = '/api/medfriend/report/';
