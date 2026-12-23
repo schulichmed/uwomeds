@@ -17,15 +17,16 @@
    It also answers PORTAL_SYNC.gated(blocks), which the question pages and the
    ECG trainer call for MedFriend's Western-only sets (the Course Modules
    questions and the class ECGs). On schulichmed.github.io sync.js reads them
-   from Firestore for a verified @uwo.ca account; here they come from
-   /api/medfriend/gated/, which serves them to a signed-in Western account
-   (@uwo.ca or @meds.uwo.ca) from private storage. Same contract: {block: rows}
-   when the reader may see them, null when not. */
+   from Firestore for a verified @uwo.ca account; here they are MedFriend's
+   gated/<block>.json, which the site's gate serves only to a signed-in Western
+   account (@uwo.ca or @meds.uwo.ca). Same contract: {block: rows}, where a
+   block the reader cannot see (or that has no file) is empty, so it stays
+   locked. */
 (function () {
   "use strict";
 
   var API = "/api/medfriend/progress/";
-  var GATED = "/api/medfriend/gated/";
+  var GATED = "/medfriend/gated/";
   var me = null;
 
   /* sync.js only starts on its own when this flag says the reader signed in before */
@@ -55,36 +56,28 @@
     return new Promise(function () { /* the page is leaving */ });
   }
 
-  /* One block's rows: [] when it is not uploaded (or the read failed, which
-     drops only that block); "locked" when the reader may not see them. */
+  /* One block's rows, or [] when there is no file, the reader may not see it
+     (the gate answers 404), or the read failed: that drops only this block. */
   function readGated(block) {
-    return fetch(GATED + "?block=" + encodeURIComponent(block), {
+    if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(block)) return Promise.resolve([]);
+    return fetch(GATED + block + ".json", {
       credentials: "same-origin", headers: { Accept: "application/json" }
     }).then(function (res) {
-      if (res.status === 401 || res.status === 403) {
-        var e = new Error("gated " + block + ": " + res.status);
-        e.locked = true;
-        throw e;
-      }
-      if (res.status === 404) return [];
-      if (!res.ok) throw new Error("gated " + block + ": " + res.status);
+      if (!res.ok) return [];
       return res.json().then(function (rows) { return Array.isArray(rows) ? rows : []; });
+    }).catch(function (e) {
+      if (window.console) console.warn("gated " + block + ":", e);
+      return [];
     });
   }
 
   function gated(blocks) {
     var list = Array.isArray(blocks) ? blocks : [];
-    return Promise.all(list.map(function (b) {
-      return readGated(String(b)).catch(function (e) {
-        if (e && e.locked) throw e;
-        if (window.console) console.warn(e);
-        return [];
-      });
-    })).then(function (lists) {
+    return Promise.all(list.map(function (b) { return readGated(String(b)); })).then(function (lists) {
       var out = {};
       list.forEach(function (b, i) { out[b] = lists[i]; });
       return out;
-    }, function () { return null; });
+    });
   }
 
   /* sync.js sets window.PORTAL_SYNC when it runs (it loads after this file);
