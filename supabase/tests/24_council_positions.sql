@@ -3,7 +3,7 @@
 -- keeps a version.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(24);
 
 create temp table ids (name text primary key, id uuid);
 grant select on ids to anon, authenticated;
@@ -34,6 +34,13 @@ select throws_ok($$insert into public.content_items (collection, slug, data) val
 select throws_ok($$insert into public.content_items (collection, slug, data, mailbox) values ('page', 'pgtap-page-mb', '{"title":"x"}', 'hippo.ghl@uwo.ca')$$,
   '23514', null, 'other content has no mailbox');
 
+-- The Fall 2025 Terms of Reference fill "What this role does" for the five roles it describes.
+select is((select count(*)::int from public.content_items where collection = 'position'
+  and slug in ('vp-finance', 'athletics', 'community-relations', 'global-health', 'it-director')
+  and data->>'about_md' like '%portfolio%'), 5, 'the TOR roles have their text');
+select is((select count(*)::int from public.content_items where collection = 'position' and slug = 'vp-external'), 0,
+  'roles the TOR leaves out have no row yet');
+
 -- The VP External mailbox writes its own page.
 select pg_temp.act_as('hippo.external@uwo.ca');
 select ok(public.can_edit_position('hippo.external@uwo.ca'), 'VP External may edit its own page');
@@ -54,7 +61,7 @@ select throws_ok($$insert into public.content_items (collection, slug, data, mai
   '42501', null, 'VP External cannot write Global Health''s page');
 reset role;
 
-insert into public.content_items (collection, slug, data, mailbox) values ('position', 'global-health', '{"about_md":"Global health text."}', 'hippo.ghl@uwo.ca');
+update public.content_items set data = '{"about_md":"Global health text."}' where collection = 'position' and slug = 'global-health';
 
 select pg_temp.act_as('hippo.external@uwo.ca');
 select is_empty($$update public.content_items set data = '{"about_md":"Hacked"}' where collection = 'position' and slug = 'global-health' returning 1$$,

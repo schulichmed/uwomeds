@@ -57,9 +57,10 @@ test('a position mailbox edits its own page, and not another', async ({ page }) 
   await expect(page.getByRole('status')).toContainText('Saved');
   await page.getByLabel('What this role does').fill('Fake text: second version.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Restore the version saved/ })).toHaveCount(1);
+  // Two earlier versions: the Terms of Reference text the migration loaded, then the first save.
+  await expect(page.getByRole('button', { name: /^Restore the version saved/ })).toHaveCount(2);
   await shoot(page, 'position-edit');
-  await page.getByRole('button', { name: /^Restore the version saved/ }).click();
+  await page.getByRole('button', { name: /^Restore the version saved/ }).first().click();
   await expect(page.getByRole('status')).toContainText('Restored');
 
   await page.goto('/council/global-health/');

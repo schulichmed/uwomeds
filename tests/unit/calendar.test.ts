@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  decisionEmail, filterEvents, foldLine, icsText, monthGrid, parseEventForm, parseFilter, subscribeLinks, toIcs, torontoLocal,
+  decisionEmail, filterEvents, foldLine, httpsUrl, icsText, monthGrid, parseEventForm, parseFilter, repeatText, seriesDates, subscribeLinks, toIcs,
+  torontoLocal,
   WINDSOR_VC_CC, type CalEvent, type DecidedBooking,
 } from '../../src/lib/calendar';
 
@@ -93,6 +94,38 @@ describe('event form', () => {
   });
   it('refuses an end before the start', () => {
     expect(parseEventForm(form({ ends_at: '2027-04-01T17:00' })).errors.ends_at).toBe('End time must be after start time');
+  });
+  it('takes an https meeting link and refuses anything else', () => {
+    expect(parseEventForm(form({ meeting_url: 'https://zoom.us/j/123?pwd=x' })).row).toMatchObject({ meeting_url: 'https://zoom.us/j/123?pwd=x', location: '' });
+    expect(parseEventForm(form({ meeting_url: 'http://zoom.us/j/123' })).errors.meeting_url).toBeTruthy();
+    expect(parseEventForm(form({ meeting_url: 'javascript:alert(1)' })).errors.meeting_url).toBeTruthy();
+    expect(httpsUrl('https://zoom.us/j/1 x')).toBeNull();
+    expect(httpsUrl('https://teams.microsoft.com/l/meetup-join/abc')).toBe('https://teams.microsoft.com/l/meetup-join/abc');
+    expect(httpsUrl('https://meet.google.com/abc-defg-hij')).toBe('https://meet.google.com/abc-defg-hij');
+  });
+  it('expands a weekly series at the same Toronto time across the clock change', () => {
+    const r = parseEventForm(form({ starts_at: '2027-03-02T18:00', ends_at: '2027-03-02T19:00', repeats: 'weekly', repeat_until: '2027-03-23' }), { series: true });
+    expect(r.rows.map((x) => x.starts_at)).toEqual([
+      '2027-03-02T23:00:00.000Z', '2027-03-09T23:00:00.000Z', '2027-03-16T22:00:00.000Z', '2027-03-23T22:00:00.000Z',
+    ]);
+    expect(new Set(r.rows.map((x) => x.series_id)).size).toBe(1);
+    expect(r.rows[0]).toMatchObject({ repeats: 'weekly', repeat_until: '2027-03-23' });
+  });
+  it('ignores repeats when editing, and needs an until date', () => {
+    expect(parseEventForm(form({ repeats: 'daily', repeat_until: '2027-04-05' })).rows).toHaveLength(1);
+    expect(parseEventForm(form({ repeats: 'daily' }), { series: true }).errors.repeat_until).toBe('Enter the date of the last one');
+    expect(parseEventForm(form({ repeats: 'daily', repeat_until: '2028-06-01' }), { series: true }).errors.repeat_until).toBe('A series can run for a year at most');
+  });
+  it('lists series dates', () => {
+    expect(seriesDates('2027-01-31', 'monthly', '2027-05-31')).toEqual(['2027-01-31', '2027-03-31', '2027-05-31']);
+    expect(seriesDates('2027-01-04', 'biweekly', '2027-02-01')).toEqual(['2027-01-04', '2027-01-18', '2027-02-01']);
+    expect(seriesDates('2027-01-04', 'daily', '2027-01-06')).toEqual(['2027-01-04', '2027-01-05', '2027-01-06']);
+  });
+  it('describes a series and puts the meeting link in the feed', () => {
+    expect(repeatText({ repeats: 'biweekly', repeat_until: '2027-04-30' })).toBe('Repeats every 2 weeks until Apr 30, 2027');
+    const ics = toIcs([ev({ location: '', meeting_url: 'https://zoom.us/j/123' })], { name: 'Test' });
+    expect(ics).toContain('LOCATION:Online');
+    expect(ics).toContain('Join the meeting: https://zoom.us/j/123');
   });
 });
 
