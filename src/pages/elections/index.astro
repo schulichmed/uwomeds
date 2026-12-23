@@ -7,7 +7,7 @@ export const prerender = false;
 import PageHead from '../../components/PageHead.astro';
 import { can } from '../../lib/auth';
 import Base from '../../layouts/Base.astro';
-import { ELECTION_DOCUMENTS } from '../../data/elections';
+import { ELECTION_CYCLES, ELECTION_DOCUMENTS } from '../../data/elections';
 import { LIMITS, TIMELINE, formatWhen, loadElection, phase } from '../../lib/elections';
 import { renderMarkdown } from '../../lib/markdown';
 import { createServerClient } from '../../lib/supabase';
@@ -136,4 +136,22 @@ const nextUp = dates.find((t) => Date.parse(String(election![t.key])) > now)?.ke
       )}
     </>
   )}
+
+  <section aria-labelledby="cycles-h">
+    <h2 id="cycles-h">The three council elections</h2>
+    <p>Council positions are filled in three separate elections. Each position links to what the role does.</p>
+    <div class="election-cycles">
+      {ELECTION_CYCLES.map((c) => (
+        <section class="research-card" aria-labelledby={`cycle-${c.key}`}>
+          <h3 id={`cycle-${c.key}`}>{c.title}</h3>
+          <ul>
+            {c.positions.map((pos) => (
+              <li>{pos.slug ? <a href={`/council/${pos.slug}/`}>{pos.title}</a> : pos.title}{pos.note && <span class="muted"> ({pos.note})</span>}</li>
+            ))}
+          </ul>
+          <p><a href={c.tor}>Terms of reference</a></p>
+        </section>
+      ))}
+    </div>
+  </section>
 </Base>

@@ -618,6 +618,8 @@ iframe.map { width: 100%; max-width: 720px; height: 360px; border: 1px solid var
 
 /* Elections (Noor, 2026-12-21) */
 .election-positions { list-style: none; padding: 0; }
+.election-cycles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.election-cycles ul { margin: 8px 0; padding-left: 1.2em; }
 .election-timeline { margin-bottom: 4px; }
 .over-limit { color: var(--bad); font-weight: 650; }
 audio { max-width: 100%; }
