@@ -3,7 +3,7 @@
 -- keeps a version.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 create temp table ids (name text primary key, id uuid);
 grant select on ids to anon, authenticated;
@@ -38,8 +38,15 @@ select throws_ok($$insert into public.content_items (collection, slug, data, mai
 select is((select count(*)::int from public.content_items where collection = 'position'
   and slug in ('vp-finance', 'athletics', 'community-relations', 'global-health', 'it-director')
   and data->>'about_md' like '%portfolio%'), 5, 'the TOR roles have their text');
-select is((select count(*)::int from public.content_items where collection = 'position' and slug = 'vp-external'), 0,
-  'roles the TOR leaves out have no row yet');
+-- The Spring 2026 Terms of Reference fill nine more; OWeek and Tachycardia have no TOR yet.
+select is((select count(*)::int from public.content_items where collection = 'position'
+  and slug in ('president', 'vp-windsor', 'vp-academic', 'vp-internal', 'vp-external', 'vp-communications', 'vp-events', 'edi', 'usc-rep')
+  and coalesce(data->>'about_md', '') <> ''), 9, 'the Spring 2026 TOR roles have their text');
+select is((select count(*)::int from public.content_items where collection = 'position' and slug in ('oweek', 'tachycardia')), 0,
+  'roles no TOR covers have no row yet');
+
+-- Start VP External from an empty page, as a new position would.
+delete from public.content_items where collection = 'position' and slug = 'vp-external';
 
 -- The VP External mailbox writes its own page.
 select pg_temp.act_as('hippo.external@uwo.ca');
