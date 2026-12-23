@@ -71,14 +71,16 @@ function resolve(st: State): View {
   }
   const step = tour.steps[st.i];
   if (here(st.i)) return { tour, i: st.i, el: null, tip: `${step.tip}. There's none on this page right now.`.replace('..', '.') };
-  // Came back a page: point at that page's step again, without moving the tour back.
+  // A link on this page to the step's page.
+  const link = linkTo(step.page);
+  if (link) return { tour, i: st.i, el: link, tip: step.open ?? `Open ${(link.textContent ?? '').trim() || 'this'}` };
+  // Came back a page (the step's page is one of many, like a booking): point at that page's
+  // step again, without moving the tour back. Not for steps that are only read.
   for (let j = st.i - 1; j >= 0; j--) {
-    if (!here(j)) continue;
+    if (!here(j) || tour.steps[j].info) continue;
     const el = pick(matches(tour.steps[j]));
     if (el) return { tour, i: j, el, tip: tour.steps[j].tip };
   }
-  const link = linkTo(step.page);
-  if (link) return { tour, i: st.i, el: link, tip: step.open ?? `Open ${(link.textContent ?? '').trim() || 'this'}` };
   if (step.page.includes('*')) return { tour, i: st.i, el: null, tip: 'Go back to the page you were on' };
   return { tour, i: st.i, el: null, tip: step.open ?? step.tip, go: step.page };
 }
