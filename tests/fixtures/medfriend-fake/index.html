@@ -8,8 +8,14 @@
 <link rel="stylesheet" href="https://schulichmed.github.io/preclerkship/base.css">
 <script defer src="app.js"></script>
 <script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "x"}'></script>
+<script>
+(function(){
+  var URL_="https://preclerkship-presence.schulichmed.workers.dev/",MINUTE=60000;
+})();
+</script>
 </head>
 <body class="hub">
+<p class="presence" id="presence" hidden><span><b data-total></b> visits</span></p>
 <h1 id="mf-title">Fake MedFriend hub</h1>
 <p><a href="fom/b1.html">FoM block 1</a></p>
 <p id="inline-check">inline script did not run</p>
