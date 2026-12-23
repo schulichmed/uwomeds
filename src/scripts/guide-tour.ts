@@ -132,7 +132,11 @@ function place(): void {
   const tog = bar!.querySelector('.gt-tog')!;
   tog.setAttribute('aria-pressed', String(!st.off));
   (bar!.querySelector('.gt-next') as HTMLElement).hidden = !!v.done || !!st.off;
-  bar!.querySelector('.gt-end')!.textContent = v.done ? 'Close' : 'End tour';
+  // The tour of your role opens by itself at first sign-in: its first step is a prompt, Start or Dismiss.
+  const prompt = st.id === ROLE_TOUR_ID && v.i === 0 && !v.done;
+  bar!.querySelector('.gt-end')!.textContent = v.done ? 'Close' : prompt ? 'Dismiss' : 'End tour';
+  bar!.querySelector('.gt-next')!.textContent = prompt ? 'Start the tour' : 'Next';
+  bar!.classList.toggle('prompt', prompt);
   const go = bar!.querySelector<HTMLAnchorElement>('.gt-go')!;
   go.hidden = !v.go || !!st.off;
   if (v.go) go.href = href(v.go);
