@@ -35,6 +35,28 @@ test('the finance mailbox sees the finance section and not elections', async ({ 
   await expect(page.locator('header').getByRole('link', { name: 'Guide' })).toBeVisible();
 });
 
+test('a tour opens the real page and the cursor moves on as you use it', async ({ page }) => {
+  await signInAs(page, 'hippo.finance@uwo.ca');
+  await page.goto('/admin/');
+  await page.getByTestId('admin-tours').locator('summary').click();
+  await page.getByRole('link', { name: 'Decide on a club budget' }).click();
+  await expect(page).toHaveURL(/\/admin\/budgets\/$/);
+  const bar = page.getByRole('region', { name: 'Guide tour' });
+  await expect(bar).toContainText('step 1 of 5');
+  await expect(page.locator('#gc .tip')).toHaveText('Pick the academic year');
+  await expect(page.locator('#year')).toHaveClass(/gt-target/);
+  // The step is kept across pages.
+  await page.reload();
+  await expect(bar).toContainText('step 1 of 5');
+  await bar.getByRole('button', { name: 'Next' }).click();
+  await expect(bar).toContainText('step 2 of 5');
+  // The Guide toggle hides the cursor; End stops the tour.
+  await bar.getByRole('button', { name: /Guide/ }).click();
+  await expect(page.locator('#gc')).not.toHaveClass(/\bon\b/);
+  await bar.getByRole('button', { name: 'End tour' }).click();
+  await expect(bar).toHaveCount(0);
+});
+
 test('the President mailbox sees elections and page editing, not finance', async ({ page }) => {
   await signInAs(page, 'hippo.president@uwo.ca');
   await page.goto('/guide/');

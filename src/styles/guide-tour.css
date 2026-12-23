@@ -1,0 +1,29 @@
+/* The guided cursor tour (src/scripts/guide-tour.ts), after the MSK X-ray trainer's guide cursor. */
+#gc { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; opacity: 0; }
+#gc.on { opacity: 1; }
+#gc .ptr { display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+#gc .tip { position: absolute; left: 30px; top: 26px; background: #ffd23f; color: #1a1400; font-weight: 700; font-size: 0.95rem; line-height: 1.25; padding: 6px 10px; border-radius: 9px; width: max-content; max-width: min(300px, calc(100vw - 16px)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+#gc.up .tip { top: auto; bottom: 34px; }
+.gt-target { outline: 3px solid #ffd23f !important; outline-offset: 3px; }
+
+#gt-bar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 61; margin: 0 auto; max-width: 720px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; background: var(--purple-deep, #2e1747); color: #fff; border-radius: 14px; padding: 10px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
+#gt-bar .gt-msg { flex: 1 1 16rem; margin: 0; font-size: 0.95rem; line-height: 1.35; }
+#gt-bar .gt-count { color: var(--on-purple-soft, #e6dcf2); font-size: 0.85rem; }
+#gt-bar button { font: inherit; font-size: 0.9rem; font-weight: 650; min-height: 40px; border-radius: 999px; padding: 4px 14px; cursor: pointer; background: transparent; color: #fff; border: 2px solid rgba(255, 255, 255, 0.55); }
+#gt-bar button:hover { border-color: #fff; }
+#gt-bar button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+#gt-bar .gt-tog[aria-pressed='true'] { border-color: #ffd23f; color: #ffd23f; }
+#gt-bar .gt-next { background: #fff; color: var(--purple, #582c83); border-color: #fff; }
+#gt-bar.done .gt-tog { display: none; }
+#gt-bar [hidden] { display: none; }
+body:has(#gt-bar) { padding-bottom: 96px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #gc { transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.2s; }
+  #gc.snap { transition: opacity 0.2s; }
+  #gc .bob { animation: gt-bob 1.1s ease-in-out infinite; }
+  .gt-target { animation: gt-pulse 1.4s ease-in-out infinite; }
+  @keyframes gt-bob { 50% { transform: translate(-4px, -6px); } }
+  @keyframes gt-pulse { 50% { outline-color: rgba(255, 210, 63, 0.35); } }
+}
+@media print { #gc, #gt-bar { display: none; } }
