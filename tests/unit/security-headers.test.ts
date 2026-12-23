@@ -45,7 +45,7 @@ describe('security headers', () => {
     }
   });
 
-  it('MedFriend cannot reach Firebase or other outside servers', () => {
-    expect(directive(MEDFRIEND_HEADERS['Content-Security-Policy'], 'connect-src')).toBe("connect-src 'self'");
+  it('MedFriend cannot reach Firebase or other outside servers, only the visit counter', () => {
+    expect(directive(MEDFRIEND_HEADERS['Content-Security-Policy'], 'connect-src')).toBe("connect-src 'self' https://cloudflareinsights.com");
   });
 });
