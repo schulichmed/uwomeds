@@ -28,3 +28,12 @@ button?.addEventListener('click', async () => {
     : shortcutTip();
   tip.hidden = false;
 });
+
+// Footer "Report a problem" (plan Task 22) carries the page the reader is on, so the form can
+// fill in "Which page?" for them.
+const report = document.querySelector<HTMLAnchorElement>('[data-report-link]');
+if (report && !location.pathname.startsWith('/report-a-problem')) {
+  const url = new URL(report.href, location.href);
+  url.searchParams.set('page', location.pathname + location.search);
+  report.href = url.pathname + url.search;
+}
