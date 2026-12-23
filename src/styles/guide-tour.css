@@ -17,6 +17,7 @@
 #gt-bar .gt-next { background: #fff; color: var(--purple, #582c83); border-color: #fff; }
 #gt-bar.done .gt-tog { display: none; }
 #gt-bar [hidden] { display: none; }
+#gt-bar.prompt { max-width: 560px; bottom: 24px; outline: 3px solid #ffd23f; }
 body:has(#gt-bar) { padding-bottom: 96px; }
 
 @media (prefers-reduced-motion: no-preference) {

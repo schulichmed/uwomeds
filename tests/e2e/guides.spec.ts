@@ -84,7 +84,8 @@ test('the VP Finance gets the tour of their role by itself after signing in, onc
   const bar = page.getByRole('region', { name: 'Guide tour' });
   await expect(bar).toContainText('VP Finance');
   await expect(page.locator('#gc .tip')).toContainText('Welcome');
-  await bar.getByRole('button', { name: 'Next' }).click();
+  await expect(bar.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+  await bar.getByRole('button', { name: 'Start the tour' }).click();
   await expect(page.locator('#gc .tip')).toContainText('Club budgets');
   await bar.getByRole('button', { name: 'End tour' }).click();
   await page.reload();

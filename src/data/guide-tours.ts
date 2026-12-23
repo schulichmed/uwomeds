@@ -303,7 +303,7 @@ export function roleTour(position: string | null | undefined, areas: readonly st
   const who = position ? `the ${position}` : 'your role';
   const home = admin ? '/admin/' : '/clubs/mine/';
   const steps: TourStep[] = [
-    info(home, 'h1', `Welcome! This short tour shows what ${who} looks after on the site. Press Next.`, { open: admin ? `Welcome! Let's tour what ${who} looks after. Open Admin.` : 'Welcome! Open My clubs to start.' }),
+    info(home, 'h1', `Welcome! Here is a quick tour of what ${who} looks after. Start it, or dismiss it.`, { open: admin ? `Welcome! Let's tour what ${who} looks after. Open Admin.` : 'Welcome! Open My clubs to start.' }),
     ...mine.flatMap((a) => AREA_WALK[a]),
     info('*', '#auth-area a[href$="/guide/"]', "That's it. The Guide has step-by-step help for each task. You can replay this tour there."),
   ];
