@@ -133,6 +133,23 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   await editor.getByLabel('Windsor').check();
   await editor.getByRole('button', { name: 'Add event' }).click();
   await expect(editor.getByRole('status')).toContainText('Event added');
+
+  // A weekly online event with a Zoom link: one entry per week.
+  const weekly = `Fake weekly study hall ${stamp}`;
+  await editor.getByLabel('Title').fill(weekly);
+  await editor.getByLabel('Start date and time').fill('2027-03-02T18:00');
+  await editor.getByLabel('End date and time').fill('2027-03-02T19:00');
+  await editor.getByLabel('Repeats').selectOption('weekly');
+  await editor.getByLabel('Until').fill('2027-03-23');
+  await editor.getByLabel('Zoom link').fill('https://zoom.us/j/123456789');
+  await editor.getByRole('button', { name: 'Add event' }).click();
+  await expect(editor.getByRole('status')).toContainText('Repeating event added');
+  await anon.goto('/calendar/?month=2027-03');
+  const weeklyItems = anon.getByTestId('agenda').locator('li', { hasText: weekly });
+  await expect(weeklyItems).toHaveCount(4);
+  await expect(weeklyItems.first().getByRole('link', { name: /Join on Zoom/ })).toHaveAttribute('href', 'https://zoom.us/j/123456789');
+  await expect(weeklyItems.first()).toContainText('Repeats weekly until Mar 23, 2027');
+
   await editor.getByRole('link', { name: `Edit ${listed}` }).click();
   await editor.getByLabel('Title').fill(`${listed} (renamed)`);
   await editor.getByRole('button', { name: 'Save event' }).click();

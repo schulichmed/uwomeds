@@ -3,13 +3,16 @@
 // Director. Confirmed bookings list themselves; here the editor adds other events (Windsor or
 // outside events), fixes any event, and cancels or restores one. Every save keeps the earlier
 // version (event_history) and bumps the event's sequence, so subscribed apps update.
+// A repeating event is saved as one row per occurrence (same series_id); editing or cancelling
+// one offers "this event" or "this and following".
 export const prerender = false;
 import AdminNav from '../../components/AdminNav.astro';
 import Base from '../../layouts/Base.astro';
 import { requireRole } from '../../lib/auth';
 import { formatInstant } from '../../lib/booking';
 import {
-  campusLabel, CATEGORY_LABEL, EVENT_COLUMNS, parseEventForm, torontoLocal, type CalEvent, type EventErrors, type EventInput,
+  campusLabel, CATEGORY_LABEL, EVENT_COLUMNS, parseEventForm, REPEAT_LABEL, repeatText, torontoLocal, type CalEvent, type EventErrors,
+  type EventInput,
 } from '../../lib/calendar';
 import { createServerClient } from '../../lib/supabase';
 
@@ -22,7 +25,11 @@ if (!supabase) return new Response('Not set up', { status: 503 });
 const UUID = /^[0-9a-f-]{36}$/i;
 let editId = Astro.url.searchParams.get('edit') ?? '';
 if (!UUID.test(editId)) editId = '';
-let values: EventInput = { title: '', description: '', starts_at: '', ends_at: '', location: '', campus: 'london', category: 'council' };
+let values: EventInput = {
+  title: '', description: '', starts_at: '', ends_at: '', location: '', zoom_url: '', campus: 'london', category: 'council', repeats: 'none', repeat_until: '',
+};
+let editing: CalEvent | undefined;
+let scope = 'one';
 let errors: EventErrors = {};
 let problem = '';
 const done = Astro.url.searchParams.get('done') ?? '';
@@ -31,26 +38,43 @@ if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const action = String(form.get('action') ?? '');
   const id = String(form.get('id') ?? '');
+  scope = form.get('scope') === 'following' ? 'following' : 'one';
   if (action === 'save') {
-    const parsed = parseEventForm(form);
+    editId = UUID.test(id) ? id : '';
+    const parsed = parseEventForm(form, { series: !editId });
     values = parsed.input;
     errors = parsed.errors;
-    editId = UUID.test(id) ? id : '';
+    if (editId) {
+      const { data: one } = await supabase.from('events').select(EVENT_COLUMNS).eq('id', editId).maybeSingle();
+      editing = (one ?? undefined) as CalEvent | undefined;
+    }
     if (parsed.row) {
-      const { error } = editId
-        ? await supabase.from('events').update(parsed.row).eq('id', editId)
-        : await supabase.from('events').insert(parsed.row);
+      const r = parsed.row;
+      const { error } = !editId
+        ? await supabase.from('events').insert(parsed.rows)
+        : scope === 'following' && editing?.series_id
+          ? await supabase.rpc('event_series_edit', {
+            p_event: editId, p_title: r.title, p_description: r.description, p_starts: r.starts_at, p_ends: r.ends_at,
+            p_location: r.location, p_zoom_url: r.zoom_url, p_campuses: r.campuses, p_categories: r.categories,
+          })
+          : await supabase.from('events').update(r).eq('id', editId);
       if (error) {
         console.error('event save', error.code, error.message);
         problem = "The event couldn't be saved. Please try again.";
-      } else return Astro.redirect(`/admin/calendar/?done=${editId ? 'saved' : 'added'}`, 303);
+      } else {
+        const added = parsed.rows.length > 1 ? 'series' : 'added';
+        return Astro.redirect(`/admin/calendar/?done=${editId ? (scope === 'following' && editing?.series_id ? 'saved-following' : 'saved') : added}`, 303);
+      }
     }
   } else if ((action === 'cancel' || action === 'restore') && UUID.test(id)) {
-    const { error } = await supabase.from('events').update({ status: action === 'cancel' ? 'cancelled' : 'scheduled' }).eq('id', id);
+    const status = action === 'cancel' ? 'cancelled' : 'scheduled';
+    const { error } = scope === 'following'
+      ? await supabase.rpc('event_series_status', { p_event: id, p_status: status })
+      : await supabase.from('events').update({ status }).eq('id', id);
     if (error) {
       console.error('event status', error.code, error.message);
       problem = "That didn't save. Please try again.";
-    } else return Astro.redirect(`/admin/calendar/?done=${action === 'cancel' ? 'cancelled' : 'restored'}`, 303);
+    } else return Astro.redirect(`/admin/calendar/?done=${action === 'cancel' ? 'cancelled' : 'restored'}${scope === 'following' ? '-following' : ''}`, 303);
   }
   Astro.response.status = 400;
 }
@@ -67,18 +91,25 @@ if (editId && Astro.request.method !== 'POST') {
     e = (one ?? undefined) as CalEvent | undefined;
   }
   if (e) {
+    editing = e;
     values = {
       title: e.title, description: e.description, starts_at: torontoLocal(e.starts_at), ends_at: torontoLocal(e.ends_at), location: e.location,
-      campus: e.campuses.length > 1 ? 'both' : e.campuses[0], category: e.categories[0] ?? 'council',
+      zoom_url: e.zoom_url ?? '', campus: e.campuses.length > 1 ? 'both' : e.campuses[0], category: e.categories[0] ?? 'council',
+      repeats: e.repeats ?? 'none', repeat_until: e.repeat_until ?? '',
     };
   } else editId = '';
 }
+const inSeries = !!editing?.series_id;
 
 const DONE: Record<string, string> = {
   added: 'Event added. It shows on the calendar and in subscribed calendars as they refresh.',
+  series: 'Repeating event added, one entry per date. It shows on the calendar and in subscribed calendars as they refresh.',
   saved: 'Event saved. The earlier version is kept.',
+  'saved-following': 'This event and the following ones are saved. The earlier versions are kept.',
   cancelled: 'Event cancelled. Subscribed calendars remove it as they refresh.',
+  'cancelled-following': 'This event and the following ones are cancelled. Subscribed calendars remove them as they refresh.',
   restored: 'Event restored.',
+  'restored-following': 'This event and the following ones are restored.',
 };
 const err = (k: keyof EventInput) => errors[k];
 ---
@@ -112,9 +143,45 @@ const err = (k: keyof EventInput) => errors[k];
         <input type="datetime-local" id="ends_at" name="ends_at" value={values.ends_at} aria-invalid={err('ends_at') ? 'true' : undefined} />
         {err('ends_at') && <p class="error">{err('ends_at')}</p>}
       </div>
+      {editId
+        ? inSeries && (
+          <fieldset>
+            <legend>Change which events?</legend>
+            <p class="hint">{repeatText(editing!)}</p>
+            <div class="choices">
+              <label><input type="radio" name="scope" value="one" checked={scope !== 'following'} /> This event</label>
+              <label><input type="radio" name="scope" value="following" checked={scope === 'following'} /> This and following events</label>
+            </div>
+          </fieldset>
+        )
+        : (
+          <>
+            <div class:list={['field', { 'has-error': err('repeats') }]}>
+              <label for="repeats">Repeats</label>
+              <select id="repeats" name="repeats">
+                <option value="none" selected={values.repeats === 'none'}>Does not repeat</option>
+                {Object.entries(REPEAT_LABEL).map(([v, l]) => <option value={v} selected={values.repeats === v}>{l}</option>)}
+              </select>
+              {err('repeats') && <p class="error">{err('repeats')}</p>}
+            </div>
+            <div class:list={['field', { 'has-error': err('repeat_until') }]}>
+              <label for="repeat_until">Until</label>
+              <span class="hint">The date of the last one, up to a year away. Only for a repeating event.</span>
+              <input type="date" id="repeat_until" name="repeat_until" value={values.repeat_until} aria-invalid={err('repeat_until') ? 'true' : undefined} />
+              {err('repeat_until') && <p class="error">{err('repeat_until')}</p>}
+            </div>
+          </>
+        )}
       <div class="field">
         <label for="location">Location</label>
+        <span class="hint">Leave blank for an online-only event.</span>
         <input type="text" id="location" name="location" maxlength="500" value={values.location} />
+      </div>
+      <div class:list={['field', { 'has-error': err('zoom_url') }]}>
+        <label for="zoom_url">Zoom link</label>
+        <span class="hint">Optional. Shown on the calendar as "Join on Zoom".</span>
+        <input type="url" id="zoom_url" name="zoom_url" maxlength="500" inputmode="url" placeholder="https://" value={values.zoom_url} aria-invalid={err('zoom_url') ? 'true' : undefined} />
+        {err('zoom_url') && <p class="error">{err('zoom_url')}</p>}
       </div>
       <fieldset class:list={[{ 'has-error': err('campus') }]}>
         <legend>Campus</legend>
@@ -151,7 +218,7 @@ const err = (k: keyof EventInput) => errors[k];
               <td>
                 {e.title}
                 {e.status === 'cancelled' && <> <span class="pill pill-declined">Cancelled</span></>}
-                <br /><span class="hint">{e.booking_id ? 'From a room booking' : 'Added by hand'}{e.booking_id && e.edited_by_hand ? ', edited by hand' : ''}</span>
+                <br /><span class="hint">{e.booking_id ? 'From a room booking' : 'Added by hand'}{e.booking_id && e.edited_by_hand ? ', edited by hand' : ''}{e.repeats ? `. ${repeatText(e)}` : ''}</span>
               </td>
               <td>{formatInstant(e.starts_at)}</td>
               <td>{campusLabel(e.campuses)}</td>
@@ -163,6 +230,14 @@ const err = (k: keyof EventInput) => errors[k];
                     <input type="hidden" name="id" value={e.id} />
                     <button class="button small secondary" type="submit" aria-label={`${e.status === 'cancelled' ? 'Restore' : 'Cancel'} ${e.title}`}>{e.status === 'cancelled' ? 'Restore' : 'Cancel'}</button>
                   </form>
+                  {e.series_id && (
+                    <form method="post">
+                      <input type="hidden" name="action" value={e.status === 'cancelled' ? 'restore' : 'cancel'} />
+                      <input type="hidden" name="id" value={e.id} />
+                      <input type="hidden" name="scope" value="following" />
+                      <button class="button small secondary" type="submit" aria-label={`${e.status === 'cancelled' ? 'Restore' : 'Cancel'} ${e.title} and the following ones`}>{e.status === 'cancelled' ? 'Restore' : 'Cancel'} this and following</button>
+                    </form>
+                  )}
                 </div>
               </td>
             </tr>

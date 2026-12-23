@@ -8,7 +8,7 @@ import Base from '../layouts/Base.astro';
 import { setClubPageCache } from '../lib/clubs';
 import {
   campusLabel, CATEGORY_LABEL, EVENT_COLUMNS, filterEvents, monthGrid, monthRange, parseFilter, parseMonth, shiftMonth,
-  subscribeLinks, torontoDate, torontoTime, type CalEvent,
+  repeatText, subscribeLinks, torontoDate, torontoTime, type CalEvent,
 } from '../lib/calendar';
 import { createServerClient } from '../lib/supabase';
 
@@ -79,7 +79,9 @@ const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
           <li>
             <strong>{e.title}</strong><br />
             <span>{dayName(torontoDate(e.starts_at))}, {torontoTime(e.starts_at)} to {torontoTime(e.ends_at)}</span>
-            {e.location && <> · <span>{e.location}</span></>}<br />
+            {e.location && <> · <span>{e.location}</span></>}
+            {e.zoom_url && <> · <a href={e.zoom_url} rel="noopener noreferrer" target="_blank">Join on Zoom<span class="visually-hidden"> (opens in a new tab)</span></a></>}<br />
+            {e.repeats && <><span class="muted">{repeatText(e)}</span><br /></>}
             <span class="badges">
               <span class="badge badge-category">{campusLabel(e.campuses)}</span>
               {e.categories.map((c) => <span class="badge badge-category">{CATEGORY_LABEL[c] ?? c}</span>)}
