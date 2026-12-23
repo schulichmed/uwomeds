@@ -16,11 +16,11 @@ export interface CouncilMailbox {
 
 export const COUNCIL_MAILBOXES: CouncilMailbox[] = [
   { position: 'President', email: 'hippo.president@uwo.ca', slug: 'president', roles: ['page_editor', 'elections_manager'] },
-  { position: 'VP Academic', email: 'hippo.academic@uwo.ca', slug: 'vp-academic', roles: ['research_editor'] },
+  { position: 'VP Academic', email: 'hippo.academic@uwo.ca', slug: 'vp-academic', roles: ['research_editor', 'page_editor'] },
   { position: 'VP External', email: 'hippo.external@uwo.ca', slug: 'vp-external', roles: [] },
-  { position: 'VP Internal', email: 'hippo.internal@uwo.ca', slug: 'vp-internal', roles: ['calendar_editor'] },
+  { position: 'VP Internal', email: 'hippo.internal@uwo.ca', slug: 'vp-internal', roles: ['calendar_editor', 'page_editor'] },
   { position: 'VP Finance', email: 'hippo.finance@uwo.ca', slug: 'vp-finance', roles: ['finance_admin'] },
-  { position: 'VP Communications', email: 'hippo.comms@uwo.ca', slug: 'vp-communications', roles: ['page_editor'] },
+  { position: 'VP Communications', email: 'hippo.comms@uwo.ca', slug: 'vp-communications', roles: ['page_editor', 'calendar_editor'] },
   { position: 'VP Events', email: 'hippo.events@uwo.ca', slug: 'vp-events', roles: ['calendar_editor'] },
   { position: 'VP Windsor', email: 'hippo.windsor@uwo.ca', slug: 'vp-windsor', roles: ['calendar_editor'] },
   { position: 'IT Director', email: 'hippo.it@uwo.ca', slug: 'it-director', roles: ['site_admin'] },
