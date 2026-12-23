@@ -4,7 +4,9 @@
 // the features change. Council members and club execs have /guide/ after sign-in.
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
+import TourButtons from '../components/TourButtons.astro';
 import { IT_CONTACT } from '../data/people';
+// The "Show me" buttons start a guided cursor tour on the real page (src/scripts/guide-tour.ts).
 
 const contents = [
   { id: 'sign-in', label: 'Signing in' },
@@ -43,7 +45,8 @@ const contents = [
     <h2 id="clubs-h">Clubs</h2>
     <p><strong>To find a club:</strong> open the <a href="/clubs/">Club directory</a>. Search by name, or filter by campus and category.</p>
     <p><strong>To join one:</strong> open the club's page. It lists the exec team and the club's socials. Message the execs or follow the club there.</p>
-    <p><strong>A club exec?</strong> Sign in and open <a href="/clubs/mine/">My clubs</a> for your club's dashboard and task board. The <a href="/guide/">council and club guide</a> explains them.</p>
+    <p><strong>A club exec?</strong> Sign in and open <a href="/clubs/mine/">My clubs</a> for your club's dashboard and task board. The <a href="/guide/">council and club guide</a> shows you around them.</p>
+    <TourButtons ids={['find-club']} />
   </section>
 
   <section class="help-section" id="calendar" aria-labelledby="calendar-h">
@@ -69,13 +72,8 @@ const contents = [
   <section class="help-section" id="booking" aria-labelledby="booking-h">
     <h2 id="booking-h">Booking a room</h2>
     <p>Rooms for student events on campus are booked through <a href="/room-booking/">Event and room booking</a>. Western's Facilities Assistance approves or declines each request.</p>
-    <p><strong>To book a room:</strong></p>
-    <ol>
-      <li>Sign in and open <a href="/room-booking/">Event and room booking</a>. Read the notes at the top.</li>
-      <li>Check the <a href="/calendar/">Events calendar</a> to avoid clashes.</li>
-      <li>Fill in the Booking request form at the bottom: London, Windsor or both, the time, and the rooms you want.</li>
-      <li>Press Send booking request. You're emailed when it's confirmed or declined.</li>
-    </ol>
+    <p><strong>To book a room:</strong> check the <a href="/calendar/">Events calendar</a> for clashes, then sign in and fill in the form on <a href="/room-booking/">Event and room booking</a>. You're emailed when it's confirmed or declined.</p>
+    <TourButtons ids={['book-room']} />
     <p><strong>To move or cancel a booking:</strong> send the same form with the request type set to Reschedule or Cancellation. Your requests are listed under My bookings on that page.</p>
   </section>
 
@@ -115,6 +113,7 @@ const contents = [
   <section class="help-section" id="contact" aria-labelledby="contact-h">
     <h2 id="contact-h">Contacting the council</h2>
     <p>Use the <a href="/contact/">Contact</a> form. It goes to the council by email and isn't stored on the site. To reach one position, use its email from <a href="/council/">Council members</a>.</p>
+    <TourButtons ids={['contact']} />
   </section>
 
   <section class="help-section" id="new-club" aria-labelledby="new-club-h">
