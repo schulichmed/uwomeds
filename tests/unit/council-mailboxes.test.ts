@@ -29,10 +29,11 @@ describe('council mailboxes', () => {
 
   it('gives each position the roles it needs', () => {
     expect(rolesOf('hippo.president@uwo.ca')).toEqual(['page_editor', 'elections_manager']);
-    expect(rolesOf('hippo.academic@uwo.ca')).toEqual(['research_editor']);
+    expect(rolesOf('hippo.academic@uwo.ca')).toEqual(['research_editor', 'page_editor']);
+    expect(rolesOf('hippo.internal@uwo.ca')).toEqual(['calendar_editor', 'page_editor']);
     expect(rolesOf('hippo.finance@uwo.ca')).toEqual(['finance_admin']);
     expect(rolesOf('hippo.clubs@uwo.ca')).toEqual(['community_admin', 'calendar_editor']);
-    expect(rolesOf('hippo.comms@uwo.ca')).toEqual(['page_editor']);
+    expect(rolesOf('hippo.comms@uwo.ca')).toEqual(['page_editor', 'calendar_editor']);
     expect(rolesOf('hippo.events@uwo.ca')).toEqual(['calendar_editor']);
     expect(rolesOf('hippo.it@uwo.ca')).toEqual(['site_admin']);
   });
