@@ -56,7 +56,7 @@ test('medfriend policy', async ({ page }) => {
 
   const h = (await page.request.get('/medfriend/')).headers();
   expect(h['x-frame-options']).toBe('SAMEORIGIN');
-  expect(h['content-security-policy']).toContain("script-src 'self' 'unsafe-inline'");
+  expect(h['content-security-policy']).toContain("script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com");
   expect(h['content-security-policy']).not.toContain("frame-ancestors 'none'");
 
   await expect(page.getByRole('navigation', { name: 'uwomeds.com' })).toBeVisible();
