@@ -24,7 +24,7 @@ select pg_temp.mk('pgtap.series.editor@meds.uwo.ca', 'calendar_editor');
 -- A weekly series across the March 2027 clock change: 6 p.m. Toronto each Tuesday.
 select pg_temp.act_as('pgtap.series.editor@meds.uwo.ca');
 insert into public.events (title, starts_at, ends_at, campuses, series_id, repeats, repeat_until, meeting_url)
-select 'Fake weekly meeting', (d + time '18:00') at time zone 'America/Toronto', (d + time '19:00') at time zone 'America/Toronto',
+select 'Fake weekly meeting', (d::date + time '18:00') at time zone 'America/Toronto', (d::date + time '19:00') at time zone 'America/Toronto',
   '{london}', '00000000-0000-4000-8000-0000000000aa', 'weekly', '2027-03-23', 'https://zoom.us/j/123'
 from generate_series(date '2027-03-02', date '2027-03-23', interval '7 days') d;
 
