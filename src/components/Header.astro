@@ -2,9 +2,10 @@
 import { QUICK_LINKS } from '../data/links';
 import { href } from '../lib/paths';
 import { SECTIONS, sectionFor } from './sections';
+import { icon, type IconName } from './icons';
 
-interface MenuItem { label: string; url: string }
-interface MenuGroup { label: string; url?: string; items?: MenuItem[] }
+interface MenuItem { label: string; url: string; icon?: IconName }
+interface MenuGroup { label: string; url?: string; icon?: IconName; items?: MenuItem[] }
 
 /** Site paths go under the base; outbound links (the Links menu) stay as they are. */
 const link = (url: string) => (/^https?:/.test(url) ? url : href(url));
@@ -17,8 +18,9 @@ const sectionOf = (label: string) => SECTIONS.find((s) => s.label === label)?.id
 const menu: MenuGroup[] = [
   {
     label: 'Council',
+    icon: 'landmark',
     items: [
-      { label: 'Members', url: '/council/' },
+      { label: 'Members', url: '/council/', icon: 'landmark' },
       { label: 'Documents', url: '/documents/' },
       { label: 'Meetings and Updates', url: '/meetings-and-updates/' },
       { label: 'Sponsors', url: '/sponsors/' },
@@ -27,29 +29,32 @@ const menu: MenuGroup[] = [
   },
   {
     label: 'Resources',
+    icon: 'folder',
     items: [
       { label: 'Academic & Research Opportunities', url: '/academic/' },
       { label: 'Extracurricular', url: '/extracurricular/' },
       { label: 'Educational', url: '/educational/' },
-      { label: 'Wellness', url: '/wellness/' },
+      { label: 'Wellness', url: '/wellness/', icon: 'heartPulse' },
       { label: 'Health and Dental Plan', url: '/health-and-dental-plan/' },
       { label: 'Research From Home', url: '/research-from-home/' },
     ],
   },
   {
     label: 'Involvement',
+    icon: 'users',
     items: [
-      { label: 'Club Directory', url: '/clubs/' },
-      { label: 'Calendar', url: '/calendar/' },
-      { label: 'Event & Room Booking', url: '/room-booking/' },
+      { label: 'Club Directory', url: '/clubs/', icon: 'users' },
+      { label: 'Calendar', url: '/calendar/', icon: 'calendar' },
+      { label: 'Event & Room Booking', url: '/room-booking/', icon: 'door' },
     ],
   },
-  { label: 'MedFriend', url: '/medfriend/' },
+  { label: 'MedFriend', url: '/medfriend/', icon: 'book' },
   {
     label: 'Links',
+    icon: 'link',
     items: QUICK_LINKS.map((l) => ({ label: `${l.label} \u2197`, url: l.url })),
   },
-  { label: 'Contact', url: '/contact/' },
+  { label: 'Contact', url: '/contact/', icon: 'mail' },
 ];
 ---
 <header class="site-header">
@@ -64,14 +69,14 @@ const menu: MenuGroup[] = [
           group.items ? (
             <li class="has-sub" data-section={sectionOf(group.label)} data-current={sectionOf(group.label) && sectionOf(group.label) === current ? '' : undefined}>
               <details>
-                <summary>{sectionOf(group.label) && <span class="swatch" aria-hidden="true"></span>}{group.label}</summary>
+                <summary>{group.icon && <span class="nav-icon" set:html={icon(group.icon, 18)} />}{group.label}</summary>
                 <ul class="submenu">
-                  {group.items.map((item) => <li><a href={link(item.url)}>{item.label}</a></li>)}
+                  {group.items.map((item) => <li><a href={link(item.url)}>{item.icon && <span class="nav-icon" set:html={icon(item.icon, 16)} />}{item.label}</a></li>)}
                 </ul>
               </details>
             </li>
           ) : (
-            <li data-section={sectionOf(group.label)} data-current={sectionOf(group.label) && sectionOf(group.label) === current ? '' : undefined}><a class="top-link" href={href(group.url ?? '/')} aria-current={sectionOf(group.label) && sectionOf(group.label) === current ? 'page' : undefined}>{sectionOf(group.label) && <span class="swatch" aria-hidden="true"></span>}{group.label}</a></li>
+            <li data-section={sectionOf(group.label)} data-current={sectionOf(group.label) && sectionOf(group.label) === current ? '' : undefined}><a class="top-link" href={href(group.url ?? '/')} aria-current={sectionOf(group.label) && sectionOf(group.label) === current ? 'page' : undefined}>{group.icon && <span class="nav-icon" set:html={icon(group.icon, 18)} />}{group.label}</a></li>
           ),
         )}
       </ul>
