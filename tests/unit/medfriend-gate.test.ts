@@ -43,4 +43,14 @@ describe('gateDecision', () => {
     expect(at('/medfriend/../admin/', student)).toBe('not_found');
     expect(at('/medfriend/fom%2f..%2fx', student)).toBe('not_found');
   });
+
+  it('serves the Western-only sets to Western accounts only', () => {
+    expect(at('/medfriend/gated/ecg.json', student)).toBe('asset');
+    expect(at('/medfriend/gated/b1.json', { ...student, user: { email: 'Student2@UWO.ca' } })).toBe('asset');
+    expect(at('/medfriend/gated/ecg.json', { ...student, user: { email: 'guest@example.com' } })).toBe('not_found');
+    expect(at('/medfriend/GATED/ecg.json', { ...student, user: { email: 'guest@example.com' } })).toBe('not_found');
+    expect(at('/medfriend/gated/ecg.json', out)).toBe('login');
+    expect(at('/medfriend/gated/ecg.json', { ...student, role: null })).toBe('login');
+    expect(at('/medfriend/gatedx.json', { ...student, user: { email: 'guest@example.com' } })).toBe('asset');
+  });
 });
