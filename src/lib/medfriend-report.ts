@@ -1,6 +1,6 @@
 /**
  * MedFriend reader reports (plan Task 28), ported from MedFriend's report Worker
- * (schulichmed/preclerkship, tools/report-worker/worker.js). The issue's fenced block is what
+ * (schulichmed/medfriend, tools/report-worker/worker.js). The issue's fenced block is what
  * that repo's report-to-pr.yml parses, so its shape must match the Worker's exactly.
  * COURSES and REASONS are repeated in MedFriend's portal.js and tools/report_to_pr.py.
  * Nothing about the reader (name, email, account) ever goes into the issue.
@@ -111,7 +111,7 @@ export async function createIssue(
   doFetch: typeof fetch = fetch,
 ): Promise<{ url: string; mock?: { title: string; body: string } } | null> {
   if (env.GITHUB_MODE === 'mock') return { url: 'https://github.com/example/medfriend/issues/0', mock: issue };
-  const repo = env.MEDFRIEND_REPO || 'schulichmed/preclerkship';
+  const repo = env.MEDFRIEND_REPO || 'schulichmed/medfriend';
   if (!env.MEDFRIEND_ISSUES_TOKEN || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
   const res = await doFetch(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
