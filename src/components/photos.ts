@@ -20,7 +20,8 @@ export const PHOTOS = {
   hallway: P({ file: '/photos/hallway.webp', width: 880, height: 300, alt: 'Three Schulich students walking down a bright hallway on the Windsor campus', source: 'https://www.schulich.uwo.ca/gastroenterology/images/2024_WindsorCampus_BrandedLifestyle25-1.png', position: '45% 50%' }),
 } as const;
 
-/** One print per section page head, chosen by site path (without the base). Pages not listed get none. */
+/** One print per section page head, chosen by site path (without the base), then by section
+ *  (BY_PREFIX). Pages not listed get none. */
 const BY_PATH: Record<string, Photo> = {
   '/council/': PHOTOS.whiteCoats,
   '/documents/': PHOTOS.medicalSciences,
@@ -36,11 +37,20 @@ const BY_PATH: Record<string, Photo> = {
   '/wellness/': PHOTOS.cyclist,
   '/links/': PHOTOS.hallway,
   '/contact/': PHOTOS.autumnWalk,
+  '/help/': PHOTOS.picnicTable,
+  '/report-a-problem/': PHOTOS.studyLounge,
 };
+
+/** Whole sections that share one print: every elections page, and each council position page. */
+const BY_PREFIX: [string, Photo][] = [
+  ['/elections/', PHOTOS.benchGroup],
+  ['/council/', PHOTOS.whiteCoats],
+];
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 export function photoFor(pathname: string): Photo | undefined {
   const path = pathname.startsWith(BASE) ? pathname.slice(BASE.length) || '/' : pathname;
-  return BY_PATH[path.endsWith('/') ? path : `${path}/`];
+  const key = path.endsWith('/') ? path : `${path}/`;
+  return BY_PATH[key] ?? BY_PREFIX.find(([prefix]) => key.startsWith(prefix))?.[1];
 }
