@@ -10,13 +10,14 @@ import PageHead from '../components/PageHead.astro';
 import { can } from '../lib/auth';
 import Base from '../layouts/Base.astro';
 import { listCollection, mediaUrl } from '../lib/content';
-import { loadCouncilMailboxes } from '../lib/council-mailboxes';
+import { loadCouncilMailboxes, seniorFirst } from '../lib/council-mailboxes';
 import { positionFor } from '../lib/council-positions';
 import { href } from '../lib/paths';
 import { createServerClient } from '../lib/supabase';
 
 const supabase = createServerClient(Astro);
-const [members, mailboxes] = await Promise.all([listCollection(supabase, 'council'), loadCouncilMailboxes(supabase)]);
+const [listed, mailboxes] = await Promise.all([listCollection(supabase, 'council'), loadCouncilMailboxes(supabase)]);
+const members = seniorFirst(listed, (m) => m.data.role);
 const supabaseUrl = Astro.locals.runtime?.env?.SUPABASE_URL;
 // Mailboxes no listed member covers (e.g. OWeek), shown below the list; the rest sit on each card.
 const claimed = new Set(members.map((m) => positionFor(m.data.role, mailboxes)?.email).filter(Boolean));
