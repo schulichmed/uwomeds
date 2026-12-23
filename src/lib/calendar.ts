@@ -23,11 +23,11 @@ export interface CalEvent {
   series_id?: string | null;
   repeats?: Repeats | null;
   repeat_until?: string | null;
-  zoom_url?: string;
+  meeting_url?: string;
 }
 
 export const EVENT_COLUMNS =
-  'id, title, description, starts_at, ends_at, location, campuses, categories, status, sequence, updated_at, booking_id, edited_by_hand, series_id, repeats, repeat_until, zoom_url';
+  'id, title, description, starts_at, ends_at, location, campuses, categories, status, sequence, updated_at, booking_id, edited_by_hand, series_id, repeats, repeat_until, meeting_url';
 
 export type Repeats = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 
@@ -242,12 +242,12 @@ export function toIcs(events: CalEvent[], opts: { name: string; url?: string }):
       `DTEND;TZID=America/Toronto:${localStamp(e.ends_at)}`,
       `SUMMARY:${icsText(e.title)}`,
     );
-    const zoom = e.zoom_url ? `Join on Zoom: ${e.zoom_url}` : '';
-    const description = [e.description, zoom].filter(Boolean).join('\n\n');
+    const meeting = e.meeting_url ? `Join the meeting: ${e.meeting_url}` : '';
+    const description = [e.description, meeting].filter(Boolean).join('\n\n');
     if (description) lines.push(`DESCRIPTION:${icsText(description)}`);
-    const location = e.location || (e.zoom_url ? 'Online (Zoom)' : '');
+    const location = e.location || (e.meeting_url ? 'Online' : '');
     if (location) lines.push(`LOCATION:${icsText(location)}`);
-    if (e.zoom_url) lines.push(`CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Zoom:${e.zoom_url}`);
+    if (e.meeting_url) lines.push(`CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Join the meeting:${e.meeting_url}`);
     lines.push(`CATEGORIES:${[campusLabel(e.campuses), ...e.categories.map((c) => CATEGORY_LABEL[c] ?? c)].map(icsText).join(',')}`);
     if (opts.url) lines.push(`URL:${opts.url}`);
     lines.push(`STATUS:${e.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT');
@@ -280,7 +280,7 @@ export function subscribeLinks(origin: string, f: Filter): { https: string; webc
 // ---------- Event form (calendar editor) ----------
 
 export interface EventInput {
-  title: string; description: string; starts_at: string; ends_at: string; location: string; zoom_url: string; campus: string; category: string;
+  title: string; description: string; starts_at: string; ends_at: string; location: string; meeting_url: string; campus: string; category: string;
   repeats: string; repeat_until: string;
 }
 export type EventErrors = Partial<Record<keyof EventInput, string>>;
@@ -289,7 +289,7 @@ export type EventErrors = Partial<Record<keyof EventInput, string>>;
 export const SERIES_MAX_DAYS = 366;
 export const SERIES_MAX = 400;
 
-/** An https link (a Zoom meeting), or null. */
+/** An https link (a meeting on Zoom, Teams, Google Meet or another service), or null. */
 export function httpsUrl(raw: string): string | null {
   if (!raw || raw.length > 500 || /\s/.test(raw)) return null;
   try {
@@ -329,7 +329,7 @@ export function parseEventForm(f: FormData, opts: { series?: boolean } = {}): { 
   const s = (k: string) => String(f.get(k) ?? '').trim();
   const input: EventInput = {
     title: s('title').slice(0, 200), description: s('description').slice(0, 5000), starts_at: s('starts_at'), ends_at: s('ends_at'),
-    location: s('location').slice(0, 500), zoom_url: s('zoom_url'), campus: s('campus'), category: s('category'),
+    location: s('location').slice(0, 500), meeting_url: s('meeting_url'), campus: s('campus'), category: s('category'),
     repeats: s('repeats') || 'none', repeat_until: s('repeat_until'),
   };
   const errors: EventErrors = {};
@@ -339,8 +339,8 @@ export function parseEventForm(f: FormData, opts: { series?: boolean } = {}): { 
   if (!starts) errors.starts_at = 'Enter the start date and time';
   if (!ends) errors.ends_at = 'Enter the end date and time';
   else if (starts && ends <= starts) errors.ends_at = 'End time must be after start time';
-  const zoom = input.zoom_url ? httpsUrl(input.zoom_url) : '';
-  if (zoom === null) errors.zoom_url = 'Enter a link that starts with https://';
+  const meeting = input.meeting_url ? httpsUrl(input.meeting_url) : '';
+  if (meeting === null) errors.meeting_url = 'Enter a link that starts with https://';
   if (!['london', 'windsor', 'both'].includes(input.campus)) errors.campus = 'Choose a campus';
   if (!(input.category in CATEGORY_LABEL)) errors.category = 'Choose a category';
   const repeats = opts.series && isRepeats(input.repeats) ? input.repeats : null;
@@ -353,7 +353,7 @@ export function parseEventForm(f: FormData, opts: { series?: boolean } = {}): { 
   }
   if (Object.keys(errors).length) return { input, errors, row: null, rows: [] };
   const row: Record<string, unknown> = {
-    title: input.title, description: input.description, starts_at: starts, ends_at: ends, location: input.location, zoom_url: zoom ?? '',
+    title: input.title, description: input.description, starts_at: starts, ends_at: ends, location: input.location, meeting_url: meeting ?? '',
     campuses: input.campus === 'both' ? ['london', 'windsor'] : [input.campus], categories: [input.category],
   };
   if (!repeats) return { input, errors, row, rows: [row] };

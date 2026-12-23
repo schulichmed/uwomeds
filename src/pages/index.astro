@@ -120,7 +120,7 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
       : (
         <ul class="agenda">
           {upcoming.map((e) => (
-            <li><strong>{e.title}</strong><br />{dayName(e.starts_at)}, {torontoTime(e.starts_at)}{e.location && <> · {e.location}</>} · {campusLabel(e.campuses)}{e.zoom_url && <> · <a href={e.zoom_url} rel="noopener noreferrer" target="_blank">Join on Zoom<span class="visually-hidden"> (opens in a new tab)</span></a></>}</li>
+            <li><strong>{e.title}</strong><br />{dayName(e.starts_at)}, {torontoTime(e.starts_at)}{e.location && <> · {e.location}</>} · {campusLabel(e.campuses)}{e.meeting_url && <> · <a href={e.meeting_url} rel="noopener noreferrer" target="_blank">Join the meeting<span class="visually-hidden"> (opens in a new tab)</span></a></>}</li>
           ))}
         </ul>
       )}

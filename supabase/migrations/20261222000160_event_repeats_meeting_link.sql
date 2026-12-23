@@ -1,16 +1,16 @@
--- Repeating events and a Zoom link (Noor, 2026-12-22).
+-- Repeating events and a meeting link: Zoom, Teams, Google Meet or any other service (Noor, 2026-12-22).
 --   - A repeating event is one row per occurrence, linked by series_id, so the calendar, the
 --     home page and the .ics feed read it like any other event. `repeats` and `repeat_until`
 --     describe the series for people; the rows are what counts.
---   - zoom_url: an optional https link, shown as "Join on Zoom". Location may stay blank.
+--   - meeting_url: an optional https link, shown as "Join the meeting". Location may stay blank.
 --   - The calendar editor can change or cancel "this and following" occurrences of a series.
 
 alter table public.events
   add column series_id uuid,
   add column repeats text check (repeats in ('daily', 'weekly', 'biweekly', 'monthly')),
   add column repeat_until date,
-  add column zoom_url text not null default ''
-    check (length(zoom_url) <= 500 and (zoom_url = '' or zoom_url ~ '^https://[^[:space:]]+$')),
+  add column meeting_url text not null default ''
+    check (length(meeting_url) <= 500 and (meeting_url = '' or meeting_url ~ '^https://[^[:space:]]+$')),
   add constraint events_series check ((series_id is null) = (repeats is null));
 
 create index events_series on public.events (series_id, starts_at) where series_id is not null;
@@ -35,7 +35,7 @@ $$;
 -- a clock change) and every occurrence gets the new length.
 create function public.event_series_edit(
   p_event uuid, p_title text, p_description text, p_starts timestamptz, p_ends timestamptz,
-  p_location text, p_zoom_url text, p_campuses public.campus[], p_categories text[]
+  p_location text, p_meeting_url text, p_campuses public.campus[], p_categories text[]
 ) returns int
 language plpgsql security invoker set search_path = ''
 as $$
@@ -51,7 +51,7 @@ begin
   shift := (p_starts at time zone 'America/Toronto') - (e.starts_at at time zone 'America/Toronto');
   len := (p_ends at time zone 'America/Toronto') - (p_starts at time zone 'America/Toronto');
   update public.events x set
-    title = p_title, description = p_description, location = p_location, zoom_url = p_zoom_url,
+    title = p_title, description = p_description, location = p_location, meeting_url = p_meeting_url,
     campuses = p_campuses, categories = p_categories,
     starts_at = ((x.starts_at at time zone 'America/Toronto') + shift) at time zone 'America/Toronto',
     ends_at = ((x.starts_at at time zone 'America/Toronto') + shift + len) at time zone 'America/Toronto'

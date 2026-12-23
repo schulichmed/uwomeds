@@ -1,4 +1,4 @@
--- Repeating events and the Zoom link. Own "pgtap." users, fake events only.
+-- Repeating events and the meeting link. Own "pgtap." users, fake events only.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(11);
@@ -23,13 +23,13 @@ select pg_temp.mk('pgtap.series.editor@meds.uwo.ca', 'calendar_editor');
 
 -- A weekly series across the March 2027 clock change: 6 p.m. Toronto each Tuesday.
 select pg_temp.act_as('pgtap.series.editor@meds.uwo.ca');
-insert into public.events (title, starts_at, ends_at, campuses, series_id, repeats, repeat_until, zoom_url)
+insert into public.events (title, starts_at, ends_at, campuses, series_id, repeats, repeat_until, meeting_url)
 select 'Fake weekly meeting', (d + time '18:00') at time zone 'America/Toronto', (d + time '19:00') at time zone 'America/Toronto',
   '{london}', '00000000-0000-4000-8000-0000000000aa', 'weekly', '2027-03-23', 'https://zoom.us/j/123'
 from generate_series(date '2027-03-02', date '2027-03-23', interval '7 days') d;
 
-select throws_ok($$insert into public.events (title, starts_at, ends_at, campuses, zoom_url) values ('x', now(), now() + interval '1 hour', '{london}', 'http://zoom.us/j/1')$$,
-  '23514', null, 'a Zoom link must be https');
+select throws_ok($$insert into public.events (title, starts_at, ends_at, campuses, meeting_url) values ('x', now(), now() + interval '1 hour', '{london}', 'http://zoom.us/j/1')$$,
+  '23514', null, 'a meeting link must be https');
 select throws_ok($$insert into public.events (title, starts_at, ends_at, campuses, series_id) values ('x', now(), now() + interval '1 hour', '{london}', gen_random_uuid())$$,
   '23514', null, 'a series needs its repeat choice');
 
@@ -42,8 +42,8 @@ select is((select array_agg(to_char(starts_at at time zone 'America/Toronto', 'M
   where series_id = '00000000-0000-4000-8000-0000000000aa')::text,
   '{"03-02 18:00","03-09 18:00","03-16 19:00","03-23 19:00"}', 'earlier ones keep their time; the rest move by Toronto wall time');
 select is((select count(*)::int from public.events where series_id = '00000000-0000-4000-8000-0000000000aa'
-  and title = 'Fake weekly meeting (later)' and ends_at - starts_at = interval '90 minutes' and zoom_url = 'https://zoom.us/j/456'), 2,
-  'the following ones get the new title, length and Zoom link');
+  and title = 'Fake weekly meeting (later)' and ends_at - starts_at = interval '90 minutes' and meeting_url = 'https://zoom.us/j/456'), 2,
+  'the following ones get the new title, length and Meeting link');
 
 -- Cancel this and following: the series ends earlier.
 select is(public.event_series_status(

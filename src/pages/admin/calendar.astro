@@ -26,7 +26,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 let editId = Astro.url.searchParams.get('edit') ?? '';
 if (!UUID.test(editId)) editId = '';
 let values: EventInput = {
-  title: '', description: '', starts_at: '', ends_at: '', location: '', zoom_url: '', campus: 'london', category: 'council', repeats: 'none', repeat_until: '',
+  title: '', description: '', starts_at: '', ends_at: '', location: '', meeting_url: '', campus: 'london', category: 'council', repeats: 'none', repeat_until: '',
 };
 let editing: CalEvent | undefined;
 let scope = 'one';
@@ -55,7 +55,7 @@ if (Astro.request.method === 'POST') {
         : scope === 'following' && editing?.series_id
           ? await supabase.rpc('event_series_edit', {
             p_event: editId, p_title: r.title, p_description: r.description, p_starts: r.starts_at, p_ends: r.ends_at,
-            p_location: r.location, p_zoom_url: r.zoom_url, p_campuses: r.campuses, p_categories: r.categories,
+            p_location: r.location, p_meeting_url: r.meeting_url, p_campuses: r.campuses, p_categories: r.categories,
           })
           : await supabase.from('events').update(r).eq('id', editId);
       if (error) {
@@ -94,7 +94,7 @@ if (editId && Astro.request.method !== 'POST') {
     editing = e;
     values = {
       title: e.title, description: e.description, starts_at: torontoLocal(e.starts_at), ends_at: torontoLocal(e.ends_at), location: e.location,
-      zoom_url: e.zoom_url ?? '', campus: e.campuses.length > 1 ? 'both' : e.campuses[0], category: e.categories[0] ?? 'council',
+      meeting_url: e.meeting_url ?? '', campus: e.campuses.length > 1 ? 'both' : e.campuses[0], category: e.categories[0] ?? 'council',
       repeats: e.repeats ?? 'none', repeat_until: e.repeat_until ?? '',
     };
   } else editId = '';
@@ -177,11 +177,11 @@ const err = (k: keyof EventInput) => errors[k];
         <span class="hint">Leave blank for an online-only event.</span>
         <input type="text" id="location" name="location" maxlength="500" value={values.location} />
       </div>
-      <div class:list={['field', { 'has-error': err('zoom_url') }]}>
-        <label for="zoom_url">Zoom link</label>
-        <span class="hint">Optional. Shown on the calendar as "Join on Zoom".</span>
-        <input type="url" id="zoom_url" name="zoom_url" maxlength="500" inputmode="url" placeholder="https://" value={values.zoom_url} aria-invalid={err('zoom_url') ? 'true' : undefined} />
-        {err('zoom_url') && <p class="error">{err('zoom_url')}</p>}
+      <div class:list={['field', { 'has-error': err('meeting_url') }]}>
+        <label for="meeting_url">Meeting link</label>
+        <span class="hint">Optional. Zoom, Teams, Google Meet or any other service. Shown on the calendar as "Join the meeting".</span>
+        <input type="url" id="meeting_url" name="meeting_url" maxlength="500" inputmode="url" placeholder="https://" value={values.meeting_url} aria-invalid={err('meeting_url') ? 'true' : undefined} />
+        {err('meeting_url') && <p class="error">{err('meeting_url')}</p>}
       </div>
       <fieldset class:list={[{ 'has-error': err('campus') }]}>
         <legend>Campus</legend>
