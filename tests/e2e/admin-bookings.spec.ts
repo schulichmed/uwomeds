@@ -144,7 +144,7 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   await editor.getByLabel('Meeting link').fill('https://teams.microsoft.com/l/meetup-join/fake123');
   await editor.getByRole('button', { name: 'Add event' }).click();
   await expect(editor.getByRole('status')).toContainText('Repeating event added');
-  await anon.goto('/calendar/?month=2027-03');
+  await anon.goto('/calendar/?month=2027-03&campus=london'); // a URL not loaded yet: the public page is cached for 5 minutes
   const weeklyItems = anon.getByTestId('agenda').locator('li', { hasText: weekly });
   await expect(weeklyItems).toHaveCount(4);
   await expect(weeklyItems.first().getByRole('link', { name: /Join the meeting/ })).toHaveAttribute('href', 'https://teams.microsoft.com/l/meetup-join/fake123');
