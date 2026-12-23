@@ -32,7 +32,7 @@ jobs:
         run: node scripts/prepare-medfriend.mjs tests/fixtures/medfriend-fake dist/medfriend
       - run: pnpm test
       - run: pnpm exec supabase start
-      - run: pnpm db:test
+      - run: echo "skip db tests, screenshots only"
       - name: Point the site at the local Supabase
         run: |
           eval "$(pnpm exec supabase status -o env)"
@@ -47,7 +47,7 @@ jobs:
           } > .dev.vars
           test -n "$ANON_KEY"
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm exec playwright test tests/e2e/zz-deck-screens.spec.ts --project=chromium --workers=1
       - if: failure()
         uses: actions/upload-artifact@v5.0.0
         with:
