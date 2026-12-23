@@ -9,6 +9,7 @@ import { CLUB_CATEGORIES, type ClubCategory } from '../../data/club-categories';
 import { requireRole } from '../../lib/auth';
 import { isSheetLayout, parseRoster, parseSheet, rosterDiff, slugify, type RosterClub, type RosterError, type RosterRow, type SheetClub } from '../../lib/roster';
 import { createServerClient } from '../../lib/supabase';
+import { academicYear, appliedClubNames } from '../../lib/club-forms';
 import type { Campus } from '../../lib/types';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -45,6 +46,7 @@ let problem = '';
 let preview: {
   csv: string; rows: RosterRow[]; added: number; removed: number; unchanged: number; fileName: string;
   sheet: { clubs: number; execs: number; updated: number; noEditor: string[] } | null;
+  overwrites: string[];
 } | null = null;
 
 if (Astro.request.method === 'POST') {
@@ -69,6 +71,9 @@ if (Astro.request.method === 'POST') {
       if (!problem) {
         const [clubs, current, allowed] = await Promise.all([loadClubs(), loadRoster(), loadAllowed()]);
         const listed = clubs.filter((c) => !c.archived);
+        // Clubs whose incoming execs came from an applied transition report this year: the upload replaces them.
+        const { data: appliedRows } = await supabase.from('club_transition_reports').select('club_id').eq('academic_year', academicYear()).not('applied_at', 'is', null);
+        const overwrites = appliedClubNames((appliedRows ?? []) as { club_id: string }[], new Map(clubs.map((c) => [c.id, c.name])));
         if (isSheetLayout(csv)) {
           // The council's sheet: one row per club; the primary contact edits, all execs are listed.
           const parsed = parseSheet(csv, listed, CLUB_CATEGORIES, allowed);
@@ -96,6 +101,7 @@ if (Astro.request.method === 'POST') {
               updated: parsed.clubs.filter((c) => c.campuses || c.categories).length,
               noEditor: parsed.noEditor,
             },
+            overwrites,
           };
         } else {
           const parsed = parseRoster(csv, listed, allowed);
@@ -111,7 +117,7 @@ if (Astro.request.method === 'POST') {
               return Astro.redirect(`/admin/clubs/?done=applied&n=${parsed.rows.length}`, 303);
             }
           }
-          preview = { csv, rows: parsed.rows, fileName, sheet: null, ...rosterDiff(current, parsed.rows) };
+          preview = { csv, rows: parsed.rows, fileName, sheet: null, overwrites, ...rosterDiff(current, parsed.rows) };
         }
       }
     } else if (action === 'clear') {
@@ -177,7 +183,8 @@ const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
   {problem && <p class="error-summary" role="alert">{problem}</p>}
 
   <section aria-labelledby="upload-h">
-    <h2 id="upload-h">Upload exec spreadsheet</h2>
+    <h2 id="upload-h">Upload an exec spreadsheet (only if you're not using transition reports)</h2>
+    <p class="notice">Most years you don't need this. Each club names its incoming execs and webpage manager in its transition report, and you apply them on <a href="/admin/club-forms/#trans-h">Club forms</a>. Use a spreadsheet only for clubs that can't send a report.</p>
     <p>The spreadsheet decides who can edit each club's page. Applying it <strong>replaces the whole roster</strong>: anyone who isn't an editor in the new file loses editing access straight away. Each club's page then lists its execs' names from the file; their emails stay hidden unless each exec chooses to show theirs.</p>
     <p>Export the council's club sheet from Excel or Google Sheets as CSV, with the columns <code>Club Name, Club Type, Campus, 2026/27 Execs, Primary Exec Contact for editing webpage</code>. Only the primary contact can edit the club's page. Put each exec on its own line in the execs cell (or separate them with <code>;</code>) as <code>name, email, campus</code>. Club Type and Campus (B, W or L), when filled in, update the club. <a href="/templates/club-sheet-template.csv" download>Download the template</a>.</p>
     <p class="muted">The older layout, <code>club, name, email, role</code> with one exec per row, still works: everyone on it can edit. <a href="/templates/club-exec-roster-template.csv" download>Older template</a>.</p>
@@ -193,6 +200,11 @@ const plural = (k: number, word: string) => `${k} ${word}${k === 1 ? '' : 's'}`;
         {preview.sheet && preview.sheet.noEditor.length > 0 && (
           <div class="warning-box">
             <p>No primary contact, so nobody will be able to edit these clubs' pages: {preview.sheet.noEditor.join(', ')}.</p>
+          </div>
+        )}
+        {preview.overwrites.length > 0 && (
+          <div class="warning-box">
+            <p><strong>This will undo applied transition reports.</strong> These clubs got their execs from this year's transition report. Applying the spreadsheet replaces every club's page editor, so they lose theirs unless the file lists them: {preview.overwrites.join(', ')}.</p>
           </div>
         )}
         {errors.length > 0 && (

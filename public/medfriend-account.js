@@ -12,11 +12,20 @@
    /api/medfriend/progress/. sync.js does the merging (merge, never
    overwrite); a write the server refuses because another device wrote first
    is re-read and merged again, as Firebase's transaction did. Sync starts on
-   every page load: no second sign-in. MedFriend itself is not changed. */
+   every page load: no second sign-in. MedFriend itself is not changed.
+
+   It also answers PORTAL_SYNC.gated(blocks), which the question pages and the
+   ECG trainer call for MedFriend's Western-only sets (the Course Modules
+   questions and the class ECGs). On schulichmed.github.io sync.js reads them
+   from Firestore for a verified @uwo.ca account; here they come from
+   /api/medfriend/gated/, which serves them to a signed-in Western account
+   (@uwo.ca or @meds.uwo.ca) from private storage. Same contract: {block: rows}
+   when the reader may see them, null when not. */
 (function () {
   "use strict";
 
   var API = "/api/medfriend/progress/";
+  var GATED = "/api/medfriend/gated/";
   var me = null;
 
   /* sync.js only starts on its own when this flag says the reader signed in before */
@@ -46,13 +55,66 @@
     return new Promise(function () { /* the page is leaving */ });
   }
 
+  /* One block's rows: [] when it is not uploaded (or the read failed, which
+     drops only that block); "locked" when the reader may not see them. */
+  function readGated(block) {
+    return fetch(GATED + "?block=" + encodeURIComponent(block), {
+      credentials: "same-origin", headers: { Accept: "application/json" }
+    }).then(function (res) {
+      if (res.status === 401 || res.status === 403) {
+        var e = new Error("gated " + block + ": " + res.status);
+        e.locked = true;
+        throw e;
+      }
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error("gated " + block + ": " + res.status);
+      return res.json().then(function (rows) { return Array.isArray(rows) ? rows : []; });
+    });
+  }
+
+  function gated(blocks) {
+    var list = Array.isArray(blocks) ? blocks : [];
+    return Promise.all(list.map(function (b) {
+      return readGated(String(b)).catch(function (e) {
+        if (e && e.locked) throw e;
+        if (window.console) console.warn(e);
+        return [];
+      });
+    })).then(function (lists) {
+      var out = {};
+      list.forEach(function (b, i) { out[b] = lists[i]; });
+      return out;
+    }, function () { return null; });
+  }
+
+  /* sync.js sets window.PORTAL_SYNC when it runs (it loads after this file);
+     its gated() is swapped for the one above as it does. */
+  var portal;
+  try {
+    Object.defineProperty(window, "PORTAL_SYNC", {
+      configurable: true,
+      enumerable: true,
+      get: function () { return portal; },
+      set: function (v) {
+        portal = v;
+        if (v && typeof v === "object") v.gated = gated;
+      }
+    });
+  } catch (e) { /* left to sync.js's own gated() */ }
+
   window.PORTAL_SYNC_MOCK = {
     init: function () {
       return call("GET", "?me=1").then(function (data) { me = data.user || null; });
     },
     onUser: function (cb) {
-      cb(me ? { uid: me.id, name: "", email: me.email || "", photo: "" } : null);
+      /* signed in through the site's gate: already a Western account */
+      cb(me ? { uid: me.id, name: "", email: me.email || "", photo: "", verified: true } : null);
     },
+    /* sync.js's own path to the gated sets, if it ever runs instead */
+    refresh: function () {
+      return Promise.resolve(me ? { uid: me.id, name: "", email: me.email || "", photo: "", verified: true } : null);
+    },
+    readGated: function (block) { return readGated(block); },
     /* only reached if the session ended while the page was open */
     signIn: function () {
       window.location.href = "/login/?next=" + encodeURIComponent(window.location.pathname + window.location.search);

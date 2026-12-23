@@ -126,7 +126,7 @@ const EVENTS = Array.from({ length: 11 }, (_, i) => [String(i), i === 10 ? '10 o
     <FormText name="current_execs" label={`Current execs (${year})`} rows={5} value={raw.current_execs} error={errors.current_execs}
       hint={'One per line: name, @meds.uwo.ca email, campus.\nWe filled in the execs shown on your club page. Fix it if anything changed.'} />
     <FormText name="incoming_execs" label="Incoming execs for next year" rows={5} value={raw.incoming_execs} error={errors.incoming_execs}
-      hint="Same format. Leave empty if the club is not continuing." />
+      hint={'Same format. Leave empty if the club is not continuing.\nOnce the Community Relations Director approves this report, these become your club\'s execs on the site, with the dashboard and task board.'} />
     <FormText name="maintainer" label="Incoming webpage manager" value={raw.maintainer} error={errors.maintainer}
       hint={'One incoming exec who keeps your club page up to date: name, @meds.uwo.ca email.\nThey need to sign in at uwomeds.com with that email to get editing access. We recommend updating your club page before the summer.'} />
     <FormText name="members" label="How many members does the club have?" hint="Execs included. An estimate is fine." value={raw.members} error={errors.members} inputmode="numeric" maxlength={6} />
