@@ -17,7 +17,6 @@ const KEY = {
   pendingSignIn: `${PREFIX}pending-sign-in`,
   clubs: `${PREFIX}clubs`,
   pages: `${PREFIX}pages`,
-  reportCounter: `${PREFIX}report-counter`,
   roster: `${PREFIX}roster`,
   flash: `${PREFIX}flash`,
   clubUndo: `${PREFIX}club-undo`,
@@ -277,10 +276,3 @@ export function savePage(slug: string, title: string, body: string, by: string):
   return write(KEY.pages, all);
 }
 
-/* ---------- Problem reports ---------- */
-
-export function nextReportNumber(): number {
-  const n = read<number>(KEY.reportCounter, 41) + 1;
-  write(KEY.reportCounter, n);
-  return n;
-}
