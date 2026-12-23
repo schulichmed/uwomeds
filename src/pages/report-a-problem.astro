@@ -1,50 +1,96 @@
 ---
+// Report a problem (plan Task 22). Emails the IT Director the page, what went wrong and, if
+// given, a reply address. Nothing is stored. Cloudflare Turnstile checks for spam, as on the
+// contact form; until its keys exist the page points to email instead. The footer link passes
+// the page the reader was on (?page=, src/scripts/bookmark.ts), so they rarely need to type it.
+export const prerender = false;
+import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
 import PrivacyNotice from '../components/PrivacyNotice.astro';
 import { IT_CONTACT } from '../data/people';
+import { sendMail } from '../lib/mail';
+import { turnstileSiteKey, verifyTurnstile } from '../lib/turnstile';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const env = Astro.locals.runtime?.env;
+const siteKey = turnstileSiteKey(env);
+const ready = !!siteKey && !!env?.TURNSTILE_SECRET_KEY;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_WHAT = 5000;
+const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim();
+const values = {
+  page: oneLine(Astro.url.searchParams.get('page') ?? '').slice(0, 300),
+  what: '',
+  reply: '',
+};
+const fieldErrors: Partial<Record<keyof typeof values, string>> = {};
+let problem = '';
+
+if (Astro.request.method === 'POST' && ready) {
+  const form = await Astro.request.formData();
+  values.page = oneLine(String(form.get('page') ?? '')).slice(0, 300);
+  values.what = String(form.get('what') ?? '').replace(/\r\n/g, '\n').trim();
+  values.reply = String(form.get('reply') ?? '').replace(/\s+/g, '').slice(0, 254);
+  if (!values.what) fieldErrors.what = 'Tell us what went wrong.';
+  else if (values.what.length > MAX_WHAT) fieldErrors.what = `Keep it to ${MAX_WHAT} characters or fewer.`;
+  if (values.reply && !EMAIL.test(values.reply)) fieldErrors.reply = 'Enter one email address, or leave it blank.';
+
+  if (!Object.keys(fieldErrors).length) {
+    const human = await verifyTurnstile(env, String(form.get('cf-turnstile-response') ?? ''), Astro.request.headers.get('CF-Connecting-IP'));
+    if (!human) problem = "We couldn't confirm you're not a robot. Please try again.";
+    else {
+      try {
+        const where = values.page || 'not given';
+        await sendMail(env ?? {}, {
+          to: [IT_CONTACT],
+          subject: `[Report a problem] ${where.slice(0, 80)}`,
+          text:
+            `Page: ${where}\n\nWhat went wrong:\n${values.what}\n\n` +
+            (values.reply ? `They'd like to hear when it's fixed. Reply to this email to answer.\n` : `They left no email.\n`) +
+            `\nSent from Report a problem on uwomeds.com.`,
+          ...(values.reply ? { replyTo: values.reply } : {}),
+        });
+        return Astro.redirect('/report-a-problem/?sent=1', 303);
+      } catch (err) {
+        console.error('report-a-problem', err instanceof Error ? err.message : err);
+        problem = `Your report couldn't be sent. Please try again, or email ${IT_CONTACT}.`;
+      }
+    }
+  }
+}
+const sent = Astro.url.searchParams.get('sent') === '1';
 ---
 <Base title="Report a problem">
-  <div id="report-root">
-    <h1>Report a problem</h1>
-    <p class="lead">Something broken or wrong on the website? Tell the IT Director.</p>
-    <form id="report-form" class="stack" novalidate>
+  <PageHead title="Report a problem" lead="Something broken or wrong on the website? Tell the IT Director." />
+  {sent ? (
+    <div class="notice" role="status">
+      <h2>Thanks, your report was sent.</h2>
+      <p>It went to the IT Director by email. If you left your email, you'll hear back when it's fixed.</p>
+    </div>
+  ) : !ready ? (
+    <p class="notice">The report form isn't switched on yet. Email the IT Director at <a href={`mailto:${IT_CONTACT}`}>{IT_CONTACT}</a>.</p>
+  ) : (
+    <form method="post" class="stack" novalidate>
+      {problem && <p class="error-summary" role="alert">{problem}</p>}
       <div class="field">
         <label for="page">Which page?</label>
-        <input type="text" id="page" placeholder="e.g. the club directory" />
+        <input type="text" id="page" name="page" maxlength="300" placeholder="e.g. the club directory" value={values.page} />
       </div>
-      <div class="field" id="f-what">
+      <div class:list={['field', { 'has-error': fieldErrors.what }]}>
         <label for="what">What went wrong?</label>
-        <textarea id="what" aria-describedby="what-error"></textarea>
-        <p class="error" id="what-error" hidden>Tell us what went wrong.</p>
+        <textarea id="what" name="what" rows="6" aria-invalid={fieldErrors.what ? 'true' : undefined} aria-describedby={fieldErrors.what ? 'what-error' : undefined}>{values.what}</textarea>
+        {fieldErrors.what && <p class="error" id="what-error">{fieldErrors.what}</p>}
       </div>
-      <div class="field">
+      <div class:list={['field', { 'has-error': fieldErrors.reply }]}>
         <label for="reply">Your email, if you'd like to hear when it's fixed (optional)</label>
-        <input type="email" id="reply" autocomplete="email" />
+        <input type="email" id="reply" name="reply" autocomplete="email" maxlength="254" value={values.reply} aria-invalid={fieldErrors.reply ? 'true' : undefined} aria-describedby={fieldErrors.reply ? 'reply-error' : undefined} />
+        {fieldErrors.reply && <p class="error" id="reply-error">{fieldErrors.reply}</p>}
       </div>
+      <div class="cf-turnstile" data-sitekey={siteKey}></div>
       <PrivacyNotice contact={IT_CONTACT} />
       <button class="button" type="submit">Send report</button>
     </form>
-  </div>
+  )}
+  {ready && !sent && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </Base>
-
-<script>
-  import { nextReportNumber } from '../lib/store';
-  const form = document.getElementById('report-form') as HTMLFormElement;
-  form.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const what = document.getElementById('what') as HTMLTextAreaElement;
-    const err = document.getElementById('what-error') as HTMLElement;
-    if (!what.value.trim()) {
-      err.hidden = false;
-      what.setAttribute('aria-invalid', 'true');
-      document.getElementById('f-what')?.classList.add('has-error');
-      what.focus();
-      return;
-    }
-    const n = nextReportNumber();
-    const root = document.getElementById('report-root') as HTMLElement;
-    root.innerHTML = `<h1>Thanks, report #${n} received</h1><div class="ok-box" role="status"><p>The IT Director will look at it. If you left your email, you'll hear back when it's fixed.</p></div><p class="demo-note">Demo: nothing was sent.</p>`;
-    (root.querySelector('h1') as HTMLElement).setAttribute('tabindex', '-1');
-    (root.querySelector('h1') as HTMLElement).focus();
-  });
-</script>
