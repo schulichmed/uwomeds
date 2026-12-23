@@ -53,8 +53,13 @@ const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
 export const SITE_BAR = `<header class="uwomeds-bar"><a class="uwomeds-bar-home" href="/"><img src="/hippo-logo.png" alt="Hippocratic Council" width="142" height="43"></a><button type="button" class="uwomeds-bar-toggle" aria-expanded="false" aria-controls="uwomeds-bar-nav">Menu</button><nav id="uwomeds-bar-nav" class="uwomeds-bar-nav" aria-label="uwomeds.com"><ul class="uwomeds-bar-menu">${SITE_MENU.map(menuItem).join('')}</ul><a class="uwomeds-bar-search" href="${esc(SEARCH_LINK.url)}" aria-label="${esc(SEARCH_LINK.label)}" title="${esc(SEARCH_LINK.label)}">${SEARCH_ICON}</a></nav></header>`;
-const BAR_CSS = '<link rel="stylesheet" href="/medfriend-bar.css">\n<script src="/medfriend-bar.js" defer></script>';
-const ACCOUNT_JS = '<script src="/medfriend-account.js"></script>';
+// Each site file carries a hash of its content, so a new deploy never runs against a copy
+// the browser kept from the last one (the site serves them with a 4-hour cache).
+const PUBLIC_DIR = fileURLToPath(new URL('../public/', import.meta.url));
+export const versioned = (name) =>
+  `/${name}?v=${createHash('sha256').update(readFileSync(join(PUBLIC_DIR, name))).digest('hex').slice(0, 8)}`;
+const BAR_CSS = `<link rel="stylesheet" href="${versioned('medfriend-bar.css')}">\n<script src="${versioned('medfriend-bar.js')}" defer></script>`;
+const ACCOUNT_JS = `<script src="${versioned('medfriend-account.js')}"></script>`;
 const OLD_REPORT = /"report":\s*"https:\/\/preclerkship-report\.[a-z0-9-]+\.workers\.dev\/?"/g;
 export const REPORT_PATH = '/api/medfriend/report/';
 export const SOURCE_LINK =
