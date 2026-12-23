@@ -1,12 +1,30 @@
 ---
 // What a signed-out visitor sees at /medfriend/ (the gate serves this page there). No course
-// content: only what MedFriend is and how to get in.
+// content: only what MedFriend is and how to get in. The waving brain is MedFriend's mascot,
+// the same animation as the hub header in schulichmed/medfriend.
 import Base from '../layouts/Base.astro';
 ---
 <Base title="MedFriend" icon="medfriend" description="MedFriend: student-made study tools for Schulich medical students.">
-  <h1>MedFriend</h1>
-  <p class="lead">Study tools made by Schulich medical students, for Schulich medical students: practice questions, notes and Anki decks for each block.</p>
+  <div class="mf-intro">
+    <picture class="mf-mascot">
+      <source srcset="/medfriend-mascot-still.webp" media="(prefers-reduced-motion: reduce)">
+      <img src="/medfriend-mascot.webp" width="252" height="223" alt="" decoding="async">
+    </picture>
+    <div class="mf-words">
+      <h1>MedFriend</h1>
+      <p class="lead">Study tools made by Schulich medical students, for Schulich medical students: practice questions, notes and Anki decks for each block.</p>
+    </div>
+  </div>
   <p>MedFriend is student-made. It is not official Schulich curriculum or medical advice.</p>
   <p class="button-row"><a class="button" href="/login/?next=%2Fmedfriend%2F">Sign in with your Western email</a></p>
   <p class="muted">Use your @meds.uwo.ca or @uwo.ca address. We email you a code; there is no password.</p>
 </Base>
+
+<style>
+  .mf-intro { display: flex; align-items: center; gap: clamp(8px, 2vw, 24px); }
+  .mf-words { min-width: 0; }
+  .mf-words h1 { margin-top: 0; }
+  .mf-mascot { flex: none; width: clamp(96px, 18vw, 200px); margin-left: -8px; }
+  .mf-mascot img { display: block; width: 100%; height: auto; }
+  @media (max-width: 640px) { .mf-intro { align-items: flex-start; } }
+</style>
