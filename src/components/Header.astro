@@ -1,5 +1,5 @@
 ---
-import { SITE_MENU } from '../data/site-menu.mjs';
+import { SEARCH_LINK, SITE_MENU } from '../data/site-menu.mjs';
 import { href } from '../lib/paths';
 import { SECTIONS, sectionFor } from './sections';
 import { icon, type IconName } from './icons';
@@ -41,7 +41,7 @@ const menu = SITE_MENU as MenuGroup[];
           ),
         )}
       </ul>
-      <a class="search-link" href={href('/clubs/#club-search')} aria-label="Search the club directory" title="Search the club directory">
+      <a class="search-link" href={href(SEARCH_LINK.url)} aria-label={SEARCH_LINK.label} title={SEARCH_LINK.label}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
           <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2" />
           <path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />

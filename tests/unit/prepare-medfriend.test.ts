@@ -79,7 +79,7 @@ describe('prepareMedfriend', () => {
       }
     }
     expect(SITE_BAR).toContain('<li data-section="medfriend" data-current><a class="uwomeds-bar-top" href="/medfriend/" aria-current="page">');
-    expect(SITE_BAR).toContain('href="/clubs/#club-search"');
+    expect(SITE_BAR).toContain('href="/search/"');
   });
 
   it('leaves pages without a body or head intact', () => {
