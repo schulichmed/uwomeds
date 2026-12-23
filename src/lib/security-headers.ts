@@ -15,12 +15,13 @@ const COMMON: Record<string, string> = {
 
 const SITE_CSP = [
   "default-src 'self'",
-  "script-src 'self' https://challenges.cloudflare.com",
+  // Cloudflare Web Analytics: the beacon script and where it sends its counts.
+  "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://*.supabase.co",
   "font-src 'self'",
-  "connect-src 'self' https://*.supabase.co",
+  "connect-src 'self' https://*.supabase.co https://cloudflareinsights.com",
   // Election speeches play from private Supabase storage through signed links.
   "media-src 'self' https://*.supabase.co",
   // Turnstile and the contact page's map (Task 13), Instagram (Task 5), Google Calendar and
@@ -35,13 +36,13 @@ const SITE_CSP = [
 
 const MEDFRIEND_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https://i.ytimg.com",
   "media-src 'self'",
   "frame-src 'self' https://www.youtube-nocookie.com",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

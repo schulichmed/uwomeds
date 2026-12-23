@@ -10,7 +10,7 @@ export const POLICY_PAGES = [
     title: 'Privacy',
     body: `## The short version
 - We collect only what the site needs to run: your email to sign you in, and what you type into a form.
-- No advertising, no analytics, no tracking cookies. We never sell your information or use it to train AI.
+- No advertising and no tracking cookies. We count visits with Cloudflare Web Analytics, which uses no cookies and doesn't identify you. We never sell your information or use it to train AI.
 - The database is in Canada. Nightly backups are kept in North America, and some service providers handle data outside Canada (section 5).
 - Email [hippoit@uwo.ca](mailto:hippoit@uwo.ca) to see, correct or delete your information.
 
@@ -22,10 +22,10 @@ The Schulich Hippocratic Council, through its IT Director, at [hippoit@uwo.ca](m
 - **What you send us:** the details you type into a form (a room booking request, a contact message, a problem report, a club page).
 - **Club pages:** what club execs publish about their club, and each exec's name and Western email, which the council lists from its exec sheet. An exec can hide their email on the club's edit page.
 - **MedFriend:** your saved progress, if you are signed in, and any report you send about a question.
-- **Automatically:** only the sign-in session cookie and short-lived server logs. No tracking or advertising cookies.
+- **Automatically:** the sign-in session cookie, short-lived server logs, and visit counts: which page was opened, when, the kind of browser and device, and roughly which country. The counts use no cookies and keep no internet address. No tracking or advertising cookies.
 
 ## 3. Why we collect it
-Only to run the site: to sign you in, handle your requests, and show club and council information. **No advertising, no analytics, no tracking, no sale of your information, and it is never used to train AI.**
+Only to run the site: to sign you in, handle your requests, and show club and council information. Visit counts show us, in total, which pages and MedFriend courses students use. **No advertising, no tracking across other sites, no sale of your information, and it is never used to train AI.**
 
 ## 4. Who can see it
 - You.
@@ -37,7 +37,7 @@ Only to run the site: to sign you in, handle your requests, and show club and co
 - **Supabase:** the database and sign-in (Canada).
 - **Cloudflare R2:** nightly encrypted backups, kept 30 days (North America).
 - **Brevo:** sends the site's emails and keeps copies for one month (European Union).
-- **Cloudflare:** hosting and spam protection on forms (worldwide).
+- **Cloudflare:** hosting, spam protection on forms, and Web Analytics, which counts visits without cookies or your internet address (worldwide).
 - **GitHub:** problem reports and MedFriend question reports (United States). MedFriend reports never include your name or email.
 - **Google:** fonts and YouTube videos on some MedFriend pages, which see your internet address when they load.
 - **Instagram (Meta):** when you open the home page, which shows the council's recent Instagram posts, or a club page that shows the club's.
