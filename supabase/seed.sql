@@ -71,6 +71,7 @@ insert into public.notification_recipients (list, email) values ('research', 're
 -- Fake club budget list address (club budgets).
 insert into public.notification_recipients (list, email) values ('budget', 'finance.list@uwo.ca');
 
--- Fake council position page (VP Internal).
+-- Fake council position page (VP Internal), in place of the TOR text a migration loads.
 insert into public.content_items (collection, slug, position, mailbox, data) values
-  ('position', 'vp-internal', 0, 'hippo.internal@uwo.ca', '{"about_md": "Fake text: the VP Internal runs council meetings.", "involved_md": "Fake text: email us to help."}');
+  ('position', 'vp-internal', 0, 'hippo.internal@uwo.ca', '{"about_md": "Fake text: the VP Internal runs council meetings.", "involved_md": "Fake text: email us to help."}')
+on conflict (collection, slug) do update set data = excluded.data;
