@@ -26,5 +26,8 @@ import Base from '../layouts/Base.astro';
   .mf-words h1 { margin-top: 0; }
   .mf-mascot { flex: none; width: clamp(96px, 18vw, 200px); margin-left: -8px; }
   .mf-mascot img { display: block; width: 100%; height: auto; }
-  @media (max-width: 640px) { .mf-intro { align-items: flex-start; } }
+  @media (max-width: 640px) {
+    .mf-intro { flex-direction: column; align-items: flex-start; }
+    .mf-mascot { width: 200px; }
+  }
 </style>
