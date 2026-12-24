@@ -47,6 +47,15 @@
     });
   }
 
+  /* The account stores only names that start "nsq." (after any "memo:" or
+     "reset:"). A MedFriend store named otherwise, such as the Imaging page's
+     "mxt.v1.", is kept there as "nsq.mxt.v1."; pull() turns the names back, so
+     sync.js and the browser's own copy only ever see MedFriend's names. */
+  function stored(name) {
+    var m = /^(memo:|reset:)?([\s\S]*)$/.exec(name);
+    return (m[1] || "") + (m[2].indexOf("nsq.") === 0 ? "" : "nsq.") + m[2];
+  }
+
   function leave(path) {
     var f = document.createElement("form");
     f.method = "post";
@@ -115,17 +124,22 @@
     },
     signOut: function () { return leave("/logout/"); },
     pull: function (uid, prefix, since) {
-      return call("GET", "?prefix=" + encodeURIComponent(prefix) + "&since=" + Math.max(0, Math.floor(since || 0)))
-        .then(function (data) { return data.rows || []; });
+      return call("GET", "?prefix=" + encodeURIComponent(stored(prefix)) + "&since=" + Math.max(0, Math.floor(since || 0)))
+        .then(function (data) {
+          var there = stored(prefix);
+          return (data.rows || []).map(function (r) {
+            return there === prefix ? r : { k: String(r.k).replace(there, prefix), d: r.d, ts: r.ts };
+          });
+        });
     },
     /* fn gets the stored text (or null) and returns the text to store, or null
        to leave it alone; like Firebase's transaction, it may run more than once */
     update: function (uid, prefix, key, fn) {
       function attempt(n) {
-        return call("GET", "?key=" + encodeURIComponent(key)).then(function (cur) {
+        return call("GET", "?key=" + encodeURIComponent(stored(key))).then(function (cur) {
           var text = fn(cur.d === undefined ? null : cur.d);
           if (text === null) return;
-          return call("PUT", "", { key: key, d: text, ver: cur.ver === undefined ? null : cur.ver }).then(function (r) {
+          return call("PUT", "", { key: stored(key), d: text, ver: cur.ver === undefined ? null : cur.ver }).then(function (r) {
             if (!r.conflict) return;
             if (n >= 4) throw new Error("progress kept changing elsewhere");
             return attempt(n + 1);
@@ -135,7 +149,7 @@
       return attempt(0);
     },
     wipe: function (uid, prefixes) {
-      return call("DELETE", "", { prefixes: prefixes });
+      return call("DELETE", "", { prefixes: prefixes.map(stored) });
     }
   };
 })();

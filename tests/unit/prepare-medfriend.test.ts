@@ -84,6 +84,14 @@ describe('prepareMedfriend', () => {
     expect(SITE_BAR).toContain('href="/search/"');
   });
 
+  it('adds no bar to the animations framed inside lecture notes', () => {
+    const page = '<html><head><title>x</title></head><body data-embed="neuro"><p>a</p></body></html>';
+    const out = rewriteHtml(page, 'pom2/guides/s/neuro-c-horner.html');
+    expect(out).not.toContain('uwomeds-bar');
+    expect(out).not.toContain('medfriend-bar.css');
+    expect(rewriteHtml(page, 'pom2/guides/Neuro.html')).toContain('uwomeds-bar');
+  });
+
   it('leaves pages without a body or head intact', () => {
     expect(rewriteHtml('<p>fragment</p>', 'x.html')).toBe('<p>fragment</p>');
   });
