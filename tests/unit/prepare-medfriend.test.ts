@@ -89,7 +89,18 @@ describe('prepareMedfriend', () => {
     const out = rewriteHtml(page, 'pom2/guides/s/neuro-c-horner.html');
     expect(out).not.toContain('uwomeds-bar');
     expect(out).not.toContain('medfriend-bar.css');
-    expect(rewriteHtml(page, 'pom2/guides/Neuro.html')).toContain('uwomeds-bar');
+    expect(rewriteHtml(page.replace(' data-embed="neuro"', ''), 'pom2/guides/Neuro.html')).toContain('uwomeds-bar');
+  });
+
+  it('adds no bar to the animations framed on the Imaging page', () => {
+    const plain = '<html><head><title>x</title></head><body class="xfrag"><p>a</p></body></html>';
+    expect(rewriteHtml(plain, 'pom2/xray/anim/reading-a-plain-film.html')).not.toContain('uwomeds-bar');
+    expect(rewriteHtml(plain, 'pom2/xray/index.html')).toContain('uwomeds-bar');
+  });
+
+  it('adds no bar to an animation in any other folder, by its data-embed mark', () => {
+    const marked = '<html><head><title>x</title></head><body class="xfrag" data-embed="msk"><p>a</p></body></html>';
+    expect(rewriteHtml(marked, 'pom3/new/clip.html')).not.toContain('uwomeds-bar');
   });
 
   it('leaves pages without a body or head intact', () => {
