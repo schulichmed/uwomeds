@@ -77,9 +77,15 @@ function skip(rel) {
   );
 }
 
+/**
+ * Pages MedFriend frames inside its own pages: every animation, in the lecture notes
+ * (pom2/guides/s/) and on the Imaging page (pom2/xray/anim/). MedFriend marks each one with
+ * data-embed on its <body>, so an animation kept in a new folder is covered too.
+ */
+export const isEmbed = (relPath, html = '') =>
+  /^pom2\/(guides\/s|xray\/anim)\//.test(relPath) || /<body\b[^>]*\sdata-embed\b/.test(html);
+
 /** Rewrite one MedFriend HTML page (relPath is its path inside MedFriend, with /). */
-/** Pages MedFriend frames inside its own pages (the lecture notes' animations). */
-export const isEmbed = (relPath) => /^pom2\/guides\/s\//.test(relPath);
 
 export function rewriteHtml(html, relPath) {
   const dir = posix.dirname(relPath);
@@ -107,8 +113,8 @@ export function rewriteHtml(html, relPath) {
   out = out.replace(/<script>\s*window\.PORTAL_SYNC_CFG\s*=/, `${ACCOUNT_JS}\n$&`);
   // The hub offers the source download (plan Task 28), served by the gate to signed-in readers.
   if (relPath === 'index.html' && out.includes('</footer>')) out = out.replace('</footer>', `${SOURCE_LINK}\n</footer>`);
-  // An animation shown inside a lecture note (pom2/guides/s/) is a frame, not a page: no bar.
-  if (isEmbed(relPath)) return out;
+  // An animation shown inside another page is a frame, not a page: no bar.
+  if (isEmbed(relPath, html)) return out;
   out = out.includes('</head>') ? out.replace('</head>', `${BAR_CSS}\n</head>`) : out;
   out = out.replace(/<body([^>]*)>/, `<body$1>\n${SITE_BAR}`);
   return out;
