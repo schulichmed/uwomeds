@@ -1,15 +1,15 @@
 ---
 // The events calendar (plan Task 11), from the events table: a month view with a campus filter
-// (?campus=london|windsor, ?month=YYYY-MM), the month's events as a list (phones only: the
-// grid's events open a card on wider screens), and a Subscribe box whose feed follows the chosen campus.
+// (?campus=london|windsor, ?month=YYYY-MM) whose events open a card, and a Subscribe box whose
+// feed follows the chosen campus.
 export const prerender = false;
 import CalendarGrid from '../components/CalendarGrid.astro';
 import PageHead from '../components/PageHead.astro';
 import Base from '../layouts/Base.astro';
 import { setClubPageCache } from '../lib/clubs';
 import {
-  campusLabel, CATEGORY_LABEL, EVENT_COLUMNS, filterEvents, monthGrid, monthRange, parseFilter, parseMonth, shiftMonth,
-  repeatText, subscribeLinks, torontoDate, torontoTime, type CalEvent,
+  EVENT_COLUMNS, filterEvents, monthGrid, monthRange, parseFilter, parseMonth, shiftMonth,
+  subscribeLinks, torontoDate, type CalEvent,
 } from '../lib/calendar';
 import { createServerClient } from '../lib/supabase';
 
@@ -37,9 +37,7 @@ if (failed) {
 
 const weeks = monthGrid(y, m, events);
 const monthKey = `${y}-${String(m).padStart(2, '0')}`;
-const inMonth = events.filter((e) => torontoDate(e.starts_at).startsWith(monthKey));
 const monthName = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
-const dayName = (date: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const link = (month: string, campus = filter.campus ?? '') => `/calendar/?${new URLSearchParams({ ...(campus ? { campus } : {}), month })}`;
 const subscribe = subscribeLinks(Astro.url.origin, { campus: filter.campus });
 const feedName = filter.campus === 'london' ? 'London events' : filter.campus === 'windsor' ? 'Windsor events' : 'all events';
@@ -61,30 +59,6 @@ const feedName = filter.campus === 'london' ? 'London events' : filter.campus ==
     <a class="button secondary small" href={link(shiftMonth(y, m, 1))} rel="nofollow">Next &rarr;</a>
   </div>
   <CalendarGrid weeks={weeks} today={today} label={`Events in ${monthName}`} />
-
-  <div class="phone-only">
-  <h2>Events in {monthName}</h2>
-  {inMonth.length === 0
-    ? <p class="muted">No events {filter.campus ? `in ${filter.campus === 'london' ? 'London' : 'Windsor'} ` : ''}this month yet.</p>
-    : (
-      <ul class="agenda" data-testid="agenda">
-        {inMonth.map((e) => (
-          <li>
-            <strong>{e.title}</strong><br />
-            <span>{dayName(torontoDate(e.starts_at))}, {torontoTime(e.starts_at)} to {torontoTime(e.ends_at)}</span>
-            {e.location && <> · <span>{e.location}</span></>}
-            {e.meeting_url && <> · <a href={e.meeting_url} rel="noopener noreferrer" target="_blank">Join the meeting<span class="visually-hidden"> (opens in a new tab)</span></a></>}<br />
-            {e.repeats && <><span class="muted">{repeatText(e)}</span><br /></>}
-            <span class="badges">
-              <span class="badge badge-category">{campusLabel(e.campuses)}</span>
-              {e.categories.map((c) => <span class="badge badge-category">{CATEGORY_LABEL[c] ?? c}</span>)}
-            </span>
-            {e.description && <p>{e.description}</p>}
-          </li>
-        ))}
-      </ul>
-    )}
-  </div>
 
   <section class="notice" aria-labelledby="subscribe-h">
     <h2 id="subscribe-h">Subscribe</h2>

@@ -110,12 +110,12 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   // The calendar and the feed.
   const anon = await (await browser.newContext()).newPage();
   await anon.goto('/calendar/?month=2027-03');
-  await expect(anon.getByTestId('agenda')).toContainText(listed);
-  await expect(anon.getByTestId('agenda')).toContainText(linked);
-  await expect(anon.getByTestId('agenda')).not.toContainText(declined);
+  await expect(anon.getByRole('group', { name: /^Events in/ })).toContainText(listed);
+  await expect(anon.getByRole('group', { name: /^Events in/ })).toContainText(linked);
+  await expect(anon.getByRole('group', { name: /^Events in/ })).not.toContainText(declined);
   await anon.goto('/calendar/?month=2027-03&campus=windsor');
-  await expect(anon.getByTestId('agenda')).toContainText(linked);
-  await expect(anon.getByTestId('agenda')).not.toContainText(listed);
+  await expect(anon.getByRole('group', { name: /^Events in/ })).toContainText(linked);
+  await expect(anon.getByRole('group', { name: /^Events in/ })).not.toContainText(listed);
   const feed = await (await anon.request.get('/calendar.ics')).text();
   expect(feed).toContain(`SUMMARY:${listed}`);
   expect(feed).toContain('DTSTART;TZID=America/Toronto:20270318T113000');
@@ -145,10 +145,11 @@ test('confirm, decline, both campuses, and the calendar', async ({ browser }) =>
   await editor.getByRole('button', { name: 'Add event' }).click();
   await expect(editor.getByRole('status')).toContainText('Repeating event added');
   await anon.goto('/calendar/?month=2027-03&campus=london'); // a URL not loaded yet: the public page is cached for 5 minutes
-  const weeklyItems = anon.getByTestId('agenda').locator('li', { hasText: weekly });
+  const weeklyItems = anon.getByRole('button', { name: new RegExp(weekly) });
   await expect(weeklyItems).toHaveCount(4);
-  // On a wide screen the list is for phones only: an event in the grid opens a card with its details.
-  await anon.getByRole('button', { name: new RegExp(weekly) }).first().click();
+  // An event in the grid opens a card with its details, on phones too.
+  await anon.setViewportSize({ width: 390, height: 844 });
+  await weeklyItems.first().click();
   const card = anon.getByRole('dialog', { name: weekly });
   await expect(card.getByRole('link', { name: /Join the meeting/ })).toHaveAttribute('href', 'https://teams.microsoft.com/l/meetup-join/fake123');
   await expect(card).toContainText('Repeats weekly until Mar 23, 2027');

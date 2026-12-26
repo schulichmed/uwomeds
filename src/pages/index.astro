@@ -4,7 +4,7 @@
 export const prerender = false;
 import Base from '../layouts/Base.astro';
 import CalendarGrid from '../components/CalendarGrid.astro';
-import { EVENT_COLUMNS, campusLabel, monthGrid, monthRange, torontoDate, torontoTime, type CalEvent } from '../lib/calendar';
+import { EVENT_COLUMNS, monthGrid, monthRange, torontoDate, type CalEvent } from '../lib/calendar';
 import { href } from '../lib/paths';
 import { PHOTOS } from '../components/photos';
 import { icon } from '../components/icons';
@@ -19,17 +19,6 @@ try {
   instagramEmbed = await instagramEmbedEnabled(createServerClient(Astro));
 } catch (err) {
   console.error('home instagram setting', err);
-}
-// The next five events on the calendar (plan Task 11).
-let upcoming: CalEvent[] = [];
-try {
-  const sb = createServerClient(Astro);
-  const { data } = sb
-    ? await sb.from('events').select(EVENT_COLUMNS).eq('status', 'scheduled').gte('ends_at', new Date().toISOString()).order('starts_at').limit(5)
-    : { data: null };
-  upcoming = (data ?? []) as CalEvent[];
-} catch (err) {
-  console.error('home events', err);
 }
 // This month's calendar grid, the same view as /calendar/ (Noor, 2026-12-22: the calendar on the home page).
 const today = torontoDate(new Date().toISOString());
@@ -47,7 +36,6 @@ try {
 }
 const weeks = monthGrid(cy, cm, monthEvents);
 const monthName = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(cy, cm - 1, 1)));
-const dayName = (iso: string) => new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${torontoDate(iso)}T12:00:00Z`));
 // Same caching as a club page: public for 5 minutes, never stored when signed in.
 setClubPageCache(Astro.response.headers, !!Astro.locals.user);
 ---
@@ -106,18 +94,6 @@ setClubPageCache(Astro.response.headers, !!Astro.locals.user);
       <a class="button secondary small" href={href('/calendar/')}>Full calendar</a>
     </div>
     <CalendarGrid weeks={weeks} today={today} label={`Events in ${monthName}`} />
-    <div class="phone-only">
-    <h3>Coming up</h3>
-    {upcoming.length === 0
-      ? <p class="muted">No events on the calendar yet.</p>
-      : (
-        <ul class="agenda">
-          {upcoming.map((e) => (
-            <li><strong>{e.title}</strong><br />{dayName(e.starts_at)}, {torontoTime(e.starts_at)}{e.location && <> · {e.location}</>} · {campusLabel(e.campuses)}{e.meeting_url && <> · <a href={e.meeting_url} rel="noopener noreferrer" target="_blank">Join the meeting<span class="visually-hidden"> (opens in a new tab)</span></a></>}</li>
-          ))}
-        </ul>
-      )}
-    </div>
     <p><a href={href('/calendar/')}>See the full calendar and subscribe</a></p>
   </section>
 
