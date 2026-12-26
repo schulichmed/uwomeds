@@ -44,7 +44,7 @@ Radii: 8px controls, 12px cards, 14px large surfaces and photos, pills only for 
 - **Task cards** (home): white cards, a 52px line icon (`src/components/icons.ts`, Lucide style, 2px strokes) on a tile tinted with the card's section colour; the tile fills with the section colour on hover; the whole card is the link. On phones: two-column compact tiles, icon and label only.
 - **Page head** (`src/components/PageHead.astro`): the h1 and lead on a band in the section colour, with that page's print (`photos.ts` maps paths to photos) hanging over the band's lower edge on the right. On phones the print sits under the text, smaller, tucked right. Pages without a photo get the band alone.
 - **Sign-in pages**: the form beside a tilted print (layout only, set in `Base.astro`; hidden under 860px).
-- **Calendar**: planner grid: 3px top rule, condensed weekday heads, big day numbers, event chips with a dot (purple = calendar event, green = approved booking), purple tint for today. Under 640px only the agenda shows.
+- **Calendar**: planner grid: 3px top rule, condensed weekday heads, big day numbers, event chips with a dot (purple = calendar event, green = approved booking), purple tint for today. Under 640px the grid stays: it runs edge to edge, chips show up to 3 lines of the title (no dot or time), and a tap opens the event's card.
 - **Club cards**: white, 1px border, whole card clickable, purple border on hover; campus and category badges.
 - **Buttons and inputs**: 44px minimum height; 1.5px `--n4` input border; 3px purple focus ring.
 

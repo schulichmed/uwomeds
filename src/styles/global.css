@@ -416,12 +416,17 @@ button.cal-event:focus-visible { outline: 2px solid var(--purple); outline-offse
 .agenda li { border-bottom: 1px solid var(--n3); padding: 12px 0; max-width: none; }
 .auto-label { display: inline-block; font-size: 0.82rem; font-weight: 650; color: var(--ok); }
 @media (max-width: 640px) {
-  /* On a phone the month grid is unreadable: the agenda below it carries the events. */
-  .cal-grid, .cal-legend { display: none; }
-}
-/* With the grid's event cards, the list under it is for phones only. */
-@media (min-width: 641px) {
-  .phone-only { display: none; }
+  /* On a phone the grid runs edge to edge and an event shows the start of its title; a tap opens its card. */
+  .cal-grid { margin-inline: -12px; }
+  .cal-grid .dow { padding: 8px 0 6px; text-align: center; letter-spacing: 0.02em; }
+  .cal-day { min-height: 68px; padding: 6px 2px 4px; }
+  .cal-day .num { margin: 0 0 4px; text-align: center; font-size: 1rem; }
+  button.cal-event { min-height: 32px; margin-top: 3px; padding: 3px; font-size: 0.7rem; line-height: 1.2; background: var(--purple-tint); }
+  .cal-day.today button.cal-event { background: var(--n0); }
+  .cal-event::before { display: none; }
+  .cal-event-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; hyphens: auto; }
+  /* Still read out by screen readers. */
+  .cal-event-time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* Council chart */
